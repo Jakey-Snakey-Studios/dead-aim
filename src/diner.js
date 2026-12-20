@@ -1,0 +1,185 @@
+// Level 2: Rosie's Diner And The Back Alley (0.6.0).
+// Built into its own root group with its own world state (collision boxes, lamps, fires), shown only while it plays.
+// Layout (x east, z south, the rail runs north): the street (z 22-36), the dining room (x -10..10, z 10..22), the kitchen (z 2..10),
+// then the back alley (z -3..2) running west to a tall board fence at x -31. Yards behind fences open off the alley's north side.
+import { THREE, S, PBR, opt, glowTex, rnd } from './core.js';
+import { W, addBox, levelBuild, regLevel, bake, boxUV, grime } from './world.js';
+import { unifyWorld } from './cast.js';
+
+const H = 3.4, WT = 0.3;  /* ceiling height and wall thickness */
+const V3 = THREE.Vector3;
+
+/* every prop is a real model: Sketchfab (CC BY, see CREDITS.md) and Poly Haven (CC0), Draco and 512 px WebP */
+const FILES = { counter: 'diner/counter', booth: 'diner/booth', table: 'diner/table', stool: 'diner/stool', jukebox: 'diner/jukebox', door: 'diner/door',
+  fridge: 'diner/fridge', stove: 'diner/stove', fryer: 'diner/fryer', cabinets: 'diner/cabinets', fence: 'diner/fence', crate: 'diner/crate', pcrate: 'diner/pcrate',
+  seclight: 'diner/seclight', fireescape: 'diner/fireescape', gutter: 'diner/gutter', shutter: 'diner/shutter', pendant: 'diner/pendant', tube: 'diner/tube', rack: 'diner/rack',
+  dumpster: 'ph/dumpster', trashbag: 'ph/trashbag', box: 'ph/cardboard_box_01', aircon: 'ph/exterior_aircon_unit', rshut: 'ph/rollershutter_window_01',
+  streetlight: 'kit/streetlight', stoveb: 'lo/env_barrel_stove', trash: 'lo/env_metal_trash_can' };
+
+let ROOT = null;
+const M = {};
+
+/* a model, centred on x/z with its base on the ground, wrapped so it can be scaled and turned */
+function norm(k) { const g = M[k]; if (!g) return null; const o = g.scene.clone(true); o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new V3());
+  o.position.sub(new V3(c.x, b.min.y, c.z)); const w = new THREE.Group(); w.add(o); w.userData.size = b.getSize(new V3()); return w }
+/* place a prop. o.len: longest side in metres; o.h: height in metres; o.sx/sy/sz stretch; box: collision (false, or a height) */
+function put(k, x, z, ry = 0, o = {}) { const w = norm(k); if (!w) return null; const s = w.userData.size;
+  let k0 = 1; if (o.len) k0 = o.len / Math.max(s.x, s.z); else if (o.h) k0 = o.h / s.y; w.scale.setScalar(k0 * (o.s || 1));
+  if (o.sx) w.scale.x *= o.sx; if (o.sy) w.scale.y *= o.sy; if (o.sz) w.scale.z *= o.sz;
+  w.position.set(x, o.y || 0, z); w.rotation.y = ry; w.traverse(m => { if (m.isMesh) { m.castShadow = !!o.cast; m.receiveShadow = true } }); ROOT.add(w);
+  if (o.box !== false) { w.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(w), pad = o.pad ?? 0.02;
+    addBox((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) / 2 + pad, (b.max.z - b.min.z) / 2 + pad, 0, typeof o.box === 'number' ? o.box : b.max.y - b.min.y, null, !!o.climb) }
+  return w }
+
+/* a slab of wall (or floor, ceiling) from x0..x1, y0..y1, z0..z1 with world-space UVs */
+function slab(x0, x1, y0, y1, z0, z1, mat, k = 0.5, cast = true) { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); boxUV(g, k);
+  const m = new THREE.Mesh(g, mat); m.castShadow = cast; m.receiveShadow = true; ROOT.add(m); return m }
+/* a wall along x (axis 'x', at z = c) or along z (axis 'z', at x = c), from a to b, with holes [u0, u1, y0, y1, kind].
+   Two skins: matA faces -z / -x, matB faces +z / +x. A window's sill is climbable (zombies come in over it); a door is open */
+function wall(axis, c, a, b, holes, matA, matB, kA = 0.5, kB = 0.5, h = H) {
+  const seg = (u0, u1, y0, y1) => { if (u1 - u0 < 0.01 || y1 - y0 < 0.01) return;
+    for (const [side, mat, k] of [[-1, matA, kA], [1, matB, kB]]) { const t0 = side < 0 ? c - WT / 2 : c, t1 = side < 0 ? c : c + WT / 2;
+      if (axis === 'x') slab(u0, u1, y0, y1, t0, t1, mat, k); else slab(t0, t1, y0, y1, u0, u1, mat, k) } };
+  const box = (u0, u1, hh, climb) => { if (u1 - u0 < 0.01) return; const m = (u0 + u1) / 2, hl = (u1 - u0) / 2;
+    if (axis === 'x') addBox(m, c, hl, WT / 2 + 0.05, 0, hh, null, climb); else addBox(c, m, WT / 2 + 0.05, hl, 0, hh, null, climb) };
+  let u = a; for (const [u0, u1, y0, y1, kind] of holes.slice().sort((p, q) => p[0] - q[0])) {
+    seg(u, u0, 0, h); box(u, u0, h, false);
+    seg(u0, u1, 0, y0); seg(u0, u1, y1, h);
+    if (kind === 'window') box(u0, u1, y0, true); else if (kind === 'hatch') box(u0, u1, y0, true);
+    u = u1 }
+  seg(u, b, 0, h); box(u, b, h, false) }
+function floor(x0, x1, z0, z1, mat, y = 0.005) { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, y, (z0 + z1) / 2);
+  const m = new THREE.Mesh(g, mat); m.receiveShadow = true; ROOT.add(m); return m }
+/* a solid block of building (brick outside, no inside) that also stops zombies and bullets */
+function block(x0, x1, z0, z1, h, mat) { slab(x0, x1, 0, h, z0, z1, mat, 0.5); addBox((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, 0, h) }
+/* a run of board fence along x (at z) or z (at x): zombies climb it, it hides them, it stops bullets */
+function fence(axis, c, a, b, h = 2.1) { const L = b - a, n = Math.max(1, Math.round(L / 2.4)), step = L / n;
+  for (let i = 0; i < n; i++) { const m = a + step * (i + 0.5); if (axis === 'x') put('fence', m, c, Math.PI / 2, { len: step + 0.08, sy: h / 1.226 * (2.5 / (step + 0.08)), box: false, cast: true });
+    else put('fence', c, m, 0, { len: step + 0.08, sy: h / 1.226 * (2.5 / (step + 0.08)), box: false, cast: true }) }
+  if (axis === 'x') addBox((a + b) / 2, c, L / 2, 0.12, 0, h, null, true); else addBox(c, (a + b) / 2, 0.12, L / 2, 0, h, null, true) }
+
+/* a lamp's glass (materials whose name matches re) glows */
+function glowy(w, re, col, k) { if (!w) return; w.traverse(m => { if (!m.isMesh) return; for (const mt of [].concat(m.material)) if (re.test(mt.name)) { mt.emissive = new THREE.Color(col); mt.emissiveIntensity = k; m.userData.dyn = false } }) }
+
+export async function buildDiner() {
+  if (ROOT) return ROOT;
+  await Promise.all(Object.entries(FILES).map(([k, f]) => opt('assets/' + f + '.glb').then(g => { M[k] = g })));
+  const { out, st } = levelBuild(() => {
+    ROOT = new THREE.Group(); ROOT.name = 'level-diner';
+    W.lampHeads = []; W.fires = []; W.climb = [];
+    const lamp = (x, y, z) => W.lampHeads.push(x, y, z);
+
+    // ---------- materials ----------
+    const brick = PBR('Bricks105', [1, 1], { rough: 0.9, col: 0x9a8e84 }); grime(brick, { key: 'd_brick', dirt: 0.5 });
+    const brickD = PBR('Bricks105', [1, 1], { rough: 0.95, col: 0x6e665e }); grime(brickD, { key: 'd_brickd', dirt: 0.6 });
+    const plaster = PBR('DinerWall', [1, 1], { col: 0xc4b08c, rough: 0.9 });                 /* the dining room: warm cream, nicotine-yellowed (Poly Haven concrete_wall_001) */
+    const plasterR = PBR('DinerWall', [1, 1], { col: 0x8c2a20, rough: 0.85 });                /* Rosie's red wall behind the counter */
+    const ceil = PBR('DinerWall', [1, 1], { col: 0x5c5850, rough: 1 });
+    const ktile = PBR('KitchenTile', [1, 1], { col: 0xa8a49a, rough: 0.55 });
+    const dfloor = PBR('DinerFloor', [1, 1], { col: 0xb0aaa0, rough: 0.5 }); grime(dfloor, { key: 'd_floor', dirt: 0.35, wet: true });
+    const kfloor = PBR('KitchenFloor', [1, 1], { col: 0x9a8a80, rough: 0.6 }); grime(kfloor, { key: 'd_kfloor', dirt: 0.55, wet: true });
+    const asphalt = PBR('Asphalt031', [1, 1], { rough: 0.6, col: 0x6c7078 }); grime(asphalt, { key: 'd_road', wet: true, ws: true, dirt: 0.3 });
+    const concrete = PBR('Concrete046', [1, 1], { rough: 0.8, col: 0x666159 }); grime(concrete, { key: 'd_walk', dirt: 0.6, ws: true, joints: 1.5, wet: true });
+    const lot = PBR('Concrete046', [1, 1], { rough: 0.85, col: 0x4e4a44 }); grime(lot, { key: 'd_lot', dirt: 0.7, ws: true, wet: true });
+
+    // ---------- ground ----------
+    floor(-10, 10, 10, 22, dfloor).material.map.repeat.set(20 / 3, 12 / 3);
+    floor(-10, 10, 2, 10, kfloor).material.map.repeat.set(20 / 2.26, 8 / 2.26);
+    floor(-40, 40, 26, 40, asphalt, 0.003); floor(-40, 40, 22, 26, concrete, 0.006);
+    floor(-40, -10, -16, 22, lot, 0.002); floor(10, 40, -16, 22, lot, 0.002); floor(-10, 10, -16, 2, lot, 0.002);
+    slab(-10.15, 10.15, H, H + 0.25, 1.85, 22.15, ceil, 0.5, true);  /* the roof over diner and kitchen: keeps the moon out */
+
+    // ---------- the diner's walls ----------
+    // front (z 22): two booth windows west of the door, one east; the door at x 2..4 (the rail comes in at x 3)
+    wall('x', 22, -10, 10, [[-9.2, -4.4, 0.85, 2.55, 'window'], [-3.8, 1.4, 0.85, 2.55, 'window'], [2, 4, 0, 2.5, 'door'], [5, 9.2, 0.85, 2.55, 'window']], plaster, brick, 0.67, 0.5);
+    // west (x -10): dining windows, the kitchen's storeroom door
+    wall('z', -10, 2, 22, [[4.9, 6.7, 0, 2.3, 'door'], [12.6, 20.6, 0.85, 2.55, 'window']], brick, plaster, 0.5, 0.67);
+    // east (x 10): one dining window
+    wall('z', 10, 2, 22, [[14.5, 19.5, 0.85, 2.55, 'window']], plaster, brick, 0.67, 0.5);
+    // the kitchen wall (z 10): the serving hatch and the swing door (rail at x 6)
+    wall('x', 10, -10, 10, [[-6, -1.5, 1.15, 2.05, 'hatch'], [5.15, 6.85, 0, 2.3, 'door']], ktile, plasterR, 0.79, 0.67);
+    // the back wall (z 2): the back door to the alley
+    wall('x', 2, -10, 10, [[5.15, 6.85, 0, 2.3, 'door']], brick, ktile, 0.5, 0.79);
+
+    // ---------- the dining room ----------
+    // the counter: four pieces in a line, stools in front, Rosie's red wall behind
+    for (let i = 0; i < 4; i++) put('counter', -8 + i * 2 + 1, 12.6, 0, { len: 2, box: false, cast: true });
+    addBox(-4, 12.6, 4.05, 0.5, 0, 1.15);
+    for (let i = 0; i < 7; i++) put('stool', -7.4 + i * 1.05, 13.75, rnd(0, 6), { h: 0.78, box: false });
+    // booths: two under the front windows, two under the west windows (bench, table, bench)
+    const booth = (x, z, along) => { const r = along === 'z' ? 0 : Math.PI / 2, o = 0.95;
+      put('table', x, z, r, { len: 1.2, box: 0.78 });
+      for (const sgn of [-1, 1]) put('booth', along === 'z' ? x + sgn * o : x, along === 'z' ? z : z + sgn * o, sgn < 0 ? r : r + Math.PI, { len: 1.5, box: 1 }) };
+    booth(-6.8, 20.2, 'z'); booth(-1.2, 20.2, 'z'); booth(-8.2, 14.8, 'x'); booth(-8.2, 18.4, 'x');
+    put('table', 7, 19.8, 0.3, { len: 1.2, box: 0.78 }); put('booth', 7, 21, Math.PI / 2 + Math.PI, { len: 1.5, box: 1 });
+    put('jukebox', 9.35, 12.4, -Math.PI / 2, { h: 1.6, box: 1.6, cast: true });
+    put('door', 4.05, 21.1, Math.PI / 2, { h: 2.25, box: false });   /* the front door, kicked open against the wall */
+    // the mess: toppled boxes and trash from the night it started
+    for (const [x, z] of [[8.4, 14.1], [-3.2, 17.6], [4.6, 11.4]]) put('trashbag', x, z, rnd(0, 6), { len: 0.7, box: false });
+    for (const [x, z] of [[8.9, 10.9], [8.2, 11.1]]) put('box', x, z, rnd(0, 6), { len: 0.55, box: false });
+    /* hanging globe lamps (Poly Haven modern_ceiling_lamp_01): the glass glows, the baked lamp map does the lighting */
+    for (const [x, z] of [[-5, 13], [-1, 13], [3.5, 13], [-6.5, 18.5], [6.5, 17.5], [0.5, 18.5]]) { glowy(put('pendant', x, z, 0, { h: 0.85, y: H - 0.85, box: false }), /glass/i, 0xffd8a0, 1.6); lamp(x, 2.75, z) }
+
+    // ---------- the kitchen ----------
+    put('stove', -7.2, 2.95, 0, { len: 1.45, box: true, cast: true }); put('stove', -5.6, 2.95, 0, { len: 1.45, box: true, cast: true });
+    put('fryer', -4.1, 2.75, 0, { h: 1.15, box: true }); put('fryer', -3.6, 2.75, 0, { h: 1.15, box: true });
+    put('fridge', -9.3, 3.4, Math.PI / 2, { h: 2.0, box: true, cast: true }); put('fridge', -9.3, 8.6, Math.PI / 2, { h: 2.0, box: true, cast: true });
+    put('cabinets', -3, 6.6, 0, { len: 2.4, box: true }); put('cabinets', 0.2, 6.6, Math.PI, { len: 2.4, box: true });
+    put('cabinets', 1.5, 2.8, 0, { len: 2.4, box: true });
+    for (const [x, z] of [[8.8, 4.6], [9.2, 5.4], [8.8, 8.9]]) put('pcrate', x, z, rnd(0, 6), { len: 0.6, box: 0.6 });
+    put('trash', 3.6, 8.8, 0, { h: 0.9, box: true });
+    W.fires.push({ x: -6.4, z: 3.0, y: 1.0, t: 0, acc: 0, s: 0.35 });   /* a grease fire still going on the griddle */
+    /* caged fluorescent tubes on chains (Poly Haven caged_hanging_light) and steel racks by the back door (Poly Haven worn_metal_rack) */
+    for (const x of [-4.5, 3.5]) { glowy(put('tube', x, 6, 0, { len: 1.2, y: H - 0.75, box: false }), /./, 0xdfe8e0, 1.2); lamp(x, 2.75, 6) }
+    put('rack', 3.4, 2.5, 0, { h: 1.9, box: true, cast: true }); put('rack', 8.9, 2.5, 0, { h: 1.9, box: true, cast: true });
+
+    // ---------- the street out front (the opening, and what the windows look out on) ----------
+    block(-40, 40, 37, 40, 10, brickD);
+    for (const x of [-26, -14, 14, 26]) put('rshut', x, 36.85, Math.PI, { len: 2.6, y: 0.2, box: false });
+    for (const x of [-6, 12]) { put('streetlight', x, 25.4, Math.PI, { h: 5.6, box: 0.9 }); lamp(x, 5.5, 25) }
+    put('trash', -1.2, 23.5, 0, { h: 0.9, box: true }); put('trash', 7.5, 23.4, 0, { h: 0.9, box: true });
+
+    // ---------- the side lots (where the window crowds come from) ----------
+    block(-40, -24, 2, 37, 9, brickD); block(24, 40, -16, 37, 9, brickD);
+    put('dumpster', -18, 3.4, 0, { len: 1.9, box: true }); put('dumpster', 18.5, 4, Math.PI, { len: 1.9, box: true });
+    for (const [x, z] of [[-14, 7], [-21, 15], [15, 11], [20, 18], [-16.5, 3.6], [17.2, 3.1]]) put('trashbag', x, z, rnd(0, 6), { len: 0.7, box: false });
+    put('aircon', -10.6, 8.5, -Math.PI / 2, { len: 1, y: 2.4, box: false }); put('aircon', 10.6, 6.5, Math.PI / 2, { len: 1, y: 2.4, box: false });
+    lamp(-17, 4.6, 12); lamp(17, 4.6, 12);
+
+    // ---------- the back alley ----------
+    // north side, west to east: building, Yard A (fence), building, Yard B (fence and a dumpster in the gap), building
+    block(-40, -14, -16, -3, 9, brick); block(-4, 2, -16, -3, 9, brick); block(12, 24, -16, -3, 9, brick);
+    for (const [x0, x1] of [[-14, -4], [2, 12]]) { slab(x0, x1, 0, 3, -12.3, -12, brickD); addBox((x0 + x1) / 2, -12.15, (x1 - x0) / 2, 0.15, 0, 3); }
+    fence('x', -3, -14, -4);
+    fence('x', -3, 2, 8.6); put('dumpster', 10.3, -3, 0, { len: 2, box: 1.3, climb: true });
+    // the east end: a garage shutter closes the alley; the west end: the tall board fence (the dead end)
+    put('shutter', 23.6, -0.5, -Math.PI / 2, { len: 5, box: false }); addBox(24, -0.5, 0.4, 3, 0, 4);
+    fence('z', -31, -3, 2, 2.4);
+    block(-40, -31, -40, -16, 9, brickD);  /* the cross alley past the fence stays open (x -40..-31, z -16..2) for the horde */
+    // dressing on the alley walls: fire escapes, gutters, AC units, a duct, security lights over the doors
+    put('fireescape', -1, -3.45, Math.PI, { h: 6, y: 2.6, box: false, cast: true }); put('fireescape', 18, -3.45, Math.PI, { h: 6, y: 2.6, box: false, cast: true });
+    put('gutter', -14.2, -3.15, 0, { h: 8, box: false }); put('gutter', 12.2, -3.15, 0, { h: 8, box: false });
+    for (const [x, z, r] of [[-20, -3.25, 0], [16, -3.25, 0], [-8, 2.3, Math.PI]]) put('aircon', x, z, r, { len: 1, y: 1.9, box: false });
+    for (const [x, z, r] of [[6, 2.25, Math.PI], [-9, -3.25, 0], [-22, 2.25, Math.PI], [16, 2.25, Math.PI]]) { put('seclight', x, z, r, { len: 0.4, y: 2.9, box: false }); lamp(x, 2.85, z + (z > 0 ? -0.5 : 0.5)) }
+    lamp(-36, 4.2, -6);
+    // dumpsters, bins and junk along both walls (cover the zombies use)
+    put('dumpster', 14.6, 1.1, Math.PI, { len: 1.9, box: true }); put('dumpster', -2.8, -2.2, 0, { len: 1.9, box: true }); put('dumpster', -19, -2.2, 0, { len: 1.9, box: true });
+    put('dumpster', -26.5, 1.1, Math.PI, { len: 1.9, box: true });
+    for (const [x, z] of [[1.2, 1.4], [-12.5, 1.5], [-23.8, -2.4], [9, 1.5], [-28.6, -2.4]]) put('trashbag', x, z, rnd(0, 6), { len: 0.7, box: false });
+    for (const [x, z] of [[3.6, 1.35], [-15.6, 1.4]]) put('crate', x, z, rnd(-0.3, 0.3), { len: 0.8, box: true });
+    for (const [x, z] of [[-6.4, 1.5], [-29.2, 1.4]]) put('pcrate', x, z, rnd(0, 6), { len: 0.6, box: 0.6 });
+    put('stoveb', -15.2, -2.3, 0, { h: 1, box: true }); W.fires.push({ x: -15.2, z: -2.3, y: 1.05, t: 0, acc: 0, s: 0.3 });  /* a barrel fire in the alley */
+    put('stoveb', -36, 0.5, 0, { h: 1, box: true }); W.fires.push({ x: -36, z: 0.5, y: 1.05, t: 0, acc: 0, s: 0.3 });
+
+    // lamp glows (the light itself is the baked lamp map)
+    { const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(W.lampHeads, 3));
+      const pts = new THREE.Points(hg, new THREE.PointsMaterial({ map: glowTex, color: 0xffd9a0, size: 0.7, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); ROOT.add(pts) }
+    // the arena's edges
+    const E = 40.5; addBox(0, -E - 5, 60, 5, 0, 9); addBox(0, E + 5, 60, 5, 0, 9); addBox(-E - 5, 0, 5, 60, 0, 9); addBox(E + 5, 0, 5, 60, 0, 9);
+    return ROOT;
+  });
+  unifyWorld(out); bake(out); out.visible = false; S.add(out);
+  /* moody: a dimmer sky than the street, warm tungsten pools under the lamps, short reach so the corners stay dark */
+  regLevel('diner', out, st, { hemi: 0.3, moon: 0.45, fog: 0x070a10, lamp: { I: 13, R: 9, col: [1, 0.8, 0.56] } });
+  return out;
+}

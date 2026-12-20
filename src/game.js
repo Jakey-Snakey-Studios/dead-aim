@@ -4,13 +4,15 @@
 import { THREE, $, S, R, cam, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes } from './core.js';
 import { loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, sparks, dust, muzzleLight } from './fx.js';
-import { W, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, freeOfBld, resetBarrels } from './world.js';
+import { LEVELS } from './levels.js';
+import { W, LV, useLevel, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, freeOfBld, resetBarrels } from './world.js';
 import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, rifleGroup, prefitGroup, GUNS } from './actors.js';
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde } from './horde.js';
 
-export const VERSION = '0.5.1';
+export const VERSION = '0.6.0';
 export const CHANGES = [
+  ['0.6.0 Rosie\'s Diner', 'Level 2: Rosie\'s Diner And The Back Alley. Fight through the dining room and the kitchen, then out the back door into a tight alley', 'Zombies climb in over the window sills and the serving hatch, come through the doors, and climb over the yard fences and a dumpster; the alley ends at a tall fence the horde comes over', 'Level select on the title screen, and a tally after each level (kills, headshots, accuracy, damage, rank) before the ride to the next', 'Your score carries on from level to level; health tops back up at the start of each'],
   ['0.5.1 Nobody Leaves Hollis Street', 'Dead Aim has a new name: Nobody Leaves Hollis Street', 'The Marauder now always walks in where you can see him, and comes back into view if he wanders out of sight (the last stop could stall)'],
   ['0.5.0 Big Booms', 'Cars now go up like they should: a few hits and one smokes white, a few more and it catches fire with black smoke, then it cooks off on its own (or sooner if you keep shooting)', 'The blast is much bigger: a white-hot flash, a fireball, a dust ring rolling down the street, embers, a second pop from the tank, and it throws zombies and sets off the cars beside it', 'The car is thrown into the air and spins, a wheel tears off and bounces down the street, and it lands as a blackened wreck that burns hard, then smoulders', 'Fixed walking through a fallen street lamp: lamps now always fall clear of your path'],
   ['0.4.4 Hidden Pointer', 'Mouse pointer hides once a controller or light gun is used; moving the mouse brings it back.'],
@@ -35,33 +37,12 @@ try { SET.lg = localStorage.getItem('da_lg') === '1'; SET.xh = localStorage.getI
 document.documentElement.classList.toggle('sc', SHOWCASE);
 if (SHOWCASE) document.documentElement.classList.add('sc-wait');
 
-// ---------- the route: the camera's rail through the block. A node with a stop holds the fights (beats) ----------
-// look: where the camera faces for the beat; d: spawn distance band; crate: a heavy gun dropped in view
-const ROUTE = [
-  { p: [2.8, 37.5] },
-  { p: [2.8, 31], stop: { name: 'Hollis Street', beats: [
-    { look: [-3, 4], waves: [['walker', 6]], d: [11, 22] },
-    { look: [-3, 4], waves: [['walker', 7], ['runner', 3]], d: [10, 22] }] } },
-  { p: [2.8, 19.5], stop: { name: 'The Laundromat', beats: [
-    { look: [12, 14], waves: [['walker', 6], ['runner', 2]], d: [9, 20], crate: 'shotgun' },
-    { look: [-14, 10], waves: [['walker', 8], ['runner', 3]], d: [10, 22] }] } },
-  { p: [-1.2, 12] }, { p: [-1.2, 6] },
-  { p: [0, 1.8], stop: { name: 'The Crossroads', beats: [
-    { look: [30, 1.8], waves: [['walker', 8], ['runner', 3]], d: [9, 22] },
-    { look: [-30, 1.8], waves: [['walker', 8], ['runner', 4]], d: [9, 22] },
-    { look: [0, -30], waves: [['walker', 10], ['runner', 5]], d: [9, 22], crate: 'hmg' }] } },
-  { p: [12, 2.8], stop: { name: 'The Diner', beats: [
-    { look: [36, 4], waves: [['walker', 10], ['runner', 6]], d: [10, 22] }] } },
-  { p: [5, 2.8] }, { p: [2.6, -3] },
-  { p: [2.6, -11], stop: { name: 'The Horde', beats: [
-    { look: [2.5, -40], waves: [['horde', 110]], d: [18, 34], horde: true, crate: 'mini' }] } },
-  { p: [2.6, -22], stop: { name: 'The Marauder', beats: [
-    { look: [1, -40], waves: [['walker', 6]], d: [12, 18], boss: true }] } }
-];
-W.rail = ROUTE.map(n => n.p);  /* world.js keeps fallen lamps off the rail */
-const STOPS = ROUTE.map((n, i) => n.stop ? i : -1).filter(i => i >= 0);
-const SEGL = []; let ROUTE_LEN = 0;
-for (let i = 0; i < ROUTE.length; i++) { ROUTE[i].s = ROUTE_LEN; if (i < ROUTE.length - 1) { const a = ROUTE[i].p, b = ROUTE[i + 1].p, l = Math.hypot(b[0] - a[0], b[1] - a[1]); SEGL.push(l); ROUTE_LEN += l } }
+// ---------- the route (0.6.0: one per level, see levels.js): the camera's rail. A node with a stop holds the fights (beats) ----------
+let LVL = LEVELS[0], ROUTE = [], STOPS = [], SEGL = [], ROUTE_LEN = 0;
+function setRoute(L) { LVL = L; ROUTE = L.route; STOPS = ROUTE.map((n, i) => n.stop ? i : -1).filter(i => i >= 0); SEGL.length = 0; ROUTE_LEN = 0;
+  for (let i = 0; i < ROUTE.length; i++) { ROUTE[i].s = ROUTE_LEN; if (i < ROUTE.length - 1) { const a = ROUTE[i].p, b = ROUTE[i + 1].p, l = Math.hypot(b[0] - a[0], b[1] - a[1]); SEGL.push(l); ROUTE_LEN += l } }
+  W.rail = ROUTE.map(n => n.p) }  /* world.js keeps fallen lamps off the rail */
+setRoute(LEVELS[0]);
 function routeAt(s, out) { s = clamp(s, 0, ROUTE_LEN); for (let i = 0; i < SEGL.length; i++) { const n = ROUTE[i]; if (s <= n.s + SEGL[i] || i === SEGL.length - 1) { const k = SEGL[i] ? (s - n.s) / SEGL[i] : 0, a = n.p, b = ROUTE[i + 1].p;
   out.x = a[0] + (b[0] - a[0]) * k; out.z = a[1] + (b[1] - a[1]) * k; out.tx = (b[0] - a[0]) / (SEGL[i] || 1); out.tz = (b[1] - a[1]) / (SEGL[i] || 1); return out } } return out }
 
@@ -496,15 +477,26 @@ function stepDirector(dt) {
 // ---------- states ----------
 function banner(t, s = '') { $('msgT').textContent = t; $('msgS').textContent = s; const m = $('msg'); m.classList.remove('on'); void m.offsetWidth; m.classList.add('on') }
 const post = cap => { if (SHOWCASE) try { parent.postMessage({ jssCap: cap }, '*') } catch (e) {} };
-export function start() {
+export function start(li = 0) { return startLevel(li, true) }
+/* 0.6.0: load (the first time) and enter a level. fresh: a new run (score and stats reset); otherwise the run carries on from the last level */
+const lvLoad = li => { const L = LEVELS[li]; if (!L.build) return Promise.resolve(); return L.ready || (L.ready = L.build()) };
+async function startLevel(li, fresh) {
+  const L = LEVELS[li]; if (!L) return; G.lv = li;
+  if (L.build && !LV.all[L.id]) { G.state = 'load'; fadeTo(1, 'Loading ' + (L.full || L.name)); await lvLoad(li) }
+  const moved = LV.cur !== L.id; useLevel(L.id); setRoute(L);
   clearEnemies(); clearPickups(); clearFX(); clearLater(); if (resetBarrels) resetBarrels(); for (const n of NADES) S.remove(n.m); NADES.length = 0;
-  resetPlayer(ROUTE[0].p[0], ROUTE[0].p[1]); P.c.root.visible = false; P.max = 100; P.hp = 100; P.frags = 3;
-  Object.assign(G, { state: 'play', score: 0, chain: 0, chainT: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, conts: 0, stop: -1, beat: -1, phase: 'move', s: 0, q: [], spT: 0, ambT: 3, taken: 0, stopTaken: 0, boss: null, paused: false, t0: CLOCK.t, moveT0: CLOCK.t, speedK: 0, stopNode: null, scoreDirty: true, hpDirty: true });
+  resetPlayer(ROUTE[0].p[0], ROUTE[0].p[1]); P.c.root.visible = false; P.max = 100; P.hp = 100; P.frags = fresh ? 3 : Math.max(3, P.frags);
+  if (fresh) Object.assign(G, { score: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, conts: 0, taken: 0, t0: CLOCK.t, runFrom: li });
+  Object.assign(G, { state: 'play', chain: 0, chainT: 0, stop: -1, beat: -1, phase: 'move', s: 0, q: [], spT: 0, ambT: 3, stopTaken: 0, boss: null, paused: false, moveT0: CLOCK.t, speedK: 0, stopNode: null, scoreDirty: true, hpDirty: true,
+    lv0: { score: G.score, kills: G.kills, hs: G.hs, shots: G.shots, hits: G.hits, taken: G.taken, conts: G.conts, t: CLOCK.t } });
   routeAt(0, _r); VIEW.x = _r.x; VIEW.z = _r.z; VIEW.tx = _r.tx; VIEW.tz = _r.tz; VIEW.lx = VIEW.x + _r.tx * 12; VIEW.ly = 1.35; VIEW.lz = VIEW.z + _r.tz * 12;
-  $('stL').textContent = 'Hollis & 9th'; $('st').textContent = 'Night'; setGun('rifle'); for (const id of ['title', 'end', 'cont', 'pause']) $(id).classList.remove('on'); $('boss').classList.remove('on');
-  $('hud').classList.add('on'); document.body.classList.add('play'); ambience(true); music('fight'); banner('Nobody Leaves', 'Get Ready'); post('Hollis & 9th, Night');
-  document.documentElement.classList.remove('sc-wait'); hud(true);
+  if (moved) { cam.position.set(VIEW.x, EYE, VIEW.z); cam.lookAt(VIEW.lx, VIEW.ly, VIEW.lz); cam.updateMatrixWorld(); R.compile(S, cam); R.shadowMap.needsUpdate = true }
+  $('stL').textContent = L.place; $('st').textContent = L.time; setGun('rifle'); for (const id of ['title', 'end', 'cont', 'pause', 'tally']) $(id).classList.remove('on'); $('boss').classList.remove('on');
+  $('hud').classList.add('on'); document.body.classList.add('play'); ambience(true); music('fight'); banner('Level ' + (li + 1), L.full || L.name); post(L.place + ', ' + L.time);
+  document.documentElement.classList.remove('sc-wait'); hud(true); fadeTo(0);
 }
+/* the black card between levels (and over a level's first load) */
+function fadeTo(on, text = '') { const f = $('fade'); f.classList.toggle('on', !!on); $('fadeT').textContent = text }
 function contScreen() { G.state = 'cont'; G.contT = 9.99; AIM.down = false; $('cont').classList.add('on'); document.body.classList.remove('play'); if (G.bot) later(1.5, doContinue) }
 function doContinue() { if (G.state !== 'cont') return; G.conts++; G.score = Math.floor(G.score * 0.5); $('cont').classList.remove('on'); document.body.classList.add('play'); G.state = 'play';
   P.dead = false; P.hp = P.max; P.inv = 2.5; G.hpDirty = G.scoreDirty = true; for (const e of EN) if (e.alive && Math.hypot(e.x - P.x, e.z - P.z) < 5 && e.type !== 'boss') damage(e, 999, e.x - P.x, e.z - P.z, 4, true);
@@ -512,16 +504,28 @@ function doContinue() { if (G.state !== 'cont') return; G.conts++; G.score = Mat
 function endScreen(won) {
   G.state = 'end'; document.body.classList.remove('play'); $('hud').classList.remove('on'); $('cont').classList.remove('on'); AIM.down = false; ambience(false); music(null);
   const acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0, secs = Math.round(CLOCK.t - G.t0);
-  const hsr = G.kills ? G.hs / G.kills : 0, gp = acc * 0.5 + hsr * 100 * 0.3 + Math.max(0, 100 - G.taken) * 0.2 - G.conts * 12, grade = !won ? 'D' : gp >= 62 ? 'S' : gp >= 50 ? 'A' : gp >= 38 ? 'B' : 'C';
-  $('eH').textContent = won ? 'Block Cleared' : 'Game Over'; $('eT').textContent = 'Rank ' + grade + ' · Final Score ' + G.score.toLocaleString();
+  const grade = rankOf(acc, G.kills ? G.hs / G.kills : 0, G.taken, G.conts, won);
+  $('eH').textContent = won ? LVL.clear : 'Game Over'; $('eT').textContent = 'Rank ' + grade + ' · Final Score ' + G.score.toLocaleString();
   $('eS').innerHTML = [['Kills', G.kills], ['Headshots', G.hs], ['Accuracy', acc + '%'], ['Best Combo', 'X' + G.maxMult], ['Continues', G.conts], ['Time', Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0')]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
-  $('end').classList.add('on'); post(won ? 'Block Cleared' : 'Game Over'); if (G.bot && SHOWCASE) later(5, start);
+  $('end').classList.add('on'); post(won ? LVL.clear : 'Game Over'); if (G.bot && SHOWCASE) later(5, start);
   try { const b = +localStorage.getItem('da_best') || 0; if (G.score > b) localStorage.setItem('da_best', G.score) } catch (e) {}
 }
-function win() { if (G.state === 'play') endScreen(true) }
+function win() { if (G.state !== 'play') return; if (LEVELS[G.lv + 1]) tally(); else endScreen(true) }
+const rankOf = (acc, hsr, taken, conts, won) => { const gp = acc * 0.5 + hsr * 100 * 0.3 + Math.max(0, 100 - taken) * 0.2 - conts * 12; return !won ? 'D' : gp >= 62 ? 'S' : gp >= 50 ? 'A' : gp >= 38 ? 'B' : 'C' };
+/* 0.6.0: the tally after each level (its own kills, headshots, accuracy, score and rank), then the ride on to the next */
+function tally() {
+  G.state = 'tally'; document.body.classList.remove('play'); $('hud').classList.remove('on'); AIM.down = false; music(null); ambience(false);
+  const a = G.lv0, kills = G.kills - a.kills, hs = G.hs - a.hs, shots = G.shots - a.shots, hits = G.hits - a.hits, acc = shots ? Math.round(hits / shots * 100) : 0, secs = Math.round(CLOCK.t - a.t);
+  $('tH').textContent = LVL.clear; $('tT').textContent = 'Rank ' + rankOf(acc, kills ? hs / kills : 0, G.taken - a.taken, G.conts - a.conts, true) + ' · Level Score ' + (G.score - a.score).toLocaleString();
+  $('tS').innerHTML = [['Kills', kills], ['Headshots', hs], ['Accuracy', acc + '%'], ['Damage Taken', Math.round(G.taken - a.taken)], ['Total Score', G.score.toLocaleString()], ['Time', Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0')]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  const N = LEVELS[G.lv + 1]; $('tN').textContent = 'Next · Level ' + (G.lv + 2) + ' · ' + (N.full || N.name);
+  $('tally').classList.add('on'); post(LVL.clear); G.tallyT = G.bot ? 2.5 : 15; snd('radio', { vol: 0.5 });
+}
+function nextLevel() { if (G.state !== 'tally') return; G.state = 'ride'; $('tally').classList.remove('on'); const n = G.lv + 1, N = LEVELS[n];
+  fadeTo(1, 'Level ' + (n + 1) + ' · ' + (N.full || N.name)); setTimeout(() => startLevel(n, false), 900) }
 export function pause() { if (G.state !== 'play') return; G.paused = true; AIM.down = false; $('pause').classList.add('on'); document.body.classList.remove('play'); pauseAudio(true); document.documentElement.classList.add('paused') }
 export function resume() { G.paused = false; $('pause').classList.remove('on'); document.body.classList.add('play'); pauseAudio(false); document.documentElement.classList.remove('paused'); last = performance.now() }
-function toTitle() { G.state = 'title'; G.paused = false; clearEnemies(); clearPickups(); ['pause', 'end', 'cont'].forEach(i => $(i).classList.remove('on')); $('hud').classList.remove('on'); document.body.classList.remove('play'); ambience(false); music(null); pauseAudio(false); $('title').classList.add('on') }
+function toTitle() { G.state = 'title'; G.paused = false; clearEnemies(); clearPickups(); useLevel('block'); setRoute(LEVELS[0]); fadeTo(0); ['pause', 'end', 'cont', 'tally'].forEach(i => $(i).classList.remove('on')); $('hud').classList.remove('on'); document.body.classList.remove('play'); ambience(false); music(null); pauseAudio(false); $('title').classList.add('on') }
 
 // ---------- HUD ----------
 let hudN = 0;
@@ -564,11 +568,13 @@ function tick(rdt, doDraw = true) {
     stepDirector(sdt);
     if ((CLOCK.f & 7) === 0) flow(P.x, P.z);
     stepView(sdt, rdt); if (G.bot) stepBot(rdt); stepGun(sdt); stepNades(sdt);
-    frontOnly(sdt); stepEnemies(dt, sdt); stepPickups(sdt);
+    frontOnly(sdt); stepEnemies(dt, sdt); stepClimb(); stepPickups(sdt);
     if ((G.chainT -= sdt) <= 0) { G.chainT = 0; G.chain = 0 }
     if (++hudN % 3 === 0) hud();
     if (P.inv > 0) P.inv -= sdt;
   } else if (G.state === 'cont') { stepView(sdt, rdt); G.contT -= rdt; $('cN').textContent = Math.max(0, Math.floor(G.contT)); if (G.contT <= 0) endScreen(false) }
+  else if (G.state === 'tally') { G.tallyT -= rdt; $('tC').textContent = 'Continue In ' + Math.max(0, Math.ceil(G.tallyT)); if (G.tallyT <= 0) nextLevel() }
+  else if (G.state === 'ride' || G.state === 'load') {}
   else { G.speedK = 0; stepTitleCam() }
   drawHorde(sdt); stepProps(sdt); stepWorld(sdt, VIEW.x + VIEW.tx * 10, VIEW.z + VIEW.tz * 10); stepFX(sdt);
   if (G.state === 'play') stepAmbience(sdt, W.fires, [-25, -25]);
@@ -576,6 +582,13 @@ function tick(rdt, doDraw = true) {
   stepXH(rdt); stepLocks();
   if (doDraw) { if (CLOCK.f & 1 || !R.shadowMap.enabled) R.shadowMap.needsUpdate = true; draw() }
 }
+/* 0.6.0 zombies climbing over fences, dumpsters, window sills and the serving hatch: those boxes hide them and stop bullets but
+   don't block their path, so the body is lifted over the top as it crosses */
+function stepClimb() { const C = W.boxes; for (const e of EN) { if (!e.alive || e.fly || e.state === 'rise') continue; let y = 0;
+  for (const b of C) { if (!b.climb || !b.on) continue; const dx = e.x - b.cx, dz = e.z - b.cz; if (Math.abs(dx) > b.hx + b.hz + 1 || Math.abs(dz) > b.hx + b.hz + 1) continue;
+    const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c, ex = Math.max(0, Math.abs(lx) - b.hx), ez = Math.max(0, Math.abs(lz) - b.hz), m = 0.6; if (ex > m || ez > m) continue;
+    y = Math.max(y, b.h * Math.sin((1 - Math.max(ex, ez) / m) * Math.PI / 2)) }
+  if (y > 0) e.c.root.position.y = y } }
 // the title screen: a slow look down Hollis Street
 function stepTitleCam() { const t = CLOCK.t * 0.05; VIEW.x = 2.8 + Math.sin(t) * 0.8; VIEW.z = 31; VIEW.tx = 0; VIEW.tz = -1;
   cam.position.set(VIEW.x, EYE + 0.4, VIEW.z); cam.lookAt(Math.sin(t * 0.7) * 4, 1.6, 0); cam.updateMatrixWorld(); CAM.x = VIEW.x; CAM.z = VIEW.z; VM.visible = false;
@@ -590,9 +603,12 @@ function applySet() { document.documentElement.classList.toggle('lg', SET.lg); d
   try { localStorage.setItem('da_lg', SET.lg ? '1' : '0'); localStorage.setItem('da_xh', SET.xh ? '1' : '0') } catch (e) {} }
 $('bLG').onclick = () => { SET.lg = !SET.lg; SET.xh = !SET.lg; applySet() };
 $('bXH').onclick = () => { SET.xh = !SET.xh; applySet() };
-$('bPlay').onclick = () => { unlock(); start() };
-$('bAgain').onclick = start; $('bMenu').onclick = toTitle; $('bCont').onclick = doContinue;
-$('pResume').onclick = resume; $('pRestart').onclick = () => { resume(); start() }; $('pQuit').onclick = toTitle;
+$('bPlay').onclick = () => { unlock(); start(0) };
+$('bAgain').onclick = () => start(G.runFrom || 0);
+$('lvRow').innerHTML = LEVELS.map((L, i) => `<button class="btn g" data-lv="${i}">Level ${i + 1} · ${L.name}</button>`).join('');
+$('lvRow').addEventListener('click', e => { const b = e.target.closest('[data-lv]'); if (b) { unlock(); start(+b.dataset.lv) } });
+$('bNext').onclick = nextLevel; $('bMenu').onclick = toTitle; $('bCont').onclick = doContinue;
+$('pResume').onclick = resume; $('pRestart').onclick = () => { resume(); start(G.lv || 0) }; $('pQuit').onclick = toTitle;
 $('bNew').onclick = () => $('changes').classList.toggle('on');
 $('changes').innerHTML = "<h3>What's New</h3>" + CHANGES.map(c => `<h4>${c[0]}</h4><ul>${c.slice(1).map(x => `<li>${x}</li>`).join('')}</ul>`).join('') + '<button class="btn g" id="cClose">Close</button>';
 $('changes').addEventListener('click', e => { if (e.target.id === 'cClose') $('changes').classList.remove('on') });
@@ -616,10 +632,11 @@ $('ver').textContent = 'v' + VERSION; applySet();
   cam.position.set(2.8, EYE, 30); cam.lookAt(0, 1.4, 0); cam.updateMatrixWorld();
   R.compile(S, cam); R.shadowMap.needsUpdate = true; draw();
   unwarm(); clearFX(); clearPickups(); for (const [k, v] of Object.entries(VMG)) v.g.visible = k === 'rifle'; vmFlash.visible = false;
-  $('ld').style.display = 'none'; $('bPlay').style.display = 'inline-block'; G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
+  $('ld').style.display = 'none'; $('bPlay').style.display = 'inline-block'; $('lvRow').style.display = 'flex';
+  setTimeout(() => lvLoad(1).catch(e => console.warn('level 2 preload', e)), 1500);  /* Rosie's loads in the background while the title shows */ G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
   if (SHOWCASE) start();
 })().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup · Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
 
 // ---------- test hook ----------
-window.__da = { G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, ROUTE, PICK, start, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, giveHeavy, throwNade, startReload,
+window.__da = { G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, giveHeavy, throwNade, startReload,
   manual(on) { G.manual = on }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight } };

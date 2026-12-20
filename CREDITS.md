@@ -80,6 +80,21 @@ All CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from Sketchfab. Ch
 - "Minigun M-134" by Nik Vega (nik_vega): https://sketchfab.com/3d-models/minigun-m-134-2961cd5d09844921b045761108956470 (assets/fp/fp_mini.glb)
 - "Machine Gun Muzzle Flash Test effect" by maxi.ariani: https://sketchfab.com/3d-models/machine-gun-muzzle-flash-test-effect-b96c7578853a4fa98c7893aa8f777636 (assets/fx3/muzzle_star.webp)
 
+## Rosie's Diner And The Back Alley (Level 2, 0.6.0)
+Sketchfab models, all CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed for the game: resized to real-world size, simplified, textures shrunk to 512 px WebP, Draco compressed (assets/diner/).
+- "Bar counter American Diner v1" by Skapeloff: https://sketchfab.com/3d-models/185672d87f2f4da7813181ebf74f3ea9 (counter.glb)
+- "1950s Diner classic leather bench" by blinkee: https://sketchfab.com/3d-models/b4d053fe25074705a96e8f7f1e5aaa08 (booth.glb)
+- "Rusty Old Diner Table" by cansuaydin: https://sketchfab.com/3d-models/c8a64cbb12104412abe62e24f2d3cd6b (table.glb)
+- "Diner Door" by MickChambers: https://sketchfab.com/3d-models/c7fae4880bfe49f897fa9860a4bbc67b (door.glb)
+- "Jukebox" by I_Live: https://sketchfab.com/3d-models/127cd1a00ca143af9db9cf4e58ddd956 (jukebox.glb)
+- "52\" Commercial Refrigerator" by allenbranch: https://sketchfab.com/3d-models/144cf5c6902c45cbb1fd5fde56f068a5 (fridge.glb)
+- "Low poly commercial stove" by christiangadelha1: https://sketchfab.com/3d-models/ef058208ff4a45538616dde7517a0f11 (stove.glb)
+- "Commercial Deep Fryer | Restaurant Kitchen" by JaystGames: https://sketchfab.com/3d-models/d50c153a7af84075bc7fe2a3b80eaafc (fryer.glb)
+- "Old Kitchen Cabinets" by GameDevNick: https://sketchfab.com/3d-models/48b931482fe9489ab222ffbda838b753 (cabinets.glb)
+- "Wooden Fence" by DmitriyGDS: https://sketchfab.com/3d-models/43f8b3127fba4800bfc3f36078393e87 (fence.glb)
+
+Poly Haven (CC0, https://polyhaven.com): bar_chair_round_01 (stool.glb), modern_ceiling_lamp_01 (pendant.glb), caged_hanging_light (tube.glb), worn_metal_rack (rack.glb), security_light (seclight.glb), modular_fire_escape (fireescape.glb), modular_metal_gutter (gutter.glb), rollershutter_door (shutter.glb), wooden_crate_01 (crate.glb), plastic_crate_01 (pcrate.glb); textures floor_tiles_06 (DinerFloor), long_white_tiles (KitchenTile), dirty_tiles (KitchenFloor), concrete_wall_001 (DinerWall).
+
 ## Fonts
 - Teko and Chakra Petch (SIL Open Font License, via Fontsource); licences in fonts/.
 

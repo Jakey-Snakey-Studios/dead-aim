@@ -1,5 +1,22 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.6.0 (Dec 20, 2026) Rosie's Diner
+Jacob: "we need more levels". The plan he chose: every level is a part of Hollis Street through the same night, building to a dawn escape (The Block, Rosie's Diner And The Back Alley, The Subway Station, The Parking Garage Roof, The Last Stand At The Barricade At Dawn). This update adds the level system and Level 2. The target feel is Resident Evil 2: Arcade and the newest House of the Dead (see DESIGN.md).
+- **Levels.** Each level's rail, stops and beats live in `src/levels.js`, and from Level 2 on its world lives in its own builder (`src/diner.js`). A level is a root group plus its own world state (collision boxes, lamps, fires). Switching levels swaps that state and rebakes the lamp map. Level 1 plays exactly as before.
+- **Level select** on the title screen (Level 1 · The Block, Level 2 · Rosie's Diner). Start plays the whole night from Level 1.
+- **Tally and ride.** After a level, a tally shows its kills, headshots, accuracy, damage taken, score, time and rank. Continue (or 15 s) fades to a title card, then the camera rides in on the next level's rail. Score carries on; health tops up; grenades come back to at least 3.
+- **Level 2: Rosie's Diner And The Back Alley.** In the front door to the dining room (counter and stools, booths under the windows, a jukebox, globe lamps, a checker floor), through the swing door into the kitchen (stoves, fryers, fridges, racks, a grease fire on the griddle), and out the back into a 5 m alley (dumpsters, fire escapes, security lights, a barrel fire). Five stops: The Dining Room, The Kitchen, The Back Door, The Fences, Dead End.
+- **Climbing in.** Window sills, the serving hatch, the yard fences and a dumpster are climbable cover. They hide zombies and stop bullets, but zombies climb over them, lifted over the top as they cross. The alley ends at a tall board fence the horde of 70 comes over.
+- **Moody light.** A dimmer sky than the street, with warm pools under the lamps baked into the same lamp map Level 1 uses, at a shorter reach so the corners stay dark.
+- **Draw calls** in Level 2 run 23 to 126 (bot run), within the block's range.
+- Real models only: 10 Sketchfab models (CC BY) and 10 Poly Haven models plus 4 Poly Haven textures (CC0), simplified, 512 px WebP and Draco (credits in CREDITS.md).
+- Checked in headless Edge on the RTX 4060:
+  - A bot run of Level 2 alone, start to finish.
+  - A full bot run from Level 1 through the Marauder, the tally and all of Level 2.
+  - Switching Level 2, then the title, then Level 1 restores the block's 302 collision boxes and rail.
+  - No console errors.
+- Known, older than this update (0.5.1 too): Level 1's rail runs through a parked car's collision box between The Laundromat and The Crossroads.
+
 ## 0.5.1 (Dec 20, 2026) Nobody Leaves Hollis Street
 Jacob renamed the game: "Nobody Leaves Hollis Street" (was Dead Aim). The web address stays /dead-aim/.
 - **New name** on the title screen (two lines: "Nobody Leaves" over a red "Hollis Street"), the browser tab, the start banner, the app name (Home Screen: "Hollis Street") and the docs; the Showcase card and marquee follow in the gallery.

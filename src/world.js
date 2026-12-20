@@ -11,11 +11,11 @@ const RW = 6, SW = 9, E = ARENA + 0.5;
 
 // ---------- collision: rotated boxes ----------
 // h = height (>= 0.9 stops bullets), obj = owner (car, barrier) for damage
-export function addBox(cx, cz, hx, hz, ry = 0, h = 1.2, obj = null) { const b = { cx, cz, hx, hz, c: Math.cos(ry), s: Math.sin(ry), h, obj, on: true }; W.boxes.push(b); W.dirty = true; return b }
+export function addBox(cx, cz, hx, hz, ry = 0, h = 1.2, obj = null, climb = false) { const b = { cx, cz, hx, hz, c: Math.cos(ry), s: Math.sin(ry), h, obj, on: true, climb }; W.boxes.push(b); W.dirty = true; return b }
 function boxOf(o, pad = 0.05, h = null, obj = null) { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); return addBox((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) / 2 + pad, (b.max.z - b.min.z) / 2 + pad, 0, h ?? (b.max.y - b.min.y), obj) }
 // push a circle out of every box it overlaps
 export function collide(p, r) {
-  for (const b of W.boxes) { if (!b.on) continue;
+  for (const b of W.boxes) { if (!b.on || b.climb) continue;
     const dx = p.x - b.cx, dz = p.z - b.cz; if (Math.abs(dx) > b.hx + b.hz + r + 1 || Math.abs(dz) > b.hx + b.hz + r + 1) continue;  // 0.29.0: out of reach on either axis is enough (was both: every box got the full test)
     const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
     const qx = clamp(lx, -b.hx, b.hx), qz = clamp(lz, -b.hz, b.hz); let ex = lx - qx, ez = lz - qz, d = Math.hypot(ex, ez);
@@ -44,7 +44,7 @@ const N = ARENA * 2, BLOCK = new Uint8Array(N * N), DIST = new Float32Array(N * 
 const cell = (x, z) => clamp(Math.floor(x + ARENA), 0, N - 1) + clamp(Math.floor(z + ARENA), 0, N - 1) * N;
 function rebuildBlock() {
   BLOCK.fill(0);
-  for (const b of W.boxes) { if (!b.on) continue; const R = Math.hypot(b.hx, b.hz) + 0.5;
+  for (const b of W.boxes) { if (!b.on || b.climb) continue; const R = Math.hypot(b.hx, b.hz) + 0.5;
     for (let z = Math.floor(b.cz - R); z <= Math.ceil(b.cz + R); z++) for (let x = Math.floor(b.cx - R); x <= Math.ceil(b.cx + R); x++) {
       if (x < -ARENA || x >= ARENA || z < -ARENA || z >= ARENA) continue;
       const ox = x + 0.5 - b.cx, oz = z + 0.5 - b.cz, lx = ox * b.c - oz * b.s, lz = ox * b.s + oz * b.c;
@@ -131,7 +131,7 @@ const SODIUM = [1.0, 0.62, 0.3];
 // 0.33.1: given a spot (a lamp that just fell), only the texels its light reached are rebaked: the whole map cost 50-70 ms on
 // a desktop, a visible hitch on an iPad. The window carries a margin so the spread and blur at its edge match the full bake
 export function bakeLamps(at = null) { if (!W.lampHeads) return; const { N, X0, S: SZ, K } = LF, cs = SZ / N, hf = new Float32Array(N * N), D = new Float32Array(N * N * 3), heads = W.lampHeads;
-  const R = 11.5, I = 80, M = 7, full = !at, wi = v => Math.floor((v - X0) / cs);
+  const C = LF.cfg || {}, R = C.R ?? 11.5, I = C.I ?? 80, COL = C.col || SODIUM, M = 7, full = !at, wi = v => Math.floor((v - X0) / cs);
   const o0 = full ? 0 : Math.max(0, wi(at[0] - R) - 1), o1 = full ? N - 1 : Math.min(N - 1, wi(at[0] + R) + 1), p0 = full ? 0 : Math.max(0, wi(at[1] - R) - 1), p1 = full ? N - 1 : Math.min(N - 1, wi(at[1] + R) + 1); // texels written
   const a0 = Math.max(0, o0 - M), a1 = Math.min(N - 1, o1 + M), b0 = Math.max(0, p0 - M), b1 = Math.min(N - 1, p1 + M);                                       // texels computed
   const RT = Math.ceil(R / cs) + 1, h0 = Math.max(0, a0 - RT), h1 = Math.min(N - 1, a1 + RT), g0 = Math.max(0, b0 - RT), g1 = Math.min(N - 1, b1 + RT); // heightfield the marches read
@@ -146,7 +146,7 @@ export function bakeLamps(at = null) { if (!W.lampHeads) return; const { N, X0, 
       const dy = hy - 0.3, d2 = h2 + dy * dy, w = 1 - (h2 / (R * R)) ** 2, cos = dy / Math.sqrt(d2); let e = I * cos * cos * cos * w * w / d2;
       const n = Math.ceil(Math.sqrt(h2) / (cs * 1.2)); for (let k = 1; k < n; k++) { const t = k / n, y = 0.3 + dy * t, ii = Math.floor((x + dx * t - X0) / cs), jj = Math.floor((z + dz * t - X0) / cs);
         if (hf[jj * N + ii] > y) { e = 0; break } }
-      if (e > 0) { D[q * 3] += e * SODIUM[0]; D[q * 3 + 1] += e * SODIUM[1]; D[q * 3 + 2] += e * SODIUM[2] } } }
+      if (e > 0) { D[q * 3] += e * COL[0]; D[q * 3 + 1] += e * COL[1]; D[q * 3 + 2] += e * COL[2] } } }
   // solid texels take the light of the open ground beside them (so a wall facing a lamp is lit at its foot)
   const c0 = Math.max(1, a0), c1 = Math.min(N - 2, a1), d0 = Math.max(1, b0), d1 = Math.min(N - 2, b1);
   for (let pass = 0; pass < 3; pass++) { const src = D.slice(); for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) { const q = j * N + i; if (!hf[q]) continue;
@@ -413,6 +413,7 @@ export async function buildLevel() {
     // 0.34.0 (Jacob: "some cars look not great"): the Meshy cars are gone; "Generic passenger car pack" by comrade1280
     // (Sketchfab, CC BY 4.0): nine real low-poly cars in one file, split into cars below
     load('assets/kit/carpack.glb').then(g => K.carpack = g)]);
+  const pre = new Set(S.children);  /* 0.6.0: everything added from here on belongs to the block (level 1) */
   K.lamp = K.streetlight;
 
   // ground: dirt and gravel blended in world space, roads, lane paint, sidewalks and curbs
@@ -578,8 +579,26 @@ export async function buildLevel() {
   W.spawns = [[0, -39], [0, 39], [-39, 0], [39, 0], [-3, -39], [3, 39], [-39, 3], [39, -3], [-25, -38.5], [25, -38.5], [-38.5, -25], [38.5, 25], [-38.5, 30], [38.5, -32], [-20, 38.5], [24, 38.5]];
   buildBuildings(K); extras(K); clutter(K); dressing();
   bake(STATIC); for (const g of W.fronts) bake(g, 99);
+  const L1 = new THREE.Group(); L1.name = 'level-block'; for (const o of S.children.slice()) if (!pre.has(o)) L1.add(o); L1.add(STATIC); S.add(L1);
+  regLevel('block', L1, null, { hemi: W.hemi ? W.hemi.intensity : 0.56, moon: W.moon ? W.moon.intensity : 0.8, fog: S.fog.color.getHex(), lamp: null }); LV.cur = 'block';
   return K;
 }
+
+// ---------- 0.6.0 levels: each level is a root group plus its own world state (boxes, cars, fires, lamps...). One shows at a time ----------
+const LVK = ['boxes', 'cars', 'bars', 'fires', 'lamps', 'spawns', 'props', 'lampP', 'hydP', 'booms', 'lampHeads', 'blds', 'beacons', 'sand', 'fronts', 'climb', 'rail'];
+const ARR = new Set(['boxes', 'cars', 'bars', 'fires', 'lamps', 'spawns', 'props', 'lampP', 'hydP', 'booms', 'fronts', 'climb']);
+export const LV = { cur: null, all: {} };
+/* st null: take the live world state (the block registers itself that way) */
+export function regLevel(id, root, st, mood) { if (!st) { st = {}; for (const k of LVK) st[k] = W[k] } LV.all[id] = { root, st, mood, lfOn: [] } }
+/* build another level into fresh world state, then put the live level's state back */
+export function levelBuild(fn) { const keep = {}; for (const k of LVK) { keep[k] = W[k]; W[k] = ARR.has(k) ? [] : undefined } const out = fn(); const st = {}; for (const k of LVK) { st[k] = W[k]; W[k] = keep[k] } W.dirty = true; return { out, st } }
+export function useLevel(id) { if (LV.cur === id) return; const cur = LV.all[LV.cur], L = LV.all[id]; if (!L) return;
+  if (cur) { for (const k of LVK) cur.st[k] = W[k]; cur.lfOn = LF.on; cur.root.visible = false }
+  for (const k of LVK) W[k] = L.st[k] ?? (ARR.has(k) ? [] : undefined); LF.on = L.lfOn; L.root.visible = true; LV.cur = id;
+  const m = L.mood; if (W.hemi) W.hemi.intensity = m.hemi; if (W.moon) W.moon.intensity = m.moon; if (S.fog) S.fog.color.setHex(m.fog); if (S.background && S.background.isColor) S.background.setHex(m.fog); LF.cfg = m.lamp;
+  W.dirty = true; bakeLamps() }
+export { bake, prep, boxUV, grime, boxOf };
+
 
 // ---------- street clutter (0.18.0): Poly Haven props (CC0) where people left things ----------
 // Trash bags and boxes heaped against walls, utility boxes on the kerbs, jerrycans and crates at the checkpoint, AC units
@@ -674,7 +693,7 @@ export const BLD = [
   { id: 'hardw', name: 'HARDWARE', x0: -26, z0: -16, w: 3, d: 2, front: 's', tex: 'Bricks105', wall: 0x9a7262, trim: 0x2a2420, awn: [0xb8701a, 0x2a2420] },
 ];
 // is a spot clear of every building footprint (+pad)?
-export const freeOfBld = (x, z, pad = 1.2) => !BLD.some(b => x > b.x0 - pad && x < b.x0 + b.w * 3 + pad && z > b.z0 - pad && z < b.z0 + b.d * 3 + pad);
+export const freeOfBld = (x, z, pad = 1.2) => (LV.cur && LV.cur !== 'block') || !BLD.some(b => x > b.x0 - pad && x < b.x0 + b.w * 3 + pad && z > b.z0 - pad && z < b.z0 + b.d * 3 + pad);
 const WALL_H = 3.3, WT = 0.3, BAY = 3;
 // a box (min/max in the piece frame) with a vertex colour; optional rotation/translation for loose chunks
 function bx(list, x0, x1, y0, y1, z0, z1, col, rot = null) {

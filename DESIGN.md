@@ -36,3 +36,15 @@ Two web passes went looking for developer interviews, GDC talks and postmortems 
 - **Breakables.** Some hold bonus items [S: House of the Dead].
 - **Guns.** A real FPS rifle, pump shotgun and minigun (Sketchfab CC BY). The shotgun cone is 8 to 12°, with a visible pump as the cooldown cue [I].
 - **Frame budget.** Under 8 ms a frame on the RTX, with frame spikes tracked as well as the average.
+
+## Target Feel (Dec 20, 2026)
+Jacob set the bar: "look up resident evil 2 for arcade. That's the goal here", and the newest House of the Dead.
+- **Resident Evil 2: Arcade** (location-tested as "Dead Shot", Bandai Namco with Capcom, 2025-2026) [S: Arcade Heroes, Kotaku]: an on-rails lightgun game split into five episodes. It plays like House of the Dead with more gore and no huge hordes, puts the emphasis on headshot accuracy, and has enemies that hit hard. It has ranks, a leaderboard and a hidden mascot collectible, and you reload off-screen.
+- **House of the Dead: Reawakened** (Sega, 2026 arcade VR) and **The House of the Dead 2: Remake** (2025).
+- We take the feel, not the content: our own street, people and places.
+
+## Levels (0.6.0)
+One night on Hollis Street, five levels building to a dawn escape: The Block, Rosie's Diner And The Back Alley, The Subway Station, The Parking Garage Roof, The Last Stand At The Barricade At Dawn.
+- Each level lives in `src/levels.js` (its rail, stops and beats) and, from Level 2 on, in its own builder (`src/diner.js`). A builder makes a root group and its own world state (collision boxes, lamps, fires) through `levelBuild`, and `useLevel` swaps the live state and rebakes the lamp map.
+- Between levels the game shows a tally (the level's own kills, headshots, accuracy, damage taken, score and rank), then fades to a title card and rides in on the next level's rail.
+- Climbable boxes (`addBox(..., climb = true)`) hide zombies and stop bullets but don't block their path, so window sills, the serving hatch, yard fences and a dumpster become entry points that zombies climb over.

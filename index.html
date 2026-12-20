@@ -46,7 +46,7 @@
 <title>Nobody Leaves Hollis Street</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="Hollis Street"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/actors.js":"./src/actors.js?v=0.5.1","./src/audio.js":"./src/audio.js?v=0.5.1","./src/cast.js":"./src/cast.js?v=0.5.1","./src/core.js":"./src/core.js?v=0.5.1","./src/fx.js":"./src/fx.js?v=0.5.1","./src/game.js":"./src/game.js?v=0.5.1","./src/horde.js":"./src/horde.js?v=0.5.1","./src/world.js":"./src/world.js?v=0.5.1"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/actors.js":"./src/actors.js?v=0.6.0","./src/audio.js":"./src/audio.js?v=0.6.0","./src/cast.js":"./src/cast.js?v=0.6.0","./src/core.js":"./src/core.js?v=0.6.0","./src/diner.js":"./src/diner.js?v=0.6.0","./src/fx.js":"./src/fx.js?v=0.6.0","./src/game.js":"./src/game.js?v=0.6.0","./src/horde.js":"./src/horde.js?v=0.6.0","./src/levels.js":"./src/levels.js?v=0.6.0","./src/world.js":"./src/world.js?v=0.6.0"}}</script>
 <style>
 /* Nobody Leaves Hollis Street (was Dead Aim): arcade cabinet at night. Bone-white figures, blood red for danger and the combo, brass amber for ammo.
    Fonts: Teko (display) + Chakra Petch (interface). Title Case, 13 px minimum. */
@@ -119,7 +119,13 @@ body.play #xh{display:block}html.lg.noxh #xh{display:none!important}html.padxh b
 #cont .logo{font-size:clamp(70px,11vw,120px)}#cN{font:700 160px/.8 Teko;color:var(--red);margin:6px 0 10px}
 #eS{display:grid;grid-template-columns:repeat(3,minmax(120px,auto));gap:14px 34px;justify-content:center;margin:18px 0 26px}
 #eS span{font:600 13px Chakra;color:var(--dim);letter-spacing:.08em}#eS b{display:block;font:700 44px/1 Teko;color:var(--bone)}
-#eT{font:700 30px Teko;color:var(--brass);letter-spacing:.06em}
+#eT,#tT{font:700 30px Teko;color:var(--brass);letter-spacing:.06em}
+#tally .logo{font-size:clamp(72px,12vw,140px)}#tS{display:grid;grid-template-columns:repeat(3,minmax(120px,auto));gap:14px 34px;justify-content:center;margin:18px 0 18px}
+#tS span{font:600 13px Chakra;color:var(--dim);letter-spacing:.08em}#tS b{display:block;font:700 44px/1 Teko;color:var(--bone)}
+#tN{font:600 18px Chakra;color:var(--bone);letter-spacing:.06em}#tC{font:600 13px Chakra;color:var(--dim);margin-top:10px;letter-spacing:.08em}
+#fade{position:fixed;inset:0;z-index:7;background:#000;opacity:0;pointer-events:none;transition:opacity .7s;display:grid;place-items:center}#fade.on{opacity:1}
+#fadeT{font:700 clamp(40px,6vw,72px)/1 Teko;color:var(--bone);letter-spacing:.04em}
+#lvRow .btn.g{font-size:22px}
 #pause{z-index:8;background:rgba(5,3,3,.8)}#pause .panel{display:flex;flex-direction:column;align-items:center;gap:12px}#pause .btn{width:300px}
 #changes{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(580px,92vw);max-height:84vh;overflow:auto;padding:22px 26px;z-index:9;display:none;text-align:left;background:#14100e;border:1px solid var(--edge)}
 #changes.on{display:block}#changes h3{font:700 40px/1 Teko;margin-bottom:8px}#changes h4{font:700 26px/1 Teko;color:var(--red2);margin:12px 0 6px}#changes li{font:500 15px/1.5 Chakra;margin:0 0 4px 18px}
@@ -145,16 +151,20 @@ html.sc #stw,html.sc #gw{display:none}
   <div class="tag">One Night On Hollis &amp; 9th. Empty The Clip.</div>
   <div id="ld">Loading</div>
   <button class="btn r" id="bPlay" style="display:none">Start</button>
+  <div class="row" id="lvRow" style="display:none"></div>
   <div class="row"><button class="btn g" id="bLG">Lightgun Mode: Off</button><button class="btn g" id="bXH">Crosshair: On</button><button class="btn g" id="bNew">What's New</button></div>
   <div class="keys">Aim With The Mouse Or Lightgun · Click To Shoot<br>Right Click Or Shoot Off The Screen To Reload · G Or Middle Click: Grenade · Esc: Pause<br>Controller: Sticks Aim · RT Shoot · X Or LB Reload · Y Or RB Grenade · Start Pause<br>Shoot Crates For Heavy Guns · Shoot Cars To Blow Them Up</div>
 </div></div>
 <div id="cont" class="scr"><div class="panel"><div class="logo">Continue?</div><div id="cN">9</div><button class="btn r" id="bCont">Shoot To Continue</button></div></div>
 <div id="end" class="scr"><div class="panel"><div class="logo" id="eH">Block Cleared</div><div id="eT">Final Score 0</div>
   <div id="eS"></div><div class="row"><button class="btn r" id="bAgain">Play Again</button><button class="btn g" id="bMenu">Title</button></div></div></div>
+<div id="tally" class="scr"><div class="panel"><div class="logo" id="tH">Block Cleared</div><div id="tT">Rank A</div>
+  <div id="tS"></div><div id="tN">Next</div><div class="row"><button class="btn r" id="bNext">Continue</button></div><div id="tC"></div></div></div>
+<div id="fade"><span id="fadeT"></span></div>
 <div id="pause" class="scr"><div class="panel"><div class="logo" style="font-size:96px">Paused</div><button class="btn r" id="pResume">Resume</button><button class="btn g" id="pRestart">Restart</button><button class="btn g" id="pQuit">Quit To Title</button></div></div>
 <div id="changes"></div><div id="ver"></div>
 <script src="jss-pad.js"></script>
-<script type="module" src="src/game.js?v=0.5.1"></script>
+<script type="module" src="src/game.js?v=0.6.0"></script>
 <script>window.JSS_CFG={slug:'dead-aim',title:'#title.on',orient:'landscape',uiSfx:true}</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.
