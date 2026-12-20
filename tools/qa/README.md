@@ -22,5 +22,3 @@ Building rules learned the hard way:
 - **Hit zones come from the body.** They follow the head bone and the feet's height, never a fixed cylinder at the feet.
 
 - `hitcheck.mjs <repo> <level> <secs>`: during bot play, rays at every zombie head bone must score head (head = n) and rays 0.55 m above must miss (over = 0).
-
-- `pcbench.mjs <repo> [play secs] [out dir]`: the PC check. Desktop tier numbers (GPU, pixel ratio, shadow map, filtering, haze), frame rate and frame times in bot play at 1920x1080, title and HUD screenshots at 1080p and 1440p, and a `?tier=touch` iPad-size load check. Pass: NVIDIA in the GPU string, no page errors, touch tier keeps 1024 shadows and the 62 m haze.

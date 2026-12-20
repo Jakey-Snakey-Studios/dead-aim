@@ -1,15 +1,5 @@
 # Nobody Leaves Hollis Street Changelog
 
-## 0.7.0 (Dec 20, 2026) PC First
-Jacob's studio rule (Dec 20, 2026): every game but Scrap Dome is now built, tuned and signed off on the RTX laptop in a desktop browser. A port pass only; no content or balance changes.
-- **Desktop high tier.** A desktop browser (no touch) now draws at the screen's full resolution (pixel ratio up to 2, was capped at 1.25 for every device). The moon's shadow map is 2048 (was 1024). Textures use the GPU's full anisotropic filtering (16x on the RTX, was 8x), so road and wall textures stay sharp at a grazing angle. The night haze closes at 74 m and the camera draws to 78 m (was 62 and 66). Textures stay 1024 px: that is the full size of the library sources.
-- **Touch tier unchanged.** Phones and iPads keep pixel ratio 1.25, 1024 shadows, 512 px textures, 2x filtering and the 62 m haze. Checked: `?tier=touch` at iPad size loads and plays with no errors.
-- **1440p layout.** At 2560x1440 and up, the HUD corners, score, banners and every menu scale up by a third instead of shrinking.
-- **Overlap fix.** The version label sat on top of the grenade count in the bottom-left corner during play. It now shows on the menus only.
-- **Controls checked.** Mouse (left shoot, right reload, middle grenade), keys (R reload, G or Q grenade, Esc or P pause) and the controller cover every action; the help on the title shows keys and pad buttons, and there are no touch buttons on the desktop HUD. "Couldn't Load" now says Click To Retry on a PC.
-- **Measured** in headless Edge on the RTX 4060, 1920x1080, Level 1 with the bot playing: 75 fps average uncapped, median frame 12.1 ms, 95th percentile 24.2 ms. The 60 fps cap holds most of the time; the heavy moments (fires and smoke up close) still dip, which is the existing "under 8 ms a frame" backlog item.
-- **New QA tool** `tools/qa/pcbench.mjs`: the desktop tier's numbers, frame rate in bot play, 1080p and 1440p screenshots, and a touch-tier load check.
-
 ## 0.6.3 (Dec 20, 2026) Sure Start
 Jacob: "its not loading"
 - **Stuck on Loading.** GitHub Pages answered one game file (src/core.js) with a 503 server error for a moment. The browser then never ran the game, and the title screen sat on Loading with no message. The game now notices a dropped file and reloads itself, up to 3 times in 2 minutes. After that it shows Tap To Retry.

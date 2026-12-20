@@ -1,6 +1,6 @@
 // The level: Hollis & 9th, a night crossroads. Static props are merged per material at load (bake);
 // collision is a list of rotated boxes plus a 1 m nav grid with a flow field toward the player.
-import { THREE, S, TOUCH, DESK, ARENA, rnd, clamp, PBR, tex, glowTex, load, opt, _v, _m4, CLOCK, shake, later } from './core.js';
+import { THREE, S, TOUCH, ARENA, rnd, clamp, PBR, tex, glowTex, load, opt, _v, _m4, CLOCK, shake, later } from './core.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FX, explosion, flash, carBlast } from './fx.js';
 import { snd } from './audio.js';
@@ -28,7 +28,7 @@ export function collide(p, r) {
 // first cover box a ray (x,z -> dir) hits within len at shot height; returns {t, box} or null
 export function rayCover(x, z, dx, dz, len, y = 1.1) {
   let best = null, bt = len;
-  for (const b of W.boxes) { if (!b.on || b.h < y * 0.82 || b.ramp) continue;  /* 0.7.0: stairs and landings lift zombies, they hide nobody */
+  for (const b of W.boxes) { if (!b.on || b.h < y * 0.82) continue;
     const ox = x - b.cx, oz = z - b.cz; if (ox * ox + oz * oz > (len + b.hx + b.hz) ** 2) continue;
     const lx = ox * b.c - oz * b.s, lz = ox * b.s + oz * b.c, ldx = dx * b.c - dz * b.s, ldz = dx * b.s + dz * b.c;
     let t0 = 0, t1 = bt;
@@ -135,7 +135,7 @@ export function bakeLamps(at = null) { if (!W.lampHeads) return; const { N, X0, 
   const o0 = full ? 0 : Math.max(0, wi(at[0] - R) - 1), o1 = full ? N - 1 : Math.min(N - 1, wi(at[0] + R) + 1), p0 = full ? 0 : Math.max(0, wi(at[1] - R) - 1), p1 = full ? N - 1 : Math.min(N - 1, wi(at[1] + R) + 1); // texels written
   const a0 = Math.max(0, o0 - M), a1 = Math.min(N - 1, o1 + M), b0 = Math.max(0, p0 - M), b1 = Math.min(N - 1, p1 + M);                                       // texels computed
   const RT = Math.ceil(R / cs) + 1, h0 = Math.max(0, a0 - RT), h1 = Math.min(N - 1, a1 + RT), g0 = Math.max(0, b0 - RT), g1 = Math.min(N - 1, b1 + RT); // heightfield the marches read
-  for (const b of W.boxes) { if (!b.on || b.ramp || b.h < 0.4 || (b.hx < 0.3 && b.hz < 0.3)) continue; const r = Math.hypot(b.hx, b.hz);
+  for (const b of W.boxes) { if (!b.on || b.h < 0.4 || (b.hx < 0.3 && b.hz < 0.3)) continue; const r = Math.hypot(b.hx, b.hz);
     const i0 = Math.max(h0, Math.floor((b.cx - r - X0) / cs)), i1 = Math.min(h1, Math.ceil((b.cx + r - X0) / cs)), j0 = Math.max(g0, Math.floor((b.cz - r - X0) / cs)), j1 = Math.min(g1, Math.ceil((b.cz + r - X0) / cs)); if (i0 > i1 || j0 > j1) continue;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const dx = X0 + (i + 0.5) * cs - b.cx, dz = X0 + (j + 0.5) * cs - b.cz, lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
       if (Math.abs(lx) <= b.hx && Math.abs(lz) <= b.hz && b.h > hf[j * N + i]) hf[j * N + i] = b.h } }
@@ -206,7 +206,7 @@ export const lightAll = () => S.traverse(o => { if (o.isLight) o.layers.enableAl
 export function lights() {
   W.hemi = new THREE.HemisphereLight(PAL.fill, PAL.ground, 0.56); S.add(W.hemi);
   const moon = new THREE.DirectionalLight(PAL.key, 0.8); moon.position.set(-14, 30, 10);
-  moon.castShadow = true; moon.shadow.mapSize.setScalar(DESK ? 2048 : 1024); Object.assign(moon.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 }); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.03;
+  moon.castShadow = true; moon.shadow.mapSize.setScalar(1024); Object.assign(moon.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 }); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.03;
   S.add(moon, moon.target); W.moon = moon;
   // no image-based lighting: it cost about a third of the frame on iPad-class GPUs and barely reads at night from this camera
   // 0.30.0: a real night. Sky and moon only sketch the block in cold blue; the street lights, fires and torch light it
