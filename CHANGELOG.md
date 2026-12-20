@@ -1,5 +1,13 @@
 # Dead Aim Changelog
 
+## 0.4.3 (Dec 20, 2026) Real Guns
+Jacob: "I could not select anything with the controller on the menu. The gun muzzle flash is bad and not aligned to the end of the barrel. The textures for the guns need to be better" and "change the grenade mechanic to just toss out a grenade and clear out the screen"
+- **Guns.** First-person models made for an FPS viewmodel, with their normal maps kept (the loader strips normal maps from world models; first-person guns now keep them): the Scar-H for the rifle and the M134 minigun with its ammo belt, both from Sketchfab (CC BY, see CREDITS.md), pulled through Blender. Their rigs only assemble the gun while an animation plays, so each was posed on its first frame and baked in background Blender; hands, rigs and clips removed (recoil stays in code), textures 1024 px (rifle 27.5K triangles / 1.2 MB, minigun 32K / 1.8 MB). Each gun is lined up by its own axes in code (barrel forward, muzzle found as the thin end), and held at lower right with the stock behind the eye, as in a standard FPS. The shotgun and .50 cal are unchanged.
+- **Muzzle flash.** A real front-on flash (16 frames of flame prongs, from the CC BY "Machine Gun Muzzle Flash Test effect") replaces the drawn star. The flash point is measured from each model's barrel end (the bore centre of its last 2%), so it sits on the muzzle.
+- **Grenade = smart bomb.** One toss lands mid-street 9 m ahead; the blast rolls outward and drops every zombie on screen, nearest first, with a white flash, a heavy shake and a 2.5 s pause before the next zombie comes in. The Marauder loses a fifth of his health instead of dying.
+- **Controller menus.** The controller script took the first connected pad, so a lightgun receiver or other device in slot 0 hid the real controller. It now prefers a standard-mapped pad, then the one used last (checked with a fake lightgun in slot 0 and an Xbox pad in slot 1).
+- Checked in headless Edge on the RTX 4060: full bot run through all six stops, no console errors.
+
 ## 0.4.2 (Dec 20, 2026) Real Entrances
 Jacob: "it's frozen at the first round, no enemies or progression... It's an enemy spawn issue for sure. they also spawn out of nowhere. Can we enhance the enemy spawn process to make it more realistic"
 - **The stall.** A stop clears only when no zombie is left nearby, so one stuck out of sight (behind a car or wall, or left behind the camera from an ambush on the way in) held the stop forever with nothing to shoot. Now a zombie out of sight for 7 s walks back in from a fresh entry point, and after two tries it is dropped.

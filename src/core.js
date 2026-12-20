@@ -60,12 +60,12 @@ const FLOATIFY = ['position', 'normal', 'uv', 'tangent'];
 // time into a linear, untonemapped buffer, so every material compiled a second shader on first sight mid-fight: the hard stutters.
 // Plain see-through glass looks the same from the top-down camera.
 function noTransmission(m) { if (!(m.transmission > 0)) return; m.transmission = 0; m.transparent = true; m.opacity = Math.min(m.opacity, 0.5); m.depthWrite = false; m.needsUpdate = true }
-function dequant(g) { g.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) { noTransmission(m); if (m.normalMap) { m.normalMap = null; m.needsUpdate = true } } // no normal maps on any device (fill rate; unified look)
+function dequant(g, keepN) { g.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) { noTransmission(m); if (m.normalMap && !keepN) { m.normalMap = null; m.needsUpdate = true } } // no normal maps on any device (fill rate; unified look)
   if (!o.geometry) return; for (const n of FLOATIFY) { const a = o.geometry.attributes[n]; if (!a || a.array instanceof Float32Array) continue;
   const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * a.itemSize + k] = a.getComponent(i, k);
   o.geometry.setAttribute(n, new THREE.BufferAttribute(f, a.itemSize)) } }); return g }
-export function load(p) { LOAD.req++; prog(); return retry(q => GL.loadAsync(q), p).then(g => { LOAD.done++; prog(); return dequant(g) }, e => { LOAD.done++; prog(); throw e }) }
-export const opt = p => load(p).catch(e => { console.warn('optional asset skipped', p, e); return null });
+export function load(p, keepN = false) { LOAD.req++; prog(); return retry(q => GL.loadAsync(q), p).then(g => { LOAD.done++; prog(); return dequant(g, keepN) }, e => { LOAD.done++; prog(); throw e }) }
+export const opt = (p, keepN) => load(p, keepN).catch(e => { console.warn('optional asset skipped', p, e); return null });
 export function tex(n, rep = [1, 1], srgb = false) {
   LOAD.req++;
   const t = TL.load('assets/tex/' + (TOUCH ? 's/' : '') + n + '.webp', () => { LOAD.done++; prog() }, undefined, () => { LOAD.done++; prog() });

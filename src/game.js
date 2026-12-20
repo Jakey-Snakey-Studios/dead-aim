@@ -9,8 +9,9 @@ import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, da
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde } from './horde.js';
 
-export const VERSION = '0.4.2';
+export const VERSION = '0.4.3';
 export const CHANGES = [
+  ['0.4.3 Real Guns', 'New first-person guns with proper textures: a Scar-H rifle and an M134 minigun with its ammo belt, held like a standard FPS', 'A real muzzle flash right on the end of the barrel', 'Grenades are now screen-clearing bombs: toss one and every zombie on screen goes down', 'The controller now works the menus even when a lightgun receiver is also plugged in'],
   ['0.4.2 Real Entrances', 'Fixed a stop that could stall with no zombies left to shoot: one stuck out of sight now walks back in from a new spot', 'Zombies no longer appear out of nowhere: they step out from behind cars, barriers and walls, come in from past the edge of the screen or out of the haze, and at each stop a body or two lying in the street gets up'],
   ['0.4.1 No Arms', 'The first-person arms are gone; the gun is back how it was, with its old reload dip'],
   ['0.4.0 Steady Hands', 'Your own arms in view: Jacob\'s forearms and hands, from his 3D avatar, hold every gun', 'The rifle lifts and rolls on a reload while your hand drops to the magazine', 'The gun torch no longer glares on your arm', 'Lightgun Mode still hides the gun and the arms'],
@@ -147,21 +148,54 @@ window.JSS_PAD = {
 const EYE = 1.62, VIEW = { x: 0, z: 0, tx: 0, tz: -1, lx: 0, ly: 1.4, lz: -10, bob: 0, kick: 0, fov: 60 };
 function fitFPS() { cam.near = 0.04; cam.far = 66; const a = innerWidth / innerHeight; cam.fov = clamp(56 * (1.78 / Math.max(1.2, a)) ** 0.45, 50, 72); VIEW.fov = cam.fov; cam.updateProjectionMatrix() }
 addEventListener('resize', fitFPS); fitFPS();
-const VMP = [0.17, -0.165, -0.2];  // where the held gun sits in front of the eye: close and low, so only the hands and a little forearm show
+const VMP = [0.14, -0.15, -0.2];  // where the held gun sits in front of the eye: close and low, so only the hands and a little forearm show
 const VM = new THREE.Group(), VMH = new THREE.Group(), VMG = {}; let vmSwap = 0, vmFlash = null;
-const FLASHT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  r.addColorStop(0, 'rgba(255,255,240,1)'); r.addColorStop(0.25, 'rgba(255,200,120,.85)'); r.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = r; g.beginPath();
-  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, rr = i % 2 ? 12 : 31; g.lineTo(32 + Math.cos(a) * rr, 32 + Math.sin(a) * rr) } g.fill(); return new THREE.CanvasTexture(c) })();
+/* 0.4.3 (Jacob: "The gun muzzle flash is bad"): a real front-on muzzle flash (16 frames of flame prongs, from the CC BY
+   "Machine Gun Muzzle Flash Test effect" on Sketchfab) in place of the drawn star; a random frame and roll each shot */
+const FLASHT = new THREE.TextureLoader().load('assets/fx3/muzzle_star.webp'); FLASHT.colorSpace = THREE.SRGBColorSpace; FLASHT.repeat.set(0.25, 0.25);
+/* 0.4.3 (Jacob: "The textures for the guns need to be better... FPS best practices"): first-person gun models made for a viewmodel,
+   with their own normal maps, from Sketchfab (CC BY, see CREDITS.md): the Scar-H for the rifle and the M134 for the minigun.
+   fpGroup turns the longest axis to +X with the muzzle at +X, and puts the tip at the bore centre of the barrel's very end, measured
+   from the mesh, so the flash sits on the muzzle */
+const FPG = {}; const loadFP = () => Promise.all([['rifle', 'assets/fp/fp_rifle.glb'], ['mini', 'assets/fp/fp_mini.glb']].map(([k, u]) => opt(u, true).then(g => { if (g) FPG[k] = g.scene })));
+function fpGroup(scene, grip = 0.3, roll = 0) {
+  const gun = scene.clone(true), a = new THREE.Group(), g2 = new THREE.Group(); a.add(gun); g2.add(a); g2.updateMatrixWorld(true);
+  const pts = []; gun.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i += 2) pts.push(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)) });
+  /* align the gun's own axes (principal components of its vertices): the longest is the barrel, the next is up */
+  const c = new THREE.Vector3(); for (const p of pts) c.add(p); c.divideScalar(pts.length);
+  const C = [0, 0, 0, 0, 0, 0, 0, 0, 0]; for (const p of pts) { const d = [p.x - c.x, p.y - c.y, p.z - c.z]; for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) C[r * 3 + q] += d[r] * d[q] }
+  const eig = skip => { let v = new THREE.Vector3(0.31, 0.53, 0.79); for (let k = 0; k < 80; k++) { v = new THREE.Vector3(C[0] * v.x + C[1] * v.y + C[2] * v.z, C[3] * v.x + C[4] * v.y + C[5] * v.z, C[6] * v.x + C[7] * v.y + C[8] * v.z); for (const s of skip) v.addScaledVector(s, -v.dot(s)); v.normalize() } return v };
+  const e1 = eig([]), e2 = eig([e1]), e3 = new THREE.Vector3().crossVectors(e1, e2);
+  const M = new THREE.Matrix4().makeBasis(e1, e2, e3).transpose(), q = new THREE.Quaternion().setFromRotationMatrix(M);
+  for (const p of pts) p.sub(c).applyQuaternion(q);
+  const turn = (axis) => { const r = new THREE.Quaternion().setFromAxisAngle(axis, Math.PI); q.premultiply(r); for (const p of pts) p.applyQuaternion(r) };
+  let b = new THREE.Box3().setFromPoints(pts), L = b.max.x - b.min.x;
+  /* the muzzle is the thin end (compare the height of the last 6% at each end); it goes to +X */
+  const span = (lo, hi) => { let y0 = 1e9, y1 = -1e9; for (const p of pts) if (p.x >= lo && p.x <= hi) { y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y) } return y1 - y0 };
+  if (span(b.max.x - L * 0.06, b.max.x) > span(b.min.x, b.min.x + L * 0.06)) { turn(new THREE.Vector3(0, 1, 0)); b = new THREE.Box3().setFromPoints(pts) }
+  /* the bore sits high on a gun and the grip and magazine hang below the middle: the muzzle end's centre goes above the centroid */
+  const endY = () => { const e = pts.filter(p => p.x > b.max.x - L * 0.04); return e.reduce((s, p) => s + p.y, 0) / e.length };
+  if (endY() < 0) turn(new THREE.Vector3(1, 0, 0));
+  if (roll) turn(new THREE.Vector3(1, 0, 0));  /* per-model correction, checked on screen */
+  b = new THREE.Box3().setFromPoints(pts);
+  const e = pts.filter(p => p.x > b.max.x - L * 0.02), ty = e.reduce((s, p) => s + p.y, 0) / e.length, tz = e.reduce((s, p) => s + p.z, 0) / e.length;
+  /* the hold point (where the old rifle's grip sat) at the origin */
+  const ox = b.min.x + L * grip, oy = (b.min.y + b.max.y) / 2, oz = (b.min.z + b.max.z) / 2;
+  a.quaternion.copy(q); a.position.copy(c).applyQuaternion(q).negate().sub(new THREE.Vector3(ox, oy, oz));
+  const tip = new THREE.Object3D(); tip.position.set(b.max.x - ox, ty - oy, tz - oz); g2.add(tip);
+  gun.traverse(o => { if (o.isMesh) o.castShadow = true });
+  return { g: g2, tip };
+}
 function buildVM() {
   S.add(cam); cam.add(VM); VM.add(VMH); VMH.rotation.order = 'YXZ'; VMH.rotation.y = Math.PI / 2;  // the guns are built barrel-along +X; this turns them to face -Z
   const add = (k, o, len) => { if (!o) return; const g = o.g; g.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; m.renderOrder = 5 } });
     const b = new THREE.Box3().setFromObject(g), L = b.max.x - b.min.x; if (L > 0) g.scale.multiplyScalar(len / L); g.visible = k === 'rifle'; VMH.add(g);
     VMG[k] = { g, tip: o.tip } };
-  add('rifle', rifleGroup(), 0.64);
-  for (const k of ['shotgun', 'hmg', 'mini']) if (GUNS[k]) add(k, prefitGroup(k), 0.6);
+  add('rifle', FPG.rifle ? fpGroup(FPG.rifle, 0.45, 1) : rifleGroup(), 0.7); if (FPG.rifle) VMG.rifle.g.position.x = 0.16;
+  for (const k of ['shotgun', 'hmg', 'mini']) if (k === 'mini' && FPG.mini) { add(k, fpGroup(FPG.mini), 0.72); VMG.mini.g.position.x = 0.1 } else if (GUNS[k]) add(k, prefitGroup(k), 0.6);
   // a warm fill that only reaches the gun (2 m): the night street leaves a held gun black
   const fill = new THREE.PointLight(0xffd2a0, 1.1, 2.2, 2); fill.position.set(0.25, 0.35, 0.25); VM.add(fill);
-  vmFlash = new THREE.Sprite(new THREE.SpriteMaterial({ map: FLASHT, color: 0xffd090, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false }));
+  vmFlash = new THREE.Sprite(new THREE.SpriteMaterial({ map: FLASHT, color: 0xffffff, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false }));
   vmFlash.renderOrder = 9; vmFlash.visible = false; vmFlash.userData.t = 0; VM.add(vmFlash);
   VM.visible = !SET.lg;  /* 0.4.1: first-person arms taken out (Jacob: busted); the code below stays unused */
 }
@@ -272,7 +306,7 @@ function fire() {
   if (any) { G.hits++; G.chain++; G.chainT = 2.6; xh('hit') }
   // feel: the recorded shot, flash, light, kick, shake
   if (GS.w === 'rifle') gunshot(false); else heavyShot(GS.w);
-  if (VM.visible) { vmFlash.visible = true; vmFlash.userData.t = 0.045; vmFlash.material.rotation = rnd(0, 6.28); vmFlash.scale.setScalar(GS.w === 'shotgun' ? 0.42 : 0.3);
+  if (VM.visible) { vmFlash.visible = true; vmFlash.userData.t = 0.045; vmFlash.material.rotation = rnd(0, 6.28); { const f = (Math.random() * 16) | 0; FLASHT.offset.set((f % 4) * 0.25, 0.75 - ((f / 4) | 0) * 0.25) } vmFlash.scale.setScalar(GS.w === 'shotgun' ? 0.42 : GS.w === 'mini' ? 0.2 : 0.26);
     const v = VMG[GS.w]; if (v) { v.tip.updateMatrixWorld(true); vmFlash.position.copy(VM.worldToLocal(v.tip.getWorldPosition(_p))) } }
   muzzleLight(_mz.x, _mz.y - 1.6, _mz.z);
   VIEW.kick += g.kick * 0.16; if (g.shake) shake(g.shake);
@@ -323,15 +357,31 @@ function stepGun(dt) {
 }
 // grenades: thrown at the cursor, burst on landing
 const NADES = [];
+/* 0.4.3 (Jacob: "change the grenade mechanic to just toss out a grenade and clear out the screen"): the arcade smart bomb.
+   It is tossed mid-street 9 m ahead of the camera (wherever you aim), and when it lands the blast rolls outward and drops every
+   zombie on screen, nearest first; the Marauder loses a fifth of his health instead */
 function throwNade() {
-  if (P.frags <= 0 || P.dead) return; aimDir(AIM.x, AIM.y, _dir); let t = _dir.y < -0.02 ? -EYE / _dir.y : 20; t = clamp(t, 4, 22);
-  const tx = cam.position.x + _dir.x * t, tz = cam.position.z + _dir.z * t; P.frags--; hudAmmo(); snd('pin', { vol: 0.7 }); snd('swish', { vol: 0.6, delay: 0.1 });
+  if (P.frags <= 0 || P.dead || NADES.length) return; const fx = -cam.matrixWorld.elements[8], fz = -cam.matrixWorld.elements[10], fl = Math.hypot(fx, fz) || 1, t = 9;
+  _dir.set(fx / fl, 0, fz / fl); const tx = cam.position.x + _dir.x * t, tz = cam.position.z + _dir.z * t; P.frags--; hudAmmo(); snd('pin', { vol: 0.7 }); snd('swish', { vol: 0.6, delay: 0.1 });
   const m = PK.frag ? PK.frag.clone(true) : new THREE.Mesh(new THREE.SphereGeometry(0.08), new THREE.MeshStandardMaterial({ color: 0x334033 })); S.add(m);
-  NADES.push({ m, ax: cam.position.x + _dir.x * 0.6, ay: EYE - 0.25, az: cam.position.z + _dir.z * 0.6, tx, tz, t: 0, T: 0.25 + t * 0.03 });
+  NADES.push({ m, ax: cam.position.x + _dir.x * 0.6, ay: EYE - 0.25, az: cam.position.z + _dir.z * 0.6, tx, tz, t: 0, T: 0.6 });
 }
 function stepNades(dt) { for (let i = NADES.length - 1; i >= 0; i--) { const n = NADES[i]; n.t += dt; const k = Math.min(1, n.t / n.T);
   n.m.position.set(n.ax + (n.tx - n.ax) * k, n.ay * (1 - k) + Math.sin(k * Math.PI) * 1.2, n.az + (n.tz - n.az) * k); n.m.rotation.x += dt * 12;
-  if (k >= 1) { S.remove(n.m); NADES.splice(i, 1); explosion(n.tx, n.tz, 1.1); blast(n.tx, n.tz, 5, 260); shake(0.35); hitStop(0.05) } } }
+  if (k >= 1) { S.remove(n.m); NADES.splice(i, 1); clearScreen(n.tx, n.tz) } } }
+function clearScreen(x, z) {
+  explosion(x, z, 1.15); blast(x, z, 5, 260); shake(0.6); hitStop(0.08); flashScreen(); G.spT = 2.5;  /* a beat of quiet after the bomb */
+  const hit = EN.filter(e => e.alive && Math.hypot(e.x - VIEW.x, e.z - VIEW.z) < 40 && inView(e.x, e.z, 1.04)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+  let booms = 0;
+  hit.forEach((e, i) => later(Math.min(0.5, Math.hypot(e.x - x, e.z - z) * 0.022) + i * 0.004, () => { if (!e.alive) return;
+    const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz) || 1;
+    if (e.type === 'boss') { damage(e, e.max * 0.2, dx / d, dz / d, 1, true); return }
+    if (booms < 4 && d > 4 && Math.random() < 0.35) { booms++; explosion(e.x, e.z, 0.55, { loud: false }) }
+    damage(e, 9999, dx / d, dz / d, 2.2, true) }));
+}
+/* a white-hot flash over the whole screen for the smart bomb */
+function flashScreen() { const v = $('vig'); if (!v) return; v.style.transition = 'none'; v.style.background = 'rgba(255,236,200,.85)'; v.style.opacity = '1';
+  requestAnimationFrame(() => requestAnimationFrame(() => { v.style.transition = 'background .5s ease-out, opacity .5s ease-out'; v.style.background = ''; v.style.opacity = '' })) }
 // one blast for everything: zombies, you (barely), cars and barrels (chain reactions)
 function blast(x, z, r, dmg, skip = null, carChain = false, enemyFire = false) {
   let killed = 0;
@@ -495,7 +545,7 @@ function stepBot(dt) {
   if (!best) { G.botFire = false; AIM.x += (innerWidth / 2 - AIM.x) * dt * 2; AIM.y += (innerHeight * 0.55 - AIM.y) * dt * 2; return }
   const tx = (best.x + 1) / 2 * innerWidth, ty = (1 - best.y) / 2 * innerHeight, k = 1 - Math.exp(-dt * 9); AIM.x += (tx - AIM.x) * k; AIM.y += (ty - AIM.y) * k;
   G.botFire = Math.hypot(tx - AIM.x, ty - AIM.y) < 40;
-  if (P.frags > 0 && alive() > 14 && Math.random() < dt * 0.4) throwNade();
+  if (P.frags > 0 && alive() > 14 && Math.random() < dt * 0.4) throwNade();  /* the bot keeps its bombs for crowds */
 }
 
 // ---------- the frame ----------
@@ -549,7 +599,7 @@ $('ver').textContent = 'v' + VERSION; applySet();
      Like the old boards, nothing past the haze is drawn at all (looking down Hollis Street cost 17 ms a frame before) */
   S.fog = new THREE.Fog(S.fog.color.getHex(), 16, 62);
   initFX(); lights();
-  await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde()]);
+  await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde(), loadFP()]);
   unifyWorld(S); bakeLamps(); bakeLamps([0, 0]);
   { let n = 0; S.traverse(o => { if (o.isMesh && /aircon/i.test(o.name + (o.parent ? o.parent.name : ''))) { o.visible = false; n++ } }); console.log('roof units hidden', n) }  // built for the top-down camera; never seen from the street
   R.shadowMap.autoUpdate = false;  // the moon's shadows redraw every other frame (half the shadow cost; nothing moves far in 33 ms)
