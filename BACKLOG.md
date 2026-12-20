@@ -2,7 +2,7 @@
 
 Target device (Jacob, Dec 20, 2026): **PC first.** Build, tune and sign off on the RTX laptop in a desktop browser (1920x1080, mouse and keyboard, controller where the game has one, 60 fps cap). The iPad mini is no longer the target or the release gate: keep touch play working where it exists, but never trade PC quality for it. Only Scrap Dome stays iPad mini first.
 
-Stage: Vertical Slice   Current version: 0.4.1
+Stage: Vertical Slice   Current version: 0.7.0
 
 ## P1 (Fix Now)
 
@@ -25,6 +25,7 @@ Stage: Vertical Slice   Current version: 0.4.1
 - [ ] Two-player co-op with a second gun (second cursor)
 
 ## Done
+- [x] PC-first pass (Jacob, Dec 20, 2026): desktop high tier (full draw resolution, 2048 shadows, 16x filtering, haze to 74 m), 1440p HUD and menu scaling, PC controls checked, touch tier unchanged — 0.7.0
 - [x] First-person arms tried in 0.4.0, taken out in 0.4.1 (Jacob: busted) — 0.4.1
 - [x] Controller support (Jacob, Dec 20: "Confirm that all games have controller support and are fully mapped"): sticks aim, RT shoots, X/LB reload, Y/RB grenade, Start pause, every menu on the pad, crosshair forced on with the pad — 0.3.0. Needs a check with a real pad (aim speed curve feel)
 - [x] Arcade pass: lock-on rings, fair swipes, crowd cap, steady rail, rank, draw distance — 0.2.0

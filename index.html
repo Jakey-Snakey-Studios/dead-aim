@@ -46,7 +46,7 @@
 <title>Nobody Leaves Hollis Street</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="Hollis Street"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/actors.js":"./src/actors.js?v=0.6.3","./src/audio.js":"./src/audio.js?v=0.6.3","./src/cast.js":"./src/cast.js?v=0.6.3","./src/core.js":"./src/core.js?v=0.6.3","./src/diner.js":"./src/diner.js?v=0.6.3","./src/fx.js":"./src/fx.js?v=0.6.3","./src/game.js":"./src/game.js?v=0.6.3","./src/horde.js":"./src/horde.js?v=0.6.3","./src/levels.js":"./src/levels.js?v=0.6.3","./src/world.js":"./src/world.js?v=0.6.3"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/actors.js":"./src/actors.js?v=0.7.0","./src/audio.js":"./src/audio.js?v=0.7.0","./src/cast.js":"./src/cast.js?v=0.7.0","./src/core.js":"./src/core.js?v=0.7.0","./src/diner.js":"./src/diner.js?v=0.7.0","./src/fx.js":"./src/fx.js?v=0.7.0","./src/game.js":"./src/game.js?v=0.7.0","./src/horde.js":"./src/horde.js?v=0.7.0","./src/levels.js":"./src/levels.js?v=0.7.0","./src/world.js":"./src/world.js?v=0.7.0"}}</script>
 <style>
 /* Nobody Leaves Hollis Street (was Dead Aim): arcade cabinet at night. Bone-white figures, blood red for danger and the combo, brass amber for ammo.
    0.6.1 Blood Gothic (Jacob's pick of three): Cinzel, a carved Roman serif, for everything; blood red on black, bone-white figures,
@@ -138,6 +138,12 @@ body.play #xh{display:block}html.lg.noxh #xh{display:none!important}html.padxh b
 #changes.on{display:block}#changes h3{font:900 30px/1.1 Cinzel;margin-bottom:8px;color:var(--bone)}#changes h4{font:700 19px/1.2 Cinzel;color:var(--red2);margin:14px 0 6px}#changes li{font:700 14px/1.6 Cinzel;color:#cfc4b2;margin:0 0 5px 18px}
 #changes .btn{margin-top:14px}
 html.sc #stw,html.sc #gw{display:none}
+body.play #ver{display:none} /* 0.7.0: the version sat on top of the grenade count during play; it shows on the menus */
+/* 0.7.0 PC first: laid out for 1920x1080; at 2560x1440 and up the HUD and menus scale with the screen instead of shrinking */
+@media (min-width:2200px) and (min-height:1200px){html:not(.touch) #hpw{transform:scale(1.33);transform-origin:top left}html:not(.touch) #stw{transform:scale(1.33);transform-origin:top right}
+html:not(.touch) #amw{transform:scale(1.33);transform-origin:bottom right}html:not(.touch) #gw{transform:scale(1.33);transform-origin:bottom left}
+html:not(.touch) #scw{transform:translateX(-50%) scale(1.33);transform-origin:top center}html:not(.touch) #rl,html:not(.touch) #msg{zoom:1.33}
+html:not(.touch) #boss{top:calc(max(10px,env(safe-area-inset-top)) + 122px)}html:not(.touch) .panel,html:not(.touch) #changes,html:not(.touch) #ver{zoom:1.33}}
 @media (max-height:520px){#sc{font-size:32px}#am{font-size:44px}#gn{font-size:30px}#st{font-size:19px}.logo{font-size:52px}.logo.long{font-size:64px}.tag{margin:30px 0 14px}.keys{display:none}.btn{min-height:44px;padding:8px 20px}}
 @media (max-height:520px){#tS b{font-size:24px}#tS{gap:2px 26px;margin:4px 0 6px}#tN{font-size:13px}}
 </style>
@@ -174,11 +180,11 @@ html.sc #stw,html.sc #gw{display:none}
 <script src="jss-pad.js"></script>
 <script>
 /* If the host drops a game file (a brief 503), the module never runs and the screen sits on Loading. Retry by reloading, up to 3 times in 2 minutes, then offer a tap to retry. */
-(function(){var K='da-retry',busy=false;function fail(){if(busy||window.__ready)return;busy=true;var s={n:0,t:0};try{s=JSON.parse(sessionStorage.getItem(K))||s}catch(e){}if(Date.now()-s.t>120000)s={n:0,t:Date.now()};s.n++;try{sessionStorage.setItem(K,JSON.stringify(s))}catch(e){}var ld=document.getElementById('ld');if(s.n<=3){if(ld)ld.textContent='Connection Hiccup · Retrying';setTimeout(function(){location.reload()},1500*s.n)}else if(ld){ld.textContent="Couldn't Load · Tap To Retry";ld.style.cursor='pointer';ld.onclick=function(){try{sessionStorage.removeItem(K)}catch(e){}location.reload()}}}
+(function(){var K='da-retry',busy=false;function fail(){if(busy||window.__ready)return;busy=true;var s={n:0,t:0};try{s=JSON.parse(sessionStorage.getItem(K))||s}catch(e){}if(Date.now()-s.t>120000)s={n:0,t:Date.now()};s.n++;try{sessionStorage.setItem(K,JSON.stringify(s))}catch(e){}var ld=document.getElementById('ld');if(s.n<=3){if(ld)ld.textContent='Connection Hiccup · Retrying';setTimeout(function(){location.reload()},1500*s.n)}else if(ld){ld.textContent="Couldn't Load · "+(document.documentElement.classList.contains('touch')?'Tap':'Click')+" To Retry";ld.style.cursor='pointer';ld.onclick=function(){try{sessionStorage.removeItem(K)}catch(e){}location.reload()}}}
 window.addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='SCRIPT'&&t.type==='module')fail()},true);
 window.addEventListener('unhandledrejection',function(e){var m=String(e.reason&&e.reason.message||e.reason);if(/dynamically imported module|Failed to fetch|import/i.test(m))fail()});})();
 </script>
-<script type="module" src="src/game.js?v=0.6.3"></script>
+<script type="module" src="src/game.js?v=0.7.0"></script>
 <script>window.JSS_CFG={slug:'dead-aim',title:'#title.on',orient:'landscape',uiSfx:true}</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.

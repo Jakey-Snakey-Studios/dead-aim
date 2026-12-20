@@ -1,7 +1,7 @@
 // Dead Aim: an on-rails zombie lightgun shooter on Major Invasion's night block (Hollis & 9th).
 // The camera rides a set route and stops for fights; you aim at the cursor (a lightgun is a mouse) and shoot.
 // Built on Major Invasion's world, zombies, horde, effects and sound; this file is the rail, the gun and the arcade layer.
-import { VMR, THREE, $, S, R, cam, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes } from './core.js';
+import { VMR, THREE, $, S, R, cam, DESK, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes } from './core.js';
 import { loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, sparks, dust, muzzleLight } from './fx.js';
 import { LEVELS } from './levels.js';
@@ -10,8 +10,9 @@ import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, da
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde } from './horde.js';
 
-export const VERSION = '0.6.3';
+export const VERSION = '0.7.0';
 export const CHANGES = [
+  ['0.7.0 PC First', 'Built for a PC browser now: on a desktop the game draws at your screen\'s full resolution, with sharper moon shadows, sharper road and wall textures at an angle, and the night haze pushed back so you see further down the street', 'The HUD and menus scale up on 1440p screens instead of shrinking', 'The version number no longer sits on the grenade count during play', 'Phones and iPads keep the settings they had'],
   ['0.6.3 Sure Start', 'If the web host drops a game file while loading, the game now retries by itself instead of sitting on Loading forever, and after three tries it offers Tap To Retry'],
   ['0.6.2 Clean Hits', 'Shots now hit the body you see: the head counts where the head really is (hunched walkers, bodies getting up), and zombies climbing over sills and fences can be hit up top', 'No more waves stuck on zombies you cannot see: a close zombie just off the edge of the screen is pushed back into view, bodies getting up do it well inside the screen, and one out of sight for 4 seconds walks back in where you can see it', 'Roads, kerbs and walls no longer flicker in the distance: the gun is drawn in its own pass, so the world gets far better depth precision'],
   ['0.6.1 Blood Gothic', 'A look of its own: every screen and the HUD now use a carved horror serif in blood red, bone white and a cold green, with blood dripping off the title', 'Buttons are carved words that light up with a red glow when you aim at them', 'The rank after each level and at the end is a big carved letter'],
@@ -134,7 +135,7 @@ window.JSS_PAD = {
 
 // ---------- the view: a first-person camera on the rail, the gun in hand, a torch on the gun ----------
 const EYE = 1.62, VIEW = { x: 0, z: 0, tx: 0, tz: -1, lx: 0, ly: 1.4, lz: -10, bob: 0, kick: 0, fov: 60 };
-function fitFPS() { cam.near = 0.25; cam.far = 66; const a = innerWidth / innerHeight; cam.fov = clamp(56 * (1.78 / Math.max(1.2, a)) ** 0.45, 50, 72); VIEW.fov = cam.fov; cam.updateProjectionMatrix() }
+function fitFPS() { cam.near = 0.25; cam.far = DESK ? 78 : 66; const a = innerWidth / innerHeight; cam.fov = clamp(56 * (1.78 / Math.max(1.2, a)) ** 0.45, 50, 72); VIEW.fov = cam.fov; cam.updateProjectionMatrix() }
 addEventListener('resize', fitFPS); fitFPS();
 const VMP = [0.14, -0.15, -0.2];  // where the held gun sits in front of the eye: close and low, so only the hands and a little forearm show
 const VM = new THREE.Group(), VMH = new THREE.Group(), VMG = {}; let vmSwap = 0, vmFlash = null;
@@ -417,6 +418,9 @@ function inView(x, z, m = 1.06) { _sv.set(x, 1, z).project(cam); return _sv.z < 
 function hidden(x, z) { const dx = x - cam.position.x, dz = z - cam.position.z, L = Math.hypot(dx, dz); return L > 1 && !!rayCover(cam.position.x, cam.position.z, dx / L, dz / L, L - 0.7, 1.45) }
 function spawnPoint(b, mode = '') {
   const lx = b.look[0] - VIEW.x, lz = b.look[1] - VIEW.z, base = Math.atan2(lx, lz), R = mode === 'rise', B = mode === 'boss';
+  /* 0.7.0: a beat can name its entrances (the top of a stairway, a train's open doors): most of its zombies come from there */
+  const F = typeof b.from === 'function' ? b.from() : b.from;
+  if (F && !R && !B) { if (!F.length) return null; if (Math.random() < (b.fromK ?? 0.75)) { const f = F[Math.random() * F.length | 0]; return [f[0] + rnd(-0.35, 0.35), f[1] + rnd(-0.35, 0.35)] } }
   let best = null, bs = -1;
   for (let i = 0; i < 48; i++) { const a = base + rnd(-1, 1) * (R || B ? 0.45 : b.horde ? 0.5 : 1.25), d = R ? rnd(7, 13) : rnd(b.d[0], b.d[1] + 6), x = VIEW.x + Math.sin(a) * d, z = VIEW.z + Math.cos(a) * d;
     if (Math.abs(x) > 38.5 || Math.abs(z) > 38.5 || blocked(x, z) || !freeOfBld(x, z, 0.8)) continue;
@@ -434,10 +438,10 @@ function cullBehind() {  // zombies left far behind the rail are dropped quietly
   for (const e of EN) { if (!e.alive) continue; const dx = e.x - VIEW.x, dz = e.z - VIEW.z, d = Math.hypot(dx, dz); if (d > 13 && (dx * VIEW.tx + dz * VIEW.tz) < -4 || d > 46) { e.alive = false; e.dead = 6; e.c.root.visible = false } }
 }
 function startBeat(i) {
-  const b = G.stopNode.stop.beats[i]; G.beat = i; G.q = []; G.beatT = b.horde ? 2.2 : 1.1;
+  const b = G.stopNode.stop.beats[i]; G.beat = i; G.q = []; G.beatT = b.wait ?? (b.horde ? 2.2 : 1.1); LVL.beat?.(b);
   for (const [t, n] of b.waves) for (let k = 0; k < n; k++) G.q.push(t); if (!b.horde) G.q.sort(() => Math.random() - 0.5);
   G.spFail = 0;
-  if (!b.horde && !b.boss) for (let k = 0, n = i === 0 ? 2 : 1; k < n; k++) { const j = G.q.indexOf('walker'); if (j < 0) break; G.q.splice(j, 1); later(0.5 + k * 0.9, () => { if (G.state === 'play' && !riser(b)) G.q.push('walker') }) }
+  if (!b.horde && !b.boss && !b.train) for (let k = 0, n = i === 0 ? 2 : 1; k < n; k++) { const j = G.q.indexOf('walker'); if (j < 0) break; G.q.splice(j, 1); later(0.5 + k * 0.9, () => { if (G.state === 'play' && !riser(b)) G.q.push('walker') }) }
   /* 0.2.1: the beat's crate waits until the heavy gun in hand is spent */
   const crate = () => { if (G.state === 'end' || G.state === 'title') return; if (GS.w !== 'rifle') return later(1, crate); const a = Math.atan2(b.look[0] - VIEW.x, b.look[1] - VIEW.z) + rnd(-0.3, 0.3); dropGun(VIEW.x + Math.sin(a) * 7.5, VIEW.z + Math.cos(a) * 7.5, b.crate) }; if (b.crate) later(0.6, crate);
   if (b.boss) later(1.2, () => { const p = spawnPoint({ look: b.look, d: [16, 20] }, 'boss') || [b.look[0], b.look[1] + 18];  /* 0.5.1: the boss enters in plain view, never behind cover */ const e = spawn('boss', p[0], p[1]); e.hp = e.max = 2800; G.boss = e; $('boss').classList.add('on'); music('boss'); banner('The Marauder', 'Aim For The Head'); shake(0.4) });
@@ -503,7 +507,7 @@ const lvLoad = li => { const L = LEVELS[li]; if (!L.build) return Promise.resolv
 async function startLevel(li, fresh) {
   const L = LEVELS[li]; if (!L) return; G.lv = li;
   if (L.build && !LV.all[L.id]) { G.state = 'load'; fadeTo(1, 'Loading ' + (L.full || L.name)); await lvLoad(li) }
-  const moved = LV.cur !== L.id; useLevel(L.id); setRoute(L);
+  const moved = LV.cur !== L.id; useLevel(L.id); setRoute(L); L.reset?.();
   clearEnemies(); clearPickups(); clearFX(); clearLater(); if (resetBarrels) resetBarrels(); for (const n of NADES) S.remove(n.m); NADES.length = 0;
   resetPlayer(ROUTE[0].p[0], ROUTE[0].p[1]); P.c.root.visible = false; P.max = 100; P.hp = 100; P.frags = fresh ? 3 : Math.max(3, P.frags);
   if (fresh) Object.assign(G, { score: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, conts: 0, taken: 0, t0: CLOCK.t, runFrom: li });
@@ -589,7 +593,7 @@ function tick(rdt, doDraw = true) {
     stepDirector(sdt);
     if ((CLOCK.f & 7) === 0) flow(P.x, P.z);
     stepView(sdt, rdt); if (G.bot) stepBot(rdt); stepGun(sdt); stepNades(sdt);
-    frontOnly(sdt); stepEnemies(dt, sdt); stepClimb(); stepPickups(sdt);
+    frontOnly(sdt); stepEnemies(dt, sdt); stepClimb(); stepPickups(sdt); LVL.step?.(sdt);
     if ((G.chainT -= sdt) <= 0) { G.chainT = 0; G.chain = 0 }
     if (++hudN % 3 === 0) hud();
     if (P.inv > 0) P.inv -= sdt;
@@ -606,7 +610,10 @@ function tick(rdt, doDraw = true) {
 /* 0.6.0 zombies climbing over fences, dumpsters, window sills and the serving hatch: those boxes hide them and stop bullets but
    don't block their path, so the body is lifted over the top as it crosses */
 function stepClimb() { const C = W.boxes; for (const e of EN) { if (!e.alive || e.fly || e.state === 'rise') continue; let y = 0;
-  for (const b of C) { if (!b.climb || !b.on) continue; const dx = e.x - b.cx, dz = e.z - b.cz; if (Math.abs(dx) > b.hx + b.hz + 1 || Math.abs(dz) > b.hx + b.hz + 1) continue;
+  for (const b of C) { if (!b.climb || !b.on) continue; const dx = e.x - b.cx, dz = e.z - b.cz;
+    /* 0.7.0 stairs: a ramp lifts a zombie in step with how far up it is (b.ramp is the climb direction; [0, 0] is a flat landing) */
+    if (b.ramp) { if (Math.abs(dx) > b.hx + 0.05 || Math.abs(dz) > b.hz + 0.05) continue; const [ax, az] = b.ramp;
+      const t = ax ? (dx / b.hx * ax + 1) / 2 : az ? (dz / b.hz * az + 1) / 2 : 1; y = Math.max(y, b.h * Math.min(1, Math.max(0, t))); continue } if (Math.abs(dx) > b.hx + b.hz + 1 || Math.abs(dz) > b.hx + b.hz + 1) continue;
     const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c, ex = Math.max(0, Math.abs(lx) - b.hx), ez = Math.max(0, Math.abs(lz) - b.hz), m = 0.6; if (ex > m || ez > m) continue;
     y = Math.max(y, b.h * Math.sin((1 - Math.max(ex, ez) / m) * Math.PI / 2)) }
   if (y > 0) e.c.root.position.y = y } }
@@ -640,7 +647,8 @@ $('ver').textContent = 'v' + VERSION; applySet();
   W.R = R; LOAD.onProg = k => $('ld').textContent = 'Loading ' + Math.round(k * 100) + '%';
   /* 0.2.0 arcade draw distance: a linear night haze from 16 m that closes fully at 62 m, and the camera stops drawing at 66 m.
      Like the old boards, nothing past the haze is drawn at all (looking down Hollis Street cost 17 ms a frame before) */
-  S.fog = new THREE.Fog(S.fog.color.getHex(), 16, 62);
+  /* 0.7.0 PC first: the desktop haze closes at 74 m and the camera draws to 78 m (touch keeps 62 and 66) */
+  S.fog = new THREE.Fog(S.fog.color.getHex(), 16, DESK ? 74 : 62);
   initFX(); lights();
   await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde(), loadFP()]);
   unifyWorld(S); bakeLamps(); bakeLamps([0, 0]); lightAll();
