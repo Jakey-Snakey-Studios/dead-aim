@@ -7,6 +7,7 @@
 // wait: seconds before the first spawn; train: the train pulls in when the beat starts. A level may add beat(b), step(dt), reset()
 import { buildDiner } from './diner.js';
 import { buildSubway, TRAIN } from './subway.js';
+import { HN, hnCap, hnBeat, hnStep, hnReset } from './hordenight.js';
 
 export const LEVELS = [
   { id: 'block', name: 'The Block', place: 'Hollis & 9th', time: 'Night', clear: 'Block Cleared',
@@ -76,5 +77,21 @@ export const LEVELS = [
       { p: [-14, 7.6], stop: { name: 'The Service Passage', beats: [
         { look: [-34, 7], waves: [['horde', 70]], d: [10, 18], horde: true, crate: 'mini',
           from: [[-35, 10.5], [-35, 13], [-35, 15.5], [-35, 18], [-35, 20.5], [-34, 22.5], [-31.5, 7]], fromK: 0.85 }] } }
+    ] },
+  /* 0.9.0 Horde Night (a mode, not a story level): on the Block's street. Ride in to Hollis & 9th, 10 s to get ready with a shotgun
+     crate in the street, then six waves that grow, each down one street (north, east, west, back up Hollis, north, east). How many are
+     on the street at once follows the frame time (hordenight.js). It ends on the score */
+  { id: 'hordenight', world: 'block', mode: true, name: 'Horde Night', tag: 'Hold Hollis & 9th', place: 'Hollis & 9th', time: 'Midnight', clear: 'Night Survived',
+    beat: hnBeat, step: hnStep, reset: () => { hnReset(); HN.waves = 6 },
+    route: [
+      { p: [-1.2, 12] }, { p: [-1.2, 6] },
+      { p: [0, 1.8], stop: { name: 'Hollis & 9th', beats: [
+        { look: [0, -30], waves: [], d: [12, 22], wait: 10, prep: true, crate: 'shotgun' },
+        { look: [0, -30], waves: [['horde', 60]], d: [18, 34], horde: true, cap: hnCap, wave: 1, wait: 1.4 },
+        { look: [30, 1.8], waves: [['horde', 90]], d: [16, 34], horde: true, cap: hnCap, wave: 2, wait: 6, crate: 'hmg' },
+        { look: [-30, 1.8], waves: [['horde', 120], ['runner', 4]], d: [16, 34], horde: true, cap: hnCap, wave: 3, wait: 6 },
+        { look: [0, 30], waves: [['horde', 150], ['runner', 6]], d: [16, 32], horde: true, cap: hnCap, wave: 4, wait: 6, crate: 'mini' },
+        { look: [0, -30], waves: [['horde', 190], ['runner', 8]], d: [18, 34], horde: true, cap: hnCap, wave: 5, wait: 6, crate: 'hmg' },
+        { look: [30, 1.8], waves: [['horde', 240], ['runner', 10]], d: [16, 34], horde: true, cap: hnCap, wave: 6, wait: 6, crate: 'mini' }] } }
     ] }
 ];

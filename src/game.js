@@ -10,8 +10,9 @@ import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, da
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde } from './horde.js';
 
-export const VERSION = '0.8.1';
+export const VERSION = '0.8.2';
 export const CHANGES = [
+  ['0.8.2 Heavy Metal', 'Real first-person heavy guns: a SPAS-12 for the auto shotgun and an M2 Browning for the .50 cal, in place of the old low-poly props', 'All four guns now match: Scar-H rifle, SPAS-12, M2 and M134 minigun'],
   ['0.8.1 The Subway Station', 'Level 3: down the stairs into Hollis St Station. Fight at the turnstiles, hold the platform, and a train pulls in full of them', 'Zombies walk down the street stairs, climb over the turnstiles and benches, pour out of the train doors, and come round the corner of the service passage', 'A new kind of build: the station was laid out and lit in Blender and checked from every angle (and for flickering faces) before it went in the game'],
   ['0.8.0 Tight Grip', 'Every hit reads: the zombie flashes white, jolts back and staggers, and a hot spark bursts where the round lands', 'Kills land harder with a longer hit-stop, and bodies clear away sooner', 'Less waiting: the camera snaps to each new threat, zombies show up faster at each stop and in quick groups of two or three', 'Faster reload (0.75 s) with a bit more kick, and the game holds a steady 60 fps on fast screens'],
   ['0.6.3 Sure Start', 'If the web host drops a game file while loading, the game now retries by itself instead of sitting on Loading forever, and after three tries it offers Tap To Retry'],
@@ -147,7 +148,7 @@ const FLASHT = new THREE.TextureLoader().load('assets/fx3/muzzle_star.webp'); FL
    with their own normal maps, from Sketchfab (CC BY, see CREDITS.md): the Scar-H for the rifle and the M134 for the minigun.
    fpGroup turns the longest axis to +X with the muzzle at +X, and puts the tip at the bore centre of the barrel's very end, measured
    from the mesh, so the flash sits on the muzzle */
-const FPG = {}; const loadFP = () => Promise.all([['rifle', 'assets/fp/fp_rifle.glb'], ['mini', 'assets/fp/fp_mini.glb']].map(([k, u]) => opt(u, true).then(g => { if (g) FPG[k] = g.scene })));
+const FPG = {}; const loadFP = () => Promise.all([['rifle', 'assets/fp/fp_rifle.glb'], ['mini', 'assets/fp/fp_mini.glb'], ['shotgun', 'assets/fp/fp_shotgun.glb'], ['hmg', 'assets/fp/fp_hmg.glb']].map(([k, u]) => opt(u, true).then(g => { if (g) FPG[k] = g.scene })));
 function fpGroup(scene, grip = 0.3, roll = 0) {
   const gun = scene.clone(true), a = new THREE.Group(), g2 = new THREE.Group(); a.add(gun); g2.add(a); g2.updateMatrixWorld(true);
   const pts = []; gun.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i += 2) pts.push(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)) });
@@ -182,7 +183,9 @@ function buildVM() {
     const b = new THREE.Box3().setFromObject(g), L = b.max.x - b.min.x; if (L > 0) g.scale.multiplyScalar(len / L); g.visible = k === 'rifle'; VMH.add(g);
     VMG[k] = { g, tip: o.tip } };
   add('rifle', FPG.rifle ? fpGroup(FPG.rifle, 0.45, 1) : rifleGroup(), 0.7); if (FPG.rifle) VMG.rifle.g.position.x = 0.16;
-  for (const k of ['shotgun', 'hmg', 'mini']) if (k === 'mini' && FPG.mini) { add(k, fpGroup(FPG.mini), 0.72); VMG.mini.g.position.x = 0.1 } else if (GUNS[k]) add(k, prefitGroup(k), 0.6);
+  /* real first-person shotgun (SPAS-12) and .50 cal (M2 Browning) from Sketchfab, CC BY (see CREDITS.md): [hold point, roll, length, slide back] */
+  const FPK = { shotgun: [0.42, 0, 0.6, 0.17], hmg: [0.22, 0, 0.75, 0.1], mini: [0.3, 0, 0.72, 0.1] };
+  for (const k of ['shotgun', 'hmg', 'mini']) if (FPG[k]) { const f = FPK[k]; add(k, fpGroup(FPG[k], f[0], f[1]), f[2]); VMG[k].g.position.x = f[3] } else if (GUNS[k]) add(k, prefitGroup(k), 0.6);
   // a warm fill that only reaches the gun (2 m): the night street leaves a held gun black
   const fill = new THREE.PointLight(0xffd2a0, 1.1, 2.2, 2); fill.position.set(0.25, 0.35, 0.25); VM.add(fill);
   vmFlash = new THREE.Sprite(new THREE.SpriteMaterial({ map: FLASHT, color: 0xffffff, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false }));
@@ -472,7 +475,7 @@ function stepDirector(dt) {
   } else if (G.phase === 'stop') {
     G.speedK = Math.max(0, G.speedK - dt * 2);
     const b = G.stopNode.stop.beats[G.beat]; G.beatT -= dt;
-    if (G.beatT <= 0 && G.q.length) { const cap = b.horde ? 150 : 8;
+    if (G.beatT <= 0 && G.q.length) { const cap = b.horde ? (b.cap ? b.cap() : 150) : 8;  /* 0.9.0: Horde Night's cap follows the frame time */
       if (alive() < cap && (G.spT -= dt) <= 0) { const t = G.q.shift(), p = spawnPoint(b, G.spFail > 2.5 ? 'open' : ''); if (p) { spawn(t, p[0], p[1]); G.spFail = 0 } else { G.q.unshift(t); G.spFail += 0.3 } G.spT = t === 'horde' ? 0.05 : (G.spB = (G.spB || 0) - 1) > 0 ? rnd(0.12, 0.22) : (G.spB = 2 + (Math.random() < 0.4 ? 1 : 0), rnd(0.5, 0.85)) }  /* 0.8.0 sights come in bursts of 2-3 */ }
     /* 0.4.2 (Jacob: "it's frozen at the first round, no enemies or progression"): a stop clears only when no zombie is left near, so one stuck
        behind a car, a wall or the camera kept it waiting forever. One out of sight for 7 s walks back in from a fresh entry point; after two tries it is dropped */
@@ -508,7 +511,7 @@ const lvLoad = li => { const L = LEVELS[li]; if (!L.build) return Promise.resolv
 async function startLevel(li, fresh) {
   const L = LEVELS[li]; if (!L) return; G.lv = li;
   if (L.build && !LV.all[L.id]) { G.state = 'load'; fadeTo(1, 'Loading ' + (L.full || L.name)); await lvLoad(li) }
-  const moved = LV.cur !== L.id; useLevel(L.id); setRoute(L); L.reset?.();
+  const wid = L.world || L.id, moved = LV.cur !== wid; useLevel(wid);  /* 0.9.0: a mode can play on another level's world */ setRoute(L); L.reset?.();
   clearEnemies(); clearPickups(); clearFX(); clearLater(); if (resetBarrels) resetBarrels(); for (const n of NADES) S.remove(n.m); NADES.length = 0;
   resetPlayer(ROUTE[0].p[0], ROUTE[0].p[1]); P.c.root.visible = false; P.max = 100; P.hp = 100; P.frags = fresh ? 3 : Math.max(3, P.frags);
   if (fresh) Object.assign(G, { score: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, conts: 0, taken: 0, t0: CLOCK.t, runFrom: li });
@@ -517,7 +520,7 @@ async function startLevel(li, fresh) {
   routeAt(0, _r); VIEW.x = _r.x; VIEW.z = _r.z; VIEW.tx = _r.tx; VIEW.tz = _r.tz; VIEW.lx = VIEW.x + _r.tx * 12; VIEW.ly = 1.35; VIEW.lz = VIEW.z + _r.tz * 12;
   if (moved) { cam.position.set(VIEW.x, EYE, VIEW.z); cam.lookAt(VIEW.lx, VIEW.ly, VIEW.lz); cam.updateMatrixWorld(); R.compile(S, cam); R.shadowMap.needsUpdate = true }
   $('stL').textContent = L.place; $('st').textContent = L.time; setGun('rifle'); for (const id of ['title', 'end', 'cont', 'pause', 'tally']) $(id).classList.remove('on'); $('boss').classList.remove('on');
-  $('hud').classList.add('on'); document.body.classList.add('play'); ambience(true); music('fight'); banner('Level ' + (li + 1), L.full || L.name); post(L.place + ', ' + L.time);
+  $('hud').classList.add('on'); document.body.classList.add('play'); ambience(true); music('fight'); banner(L.mode ? L.name : 'Level ' + (li + 1), L.mode ? L.tag : L.full || L.name); post(L.place + ', ' + L.time);
   document.documentElement.classList.remove('sc-wait'); hud(true); fadeTo(0);
 }
 /* the black card between levels (and over a level's first load) */
@@ -535,7 +538,7 @@ function endScreen(won) {
   $('end').classList.add('on'); post(won ? LVL.clear : 'Game Over'); if (G.bot && SHOWCASE) later(5, start);
   try { const b = +localStorage.getItem('da_best') || 0; if (G.score > b) localStorage.setItem('da_best', G.score) } catch (e) {}
 }
-function win() { if (G.state !== 'play') return; if (LEVELS[G.lv + 1]) tally(); else endScreen(true) }
+function win() { if (G.state !== 'play') return; if (LEVELS[G.lv + 1] && !LEVELS[G.lv + 1].mode && !LVL.mode) tally(); else endScreen(true) }  /* 0.9.0: a mode ends on the score, never chains */
 const rankOf = (acc, hsr, taken, conts, won) => { const gp = acc * 0.5 + hsr * 100 * 0.3 + Math.max(0, 100 - taken) * 0.2 - conts * 12; return !won ? 'D' : gp >= 62 ? 'S' : gp >= 50 ? 'A' : gp >= 38 ? 'B' : 'C' };
 /* 0.6.0: the tally after each level (its own kills, headshots, accuracy, score and rank), then the ride on to the next */
 function tally() {
@@ -636,7 +639,7 @@ $('bLG').onclick = () => { SET.lg = !SET.lg; SET.xh = !SET.lg; applySet() };
 $('bXH').onclick = () => { SET.xh = !SET.xh; applySet() };
 $('bPlay').onclick = () => { unlock(); start(0) };
 $('bAgain').onclick = () => start(G.runFrom || 0);
-$('lvRow').innerHTML = LEVELS.map((L, i) => `<button class="btn g" data-lv="${i}">Level ${i + 1} · ${L.name}</button>`).join('');
+$('lvRow').innerHTML = LEVELS.map((L, i) => `<button class="btn g" data-lv="${i}">${L.mode ? L.name : 'Level ' + (i + 1) + ' · ' + L.name}</button>`).join('');
 $('lvRow').addEventListener('click', e => { const b = e.target.closest('[data-lv]'); if (b) { unlock(); start(+b.dataset.lv) } });
 $('bNext').onclick = nextLevel; $('bMenu').onclick = toTitle; $('bCont').onclick = doContinue;
 $('pResume').onclick = resume; $('pRestart').onclick = () => { resume(); start(G.lv || 0) }; $('pQuit').onclick = toTitle;

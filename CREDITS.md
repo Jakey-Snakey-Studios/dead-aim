@@ -78,6 +78,8 @@ They replace the alien drop ship wreck and the two sci-fi tanks.
 All CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from Sketchfab. Changed for the game: posed on their first animation frame and baked to static meshes, hands and rigs removed, textures shrunk to 1024 px; the flash sheet was cut into a 4x4 atlas.
 - "Scar-H First-Person (FPS) Animated" by Jainesh Pathak (spectraut2): https://sketchfab.com/3d-models/scar-h-first-person-fps-animated-404b16a45a224163850df34a20391739 (assets/fp/fp_rifle.glb)
 - "Minigun M-134" by Nik Vega (nik_vega): https://sketchfab.com/3d-models/minigun-m-134-2961cd5d09844921b045761108956470 (assets/fp/fp_mini.glb)
+- "FPS Character Animation Pack Saps-12" by DuqueCD7: https://sketchfab.com/3d-models/3e5ebbd4ace24f2e92eadb7252927b31 (assets/fp/fp_shotgun.glb; posed and baked, arms removed)
+- "Browning M2" by Amapsis: https://sketchfab.com/3d-models/90ba9929d1ff415f8257415176d39104 (assets/fp/fp_hmg.glb; tripod and ammo box removed, materials changed)
 - "Machine Gun Muzzle Flash Test effect" by maxi.ariani: https://sketchfab.com/3d-models/machine-gun-muzzle-flash-test-effect-b96c7578853a4fa98c7893aa8f777636 (assets/fx3/muzzle_star.webp)
 
 ## Rosie's Diner And The Back Alley (Level 2, 0.6.0)

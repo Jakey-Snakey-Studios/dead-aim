@@ -1,5 +1,12 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.8.2 (Dec 20, 2026) Heavy Metal
+The last two low-poly guns replaced (Jacob: "Better guns"; "Use blender to get the assets").
+- **Shotgun.** A SPAS-12 made for a first-person view (DuqueCD7, CC BY) replaces the Quaternius auto shotgun. Its rig only assembles the gun while a clip plays, so it was posed on its Idle clip and baked; arms, gloves and the loose shell removed. 30K triangles, 1024 px textures, 0.8 MB.
+- **.50 Cal.** An M2 Browning (Amapsis, CC BY) replaces the Quaternius machine gun: tripod and ammo box removed, its spec-gloss materials turned into dark gun metal. 26K triangles, 1.0 MB.
+- **How.** Both downloaded through the Sketchfab link in Jacob's Blender (imported into a temporary scene, exported, scene removed; his scene left as found), then cleaned in background Blender (`fp_guns.py`) and packed with glTF-Transform (WebP, meshopt). Both load like the Scar-H and M134 (`fpGroup`), with their own normal maps; `FPK` in `buildVM` holds each gun's hold point and size.
+- **Checked** in headless Edge on the RTX 4060 (muted, 1280x720): no console errors; each gun's muzzle point sits on its barrel end; Lightgun Mode still hides the gun.
+
 ## 0.8.1 (Dec 20, 2026) The Subway Station
 Level 3, the first level built in Blender (Jacob: "Yes, use Blender"). Numbered past the rolled-back PC First pass (0.7.0) and Tight Grip (0.8.0).
 - **The station.** Hollis St Station: a ticket hall with a turnstile line and a token booth, stairs up to the street west, east and south, a 56 m platform with I-beam columns, steel ceiling beams, pipes, fluorescent fittings (every fourth one dead), tiled walls with a green band, water stains, a track pit with sleepers, rails and a covered third rail, and dark tunnels at both ends. A service passage leaves the west end and turns a corner, with a Jersey-barrier barricade and a police work light at its mouth.
