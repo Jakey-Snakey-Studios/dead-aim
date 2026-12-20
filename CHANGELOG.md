@@ -1,5 +1,9 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.6.3 (Dec 20, 2026) Sure Start
+Jacob: "its not loading"
+- **Stuck on Loading.** GitHub Pages answered one game file (src/core.js) with a 503 server error for a moment. The browser then never ran the game, and the title screen sat on Loading with no message. The game now notices a dropped file and reloads itself, up to 3 times in 2 minutes. After that it shows Tap To Retry.
+
 ## 0.6.2 (Dec 20, 2026) Clean Hits
 Jacob: "stopped on first wave again. zombies came up off screen from the left again. fix hitboxes and why am i seeing texture collisions on the roads and buildings?"
 - **The stall.** Reproduced with a new automatic test: a bot that only shoots zombies it can actually see. A runner got stuck on a Jersey barrier corner at the left edge of the screen. The game counted it as "on screen", so it never moved it and the wave never ended (60 s stuck in one of three runs). Zombies at the screen edge, or ones that stop moving, now count as lost after 4 s (was 7 s) and walk back in from in front of you. Three full Level 1 runs now finish with no wait over 16 s. Level 2 passes too.

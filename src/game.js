@@ -10,8 +10,9 @@ import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, da
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde } from './horde.js';
 
-export const VERSION = '0.6.2';
+export const VERSION = '0.6.3';
 export const CHANGES = [
+  ['0.6.3 Sure Start', 'If the web host drops a game file while loading, the game now retries by itself instead of sitting on Loading forever, and after three tries it offers Tap To Retry'],
   ['0.6.2 Clean Hits', 'Shots now hit the body you see: the head counts where the head really is (hunched walkers, bodies getting up), and zombies climbing over sills and fences can be hit up top', 'No more waves stuck on zombies you cannot see: a close zombie just off the edge of the screen is pushed back into view, bodies getting up do it well inside the screen, and one out of sight for 4 seconds walks back in where you can see it', 'Roads, kerbs and walls no longer flicker in the distance: the gun is drawn in its own pass, so the world gets far better depth precision'],
   ['0.6.1 Blood Gothic', 'A look of its own: every screen and the HUD now use a carved horror serif in blood red, bone white and a cold green, with blood dripping off the title', 'Buttons are carved words that light up with a red glow when you aim at them', 'The rank after each level and at the end is a big carved letter'],
   ['0.6.0 Rosie\'s Diner', 'Level 2: Rosie\'s Diner And The Back Alley. Fight through the dining room and the kitchen, then out the back door into a tight alley', 'Zombies climb in over the window sills and the serving hatch, come through the doors, and climb over the yard fences and a dumpster; the alley ends at a tall fence the horde comes over', 'Level select on the title screen, and a tally after each level (kills, headshots, accuracy, damage, rank) before the ride to the next', 'Your score carries on from level to level; health tops back up at the start of each'],
