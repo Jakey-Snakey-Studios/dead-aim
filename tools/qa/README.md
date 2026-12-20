@@ -22,3 +22,5 @@ Building rules learned the hard way:
 - **Hit zones come from the body.** They follow the head bone and the feet's height, never a fixed cylinder at the feet.
 
 - `hitcheck.mjs <repo> <level> <secs>`: during bot play, rays at every zombie head bone must score head (head = n) and rays 0.55 m above must miss (over = 0).
+
+- Laptop heat: the GPU is shared with other sessions. Run the stall hunter at 800x450 (a copy with a smaller viewport) and stop any test at 84 C; the 1280x720 run tripped the 85 C limit on Dec 20.
