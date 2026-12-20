@@ -1,5 +1,11 @@
 # Dead Aim Changelog
 
+## 0.3.1 (Dec 20, 2026) Fewer Pickups
+Jacob: "powerups need to drop a lot less frequently here. there has to be a cooldown especially when a weapon is picked up. There is no time to actually use it before other powerups override it."
+- **Heavy guns from crates only.** Kills no longer drop heavy guns (one came every 28 kills, so the minigun horde carpeted the street). Each stop's crate is the only source.
+- **No accidental swaps.** While a heavy gun is in hand, rounds pass through other gun pickups instead of collecting them, and the stop's crate waits until that gun is empty.
+- **Cooldown.** Health and grenades drop at most once every 14 s, 15 s after taking a heavy gun, and only one lies on the street at a time (was two, with no cooldown). Drop chances fell from 6% and 2.5% to 5% and 2%.
+
 ## 0.3.0 (Dec 20, 2026) Controller Support
 Jacob: "Confirm that all games have controller support and are fully mapped."
 - **Play on a controller.** Xbox or PlayStation: either stick moves the crosshair (slow and fine near the middle for lining up headshots, fast at full tilt for flicking to a new zombie), RT shoots (hold for full auto), X or LB reloads, Y or RB throws a grenade, Start pauses and resumes.

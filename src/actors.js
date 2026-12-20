@@ -163,7 +163,8 @@ export function holdIK(c) { const H = c && c.hold; if (!H || !c.gun) return;
   if (!P.dead) for (const [b, a] of [[H.neck, HOLD.neck], [H.head, HOLD.head]]) if (b) { _h.q.setFromAxisAngle(ez, a); b.getWorldQuaternion(_h.q2); _h.q.multiply(_h.q2); b.parent.getWorldQuaternion(_h.q3); b.quaternion.copy(_h.q3.invert().multiply(_h.q)); b.updateMatrixWorld(true) } }
 export function giveGun(w) { if (P.wpn === w) P.wAmmo = Math.min(WPN[w].ammo * 2, P.wAmmo + WPN[w].ammo); else { setWeapon(w); P.wAmmo = WPN[w].ammo; P.reload = 0 } P.fireCd = 0.25; snd('rack', { vol: 0.8 }); HOOK.onGun && HOOK.onGun(WPN[w].name) }
 export const heavyHud = () => P.wpn && P.wpn !== 'rifle' ? [P.wAmmo, WPN[P.wpn].name] : null;
-const GUNDROP = { n: 14 };
+const GUNDROP = { n: 14 }, DROPCD = { t: 6 };
+export const holdDrops = s => { DROPCD.t = Math.max(DROPCD.t, s) };
 // ---------- the player ----------
 export const P = { x: 0, z: 2, vx: 0, vz: 0, face: Math.PI, ax: 0, az: -1, hp: 100, max: 100, mag: 30, spare: Infinity, maxSpare: 6, frags: 3, side: false,
   reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 0, dead: false, hurtT: 0, c: null, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0 };
@@ -410,13 +411,15 @@ function kill(e, dx, dz, blast) {
   if (e.type === 'drone') { explosion(e.x, e.z, 0.55, { debris: false }); HOOK.blast(e.x, e.z, 2.5, 30) }
   if (c.acts.die) play(c, 'die', { once: true, fade: 0.08, ts: 1.3 });
   // drops
-  GUNDROP.n++; const gk = Object.keys(PKG).filter(k => k !== P.wpn);
-  if (gk.length && (Math.random() < (e.type === 'boss' ? 1 : 0.02) || GUNDROP.n >= 28)) { GUNDROP.n = 0; drop('gun', e.x, e.z, gk[(Math.random() * gk.length) | 0]); return }
+  /* Dead Aim 0.2.1 (Jacob: "powerups need to drop a lot less... there has to be a cooldown"): heavy guns come only from the beat's crate, never from kills,
+     and health or a frag drops at most once every 14 s (15 s after a heavy gun is taken), one on the street at a time */
+  if (DROPCD.t > 0) return;
   if (e.D.horde && Math.random() < 0.8) return;  // 0.29.0: a fifth of the usual drops, or 300 kills would carpet the street
   // 0.34.0 (Jacob: "Too many powerups at once. We don't need the ammo drops"): the rifle never runs dry, so no ammo drops;
   // health and frags are rarer and at most two lie on the street at once (heavy weapons are not counted)
-  if (PICK.filter(p => p.kind !== 'gun').length >= 2) return;
-  const r = Math.random(); if (r < 0.06) drop('health', e.x, e.z); else if (r < 0.085) drop('frag', e.x, e.z);
+  if (PICK.some(p => p.kind !== 'gun')) return;
+  const r = Math.random(); if (r < 0.05) drop('health', e.x, e.z); else if (r < 0.07) drop('frag', e.x, e.z); else return;
+  DROPCD.t = 14;
 }
 // keep a falling or lying body on the street: the lowest joint rests 6 cm up (0.17.0; some death clips end in mid-air)
 const _gb = new THREE.Vector3();
@@ -563,6 +566,7 @@ function drop(kind, x, z, w) { const src = kind === 'gun' ? PKG[w] : PK[kind], m
 export function dropGun(x, z, w) { if (w && PKG[w]) return drop('gun', x, z, w); const gk = Object.keys(PKG).filter(k => k !== P.wpn); if (gk.length) drop('gun', x, z, gk[(Math.random() * gk.length) | 0]) }
 const unpick = (p, i) => { S.remove(p.m); S.remove(p.g); PICK.splice(i, 1) };
 export function stepPickups(dt) {
+  DROPCD.t -= dt;
   for (let i = PICK.length - 1; i >= 0; i--) { const p = PICK[i]; p.t += dt; p.m.position.y = (p.kind === 'gun' ? 0.55 : 0.15) + Math.sin(p.t * 3) * 0.08; p.m.rotation.y += dt * 1.2;
     const pulse = 1 + Math.sin(p.t * 5) * 0.08, left = p.life - p.t; p.ring.scale.setScalar(pulse); p.g.visible = p.m.visible = left > 5 || Math.sin(p.t * 18) > -0.3;
     const near = Math.hypot(P.x - p.x, P.z - p.z) < 1.5;
@@ -571,5 +575,5 @@ export function stepPickups(dt) {
       snd('ping', { vol: 0.6 }); unpick(p, i); continue }
     if (p.t > p.life) unpick(p, i) }
 }
-export function clearPickups() { for (let i = PICK.length - 1; i >= 0; i--) unpick(PICK[i], i) }
+export function clearPickups() { DROPCD.t = 6; for (let i = PICK.length - 1; i >= 0; i--) unpick(PICK[i], i) }
 export { PK, CRAFT, GUNS, GJ, rifleGroup, prefitGroup };  /* Dead Aim: the first-person gun models */

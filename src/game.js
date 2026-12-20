@@ -5,12 +5,13 @@ import { THREE, $, S, R, cam, SHOWCASE, rnd, clamp, CLOCK, CAM, LOAD, draw, step
 import { loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, sparks, dust, muzzleLight } from './fx.js';
 import { W, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, freeOfBld, resetBarrels } from './world.js';
-import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PICK, PK, dropGun, rifleGroup, prefitGroup, GUNS } from './actors.js';
+import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rifleGroup, prefitGroup, GUNS } from './actors.js';
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde } from './horde.js';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.3.1';
 export const CHANGES = [
+  ['0.3.1 Fewer Pickups', 'Heavy guns only come from the crate at each stop, never from kills, and a stray round can no longer swap the gun in your hand. The next crate waits until that gun is empty', 'Health and grenades drop far less: at most one every 14 seconds (15 after you take a heavy gun), one on the street at a time'],
   ['0.3.0 Controller Support', 'Play on an Xbox or PlayStation controller: either stick moves the crosshair (gentle near the middle, fast at full tilt), RT shoots, X or LB reloads, Y or RB throws a grenade, Start pauses', 'Every menu works on the pad: A picks, B goes back. RT or A continues', 'The crosshair always shows while you use the controller, even in Lightgun Mode. The lightgun and mouse work exactly as before'],
   ['0.2.0 Arcade Pass', 'A red lock-on ring closes on any zombie about to swipe you; shoot it to stagger the swipe. Swipes now warn for 0.7 to 0.9 s and only two wind up at once', 'At most eight zombies at once (the horde stays a horde), the camera moves at a steady speed between stops, and your own guns no longer shake the view', 'Getting hit breaks your combo; a rank (S to D) at the end', 'Faster: a night haze closes at 62 m and nothing past it is drawn, rooftop clutter the street never sees is gone, and the moon shadows redraw every other frame (about 40% fewer draw calls)'],
   ['0.1.0 First Night', 'An on-rails zombie shooter on the Hollis & 9th block at night: six stops, a horde and the Marauder',
@@ -235,7 +236,7 @@ function scan(o, d, g, tracerOn) {
   if (hl > 1e-4) { const c = rayCover(o.x, o.z, d.x / hl, d.z / hl, 80, 0.05); if (c) { const tp = c.t / hl, yy = o.y + d.y * tp; if (yy <= c.box.h + 0.05) { stopT = tp; prop = c.box } } }
   if (d.y < 0) { const tg = -o.y / d.y; if (tg < stopT) { stopT = tg; prop = null } }
   // pickups lying on the street: shoot them to take them
-  for (const p of PICK) { const tp = (p.x - o.x) * d.x + (0.55 - o.y) * d.y + (p.z - o.z) * d.z; if (tp < 0.5 || tp > stopT + 0.5 || p.t > p.life) continue;
+  for (const p of PICK) { const tp = (p.x - o.x) * d.x + (0.55 - o.y) * d.y + (p.z - o.z) * d.z; if (tp < 0.5 || tp > stopT + 0.5 || p.t > p.life || (p.kind === 'gun' && GS.w !== 'rifle')) continue;  /* 0.2.1: a heavy gun in hand is never swapped by a stray round */
     const q = Math.hypot(o.x + d.x * tp - p.x, o.y + d.y * tp - 0.55, o.z + d.z * tp - p.z); if (q < (p.kind === 'gun' ? 1.05 : 0.8)) { collect(p); return true } }
   let left = (g.pierce || 0) + 1, hitAny = false, endT = stopT;
   for (const h of hits) { if (h.t > stopT || left <= 0) break; left--; hitAny = true; endT = h.t;
@@ -254,7 +255,7 @@ function scan(o, d, g, tracerOn) {
 }
 function collect(p) {
   p.t = p.life + 1;  // stepPickups removes it this frame
-  if (p.kind === 'gun') giveHeavy(p.w);
+  if (p.kind === 'gun') { giveHeavy(p.w); holdDrops(15) }
   else if (p.kind === 'health') { P.hp = Math.min(P.max, P.hp + 35); G.hpDirty = true; banner('Health', '+35'); snd('ping', { vol: 0.7 }) }
   else if (p.kind === 'frag') { P.frags = Math.min(9, P.frags + 1); hudAmmo(); banner('Grenade', '+1'); snd('ping', { vol: 0.7 }) }
   popAt(p.x, 0.9, p.z, '+250', 'big'); addScore(250);
@@ -322,7 +323,8 @@ function cullBehind() {  // zombies left far behind the rail are dropped quietly
 function startBeat(i) {
   const b = G.stopNode.stop.beats[i]; G.beat = i; G.q = []; G.beatT = b.horde ? 2.2 : 1.1;
   for (const [t, n] of b.waves) for (let k = 0; k < n; k++) G.q.push(t); if (!b.horde) G.q.sort(() => Math.random() - 0.5);
-  if (b.crate) later(0.6, () => { const a = Math.atan2(b.look[0] - VIEW.x, b.look[1] - VIEW.z) + rnd(-0.3, 0.3); dropGun(VIEW.x + Math.sin(a) * 7.5, VIEW.z + Math.cos(a) * 7.5, b.crate) });
+  /* 0.2.1: the beat's crate waits until the heavy gun in hand is spent */
+  const crate = () => { if (G.state === 'end' || G.state === 'title') return; if (GS.w !== 'rifle') return later(1, crate); const a = Math.atan2(b.look[0] - VIEW.x, b.look[1] - VIEW.z) + rnd(-0.3, 0.3); dropGun(VIEW.x + Math.sin(a) * 7.5, VIEW.z + Math.cos(a) * 7.5, b.crate) }; if (b.crate) later(0.6, crate);
   if (b.boss) later(1.2, () => { const p = spawnPoint({ look: b.look, d: [16, 20] }) || [b.look[0], b.look[1] + 18]; const e = spawn('boss', p[0], p[1]); e.hp = e.max = 2800; G.boss = e; $('boss').classList.add('on'); music('boss'); banner('The Marauder', 'Aim For The Head'); shake(0.4) });
   if (b.horde) { banner('Here They Come', 'Hold The Trigger'); snd('roar', { vol: 0.8 }) }
 }
