@@ -10,8 +10,9 @@ import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, da
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde } from './horde.js';
 
-export const VERSION = '0.10.0';
+export const VERSION = '0.11.0';
 export const CHANGES = [
+  ['0.11.0 Downtown', 'Tall brick buildings now line every street past the block, with lit windows and rooms behind the glass, so looking down a street shows a city', 'The buildings around the block are rebuilt in brick with shopfronts, moulded bands, trimmed windows and cornices', 'The storefronts you can blow open still work'],
   ['0.10.0 Real Streets', 'Hollis & 9th is paved with modelled streets: raised curbs with gutters, rounded corners, crosswalks, manholes and storm drains, in place of the flat painted roads', 'Wet, cracked asphalt and worn lane paint to match the night'],
   ['0.9.2 Close Up', 'Horde zombies that get close now turn into the full street zombies, with proper faces and hair, instead of the torn low-detail crowd models', 'The far crowd stays light, so Horde Night runs as smoothly as before'],
   ['0.9.1 PC First', 'Built for a PC browser now: on a desktop the game draws at your screen\'s full resolution, with sharper moon shadows, sharper road and wall textures at an angle, and the night haze pushed back so you see further down the street', 'The HUD and menus scale up on 1440p screens instead of shrinking', 'The version number no longer sits on the grenade count during play', 'Phones and iPads keep the settings they had'],

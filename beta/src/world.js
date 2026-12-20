@@ -177,17 +177,59 @@ function streetKit(g) {
     else if (m.name === 'MI_Ornaments') m.color.setHex(0x9a9690) } });
   const Y = 0.165, A0 = 12.333, put = (n, x, z, ry) => piece(g, n, x, Y, z, ry, STATIC);
   put('Street_4WayIntersection', 0, 0, 0);
-  for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let k = 0; k < 8; k++) { const u = A0 + 3 + k * 6; put('Street_4Lane', ax * u, az * u, ax ? 0 : Math.PI / 2) }
+  for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let k = 0; k < (DESK ? 10 : 8); k++) { const u = A0 + 3 + k * 6; put('Street_4Lane', ax * u, az * u, ax ? 0 : Math.PI / 2) }
   // the kit's road runs carry no lane paint: the worn double yellow and dashed lanes from 0.31.0, from the crosswalks out
   const white = roadPaint(0xa8a59c, 'w'), yellow = roadPaint(0xa87c26, 'y'), strip = (m, x, z, w, l, r) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, l), m); o.rotation.set(-Math.PI / 2, 0, r); o.position.set(x, 0.022, z); STATIC.add(o) };
-  for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const r = ax ? Math.PI / 2 : 0, at = (u, v) => ax ? [ax * u, v] : [v, az * u], u0 = A0 + 0.4, L = 60 - u0;
+  for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const r = ax ? Math.PI / 2 : 0, at = (u, v) => ax ? [ax * u, v] : [v, az * u], u0 = A0 + 0.4, UE = DESK ? 72 : 60, L = UE - u0;
     for (const v of [-0.13, 0.13]) strip(yellow, ...at(u0 + L / 2, v), 0.11, L, r);
-    for (let u = u0 + 2; u < 60; u += 9) for (const v of [-RW / 2, RW / 2]) strip(white, ...at(u + 1.5, v), 0.12, 3, r) }
+    for (let u = u0 + 2; u < UE; u += 9) for (const v of [-RW / 2, RW / 2]) strip(white, ...at(u + 1.5, v), 0.12, 3, r) }
   // a manhole in each arm's outbound lane and storm drains at the gutters, as on a real crossing
   for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = (ax + az > 0 ? -1 : 1) * 3;
     piece(g, 'Prop_ManholeCover', ax * 22 + (az ? v : 0), 0.02, az * 22 + (ax ? v : 0), 0, STATIC);
     for (const sv of [-1, 1]) piece(g, 'Prop_Drain', ax * 15 + (az ? sv * 5.75 : 0), 0.018, az * 15 + (ax ? sv * 5.75 : 0), 0, STATIC) }
 }
+/* 0.11.0 kit pieces: COLOR_0 is a shader mask in this kit, not paint; drop it (it also kept bake() from merging pieces with others) */
+function kitPrep(g) { if (!g) return g; g.scene.traverse(o => { if (o.isMesh && o.geometry.attributes.color) o.geometry.deleteAttribute('color'); if (o.material) for (const m of [].concat(o.material)) m.vertexColors = false }); return g }
+/* 0.11.0 (Jacob: "buildings next"): the edge-of-block frame built from the Downtown City MegaKit's 2 m wall modules (CC0) instead of
+   the decimated top-down facades: storefronts and a door on the street floor, a moulded band, brick floors of trimmed windows, a
+   cornice. Two styles alternate (red brick over dark metal shopfronts; pale brick over green-trim shopfronts). One window in five
+   is lit (the kit's own room-behind-glass picture made emissive); glass panes are dropped (hundreds of blended draws for a pane
+   you can't see at night). Every third street-floor module is a breakable storefront, as before. */
+let KF = null;
+function kitFaceMats(g) { if (KF) return KF; const lit = [], seen = new Set(); let fake = null;
+  g.scene.traverse(o => { if (!o.isMesh) return; const m = o.material; if (seen.has(m)) return; seen.add(m); if (m.name === 'MI_FakeInterior') fake = m; m.side = THREE.FrontSide });
+  if (fake) for (const c of [0xffb070, 0xa8c8ff]) { const l = fake.clone(); l.emissive = new THREE.Color(c); l.emissiveMap = fake.map; l.emissiveIntensity = 1.1; lit.push(l) }
+  if (fake) fake.color.multiplyScalar(0.35);  /* unlit rooms read dark at night */
+  return KF = { lit } }
+function kitPiece(g, name, x, y, z, ry, gp, litM) { const o = piece(g, name, x, y, z, ry, gp); if (!o) return null;
+  const drop = []; o.traverse(m => { if (!m.isMesh) return; const n = m.material.name; if (n === 'MI_Glass') drop.push(m); else if (litM && n === 'MI_FakeInterior') m.material = litM });
+  for (const m of drop) m.parent.remove(m); return o }
+function kitFace(g, gp, sx, sz, ux, uz, ry, nx, nz, len, floors, k0, red) { const F = kitFaceMats(g), n = Math.floor(len / 2), off = (len - n * 2) / 2;
+  const S1 = red ? { shop: 'Metal_FirstFloor_Window', wall: 'Metal_FirstFloor_Wall', win: ['Brick_Window_Trim_Single', 'Brick_Window_Trim_Single', 'Brick_Window_Square_Single'], top: 'Cornice_Trim_Center' }
+    : { shop: 'Trim_FirstFloor_Window001', wall: 'Trim_FirstFloor_Wall', win: ['Brick_Window_Square_Single', 'Brick_Window_Trim_Single', 'Brick_Window_Square_Single'], top: 'Cornice_Brick_Center' };
+  for (let i = 0; i < n; i++) { const a = off + i * 2 + 1, x = sx + ux * a, z = sz + uz * a, h = (i * 7 + k0 * 13) % 11;
+    const door = i % 6 === 3, breakable = !door && i % 3 === 1, g0 = breakable ? new THREE.Group() : gp; if (breakable) { S.add(g0); W.fronts.push(g0) }
+    if (door) { kitPiece(g, 'DoorFrame_Trim', x, 0, z, ry, gp); kitPiece(g, 'Door_2', x + ux * 0.5, 0, z + uz * 0.5, ry, gp); kitPiece(g, 'Door_2', x + ux * 0.5, 0, z + uz * 0.5, ry + Math.PI, gp) }
+    else kitPiece(g, h === 5 ? S1.wall : S1.shop, x, 0, z, ry, g0, h % 4 === 1 ? F.lit[0] : null);
+    if (breakable) storefront(g0, x - nx * 0.4, z - nz * 0.4, ry, nx, nz);
+    kitPiece(g, 'Brick_Ornament_Horizontal', x, 3, z, ry, gp);
+    for (let f = 1; f <= floors; f++) { const k = (i + f * 2 + k0) % 3, lit = (i * 5 + f * 3 + k0 * 7) % 5 === 0;
+      kitPiece(g, (i + f + k0) % 9 === 4 ? 'Brick_Plain_3' : S1.win[k], x, f * 3, z, ry, gp, lit ? F.lit[(i + f) % 2] : null) }
+    kitPiece(g, S1.top, x, floors * 3 + 3, z, ry, gp) } }
+/* 0.11.0 the streets beyond the block, desktop only: the kit's three finished buildings (5 to 9 storeys) line every arm from the
+   block's edge into the haze, fronts on the sidewalk, so looking down a street shows a city instead of black boxes and sky.
+   Outside the play area (spawns stay inside 38.5 m), so nothing walks into them; they cast no shadow (outside the moon's box). */
+function canyon(g, gf) { if (!g) return; const F = gf ? kitFaceMats(gf) : { lit: [] }, names = ['Building_Medium_2001', 'Building_Large_2', 'Building_Small_1'];
+  g.scene.traverse(o => { if (!o.isMesh) return; const m = o.material; m.side = THREE.FrontSide; if (m.name === 'MI_FakeInterior_2' && F.lit[0]) o.material = F.lit[0]; else if (m.name === 'MI_FakeInterior_4' && F.lit[1]) o.material = F.lit[1]; else if (/FakeInterior/.test(m.name) && !m.userData.dim) { m.color.multiplyScalar(0.35); m.userData.dim = 1 } });
+  let q = 0;
+  for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const sv of [-1, 1]) { let u = E + 2;
+    while (u < 80) { const name = names[q++ % 3], src = g.scene.getObjectByName(name); if (!src) break;
+      const nx = ax ? 0 : -sv, nz = ax ? -sv : 0, ry = Math.atan2(nx, nz), o = src.clone(true); o.rotation.set(src.rotation.x, src.rotation.y + ry, src.rotation.z); o.position.set(0, 0, 0); o.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(o), wAlong = ax ? b.max.x - b.min.x : b.max.z - b.min.z;
+      const ca = (ax ? (b.min.x + b.max.x) : (b.min.z + b.max.z)) / 2, face = ax ? (sv > 0 ? b.min.z : b.max.z) : (sv > 0 ? b.min.x : b.max.x);
+      const uc = u + wAlong / 2, front = sv * (SW + 0.4);
+      if (ax) o.position.set(ax * uc - ca, 0, front - face); else o.position.set(front - face, 0, az * uc - ca);
+      o.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = true } }); STATIC.add(o); u += wAlong + 0.6 } } }
 function grime(m, { cracks = null, wet = false, key = 'g', dirt = 0.45, ws = false, joints = 0, wsk = 1, jt = 0.3 } = {}) {
   m.onBeforeCompile = sh => { sh.uniforms.tNoise = { value: NOISE }; if (cracks) sh.uniforms.tCr = { value: cracks };
     sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vGW;\nvoid main() {').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGW=(modelMatrix*vec4(transformed,1.0)).xyz;');
@@ -429,7 +471,7 @@ export async function buildLevel() {
   await Promise.all([...Object.entries(KN).map(([k, n]) => load(O(n)).then(g => K[k] = g)),
     // 0.27.0: the alien drop ship and the sci-fi tanks are gone; real city wrecks from the Fleet library (CC BY 4.0, optimized to 512 px WebP + Draco)
     ...[['bus', 'v_bus'], ['armored', 'v_armored'], ['ambulance', 'v_ambulance'], ['police', 'v_police']].map(([k, n]) => opt(X(n)).then(g => K[k] = g)),
-    opt('assets/kit/barrier.glb').then(g => K.sand = g), opt('assets/kit/downtown_street.glb').then(g => K.street = g), opt('assets/kit/hydrant.glb').then(g => K.hyd = g),
+    opt('assets/kit/barrier.glb').then(g => K.sand = g), opt('assets/kit/downtown_street.glb', DESK).then(g => K.street = kitPrep(g)), opt('assets/kit/downtown_facade.glb', DESK).then(g => K.dtf = kitPrep(g)), DESK ? opt('assets/kit/downtown_bldg.glb', true).then(g => K.dtb = kitPrep(g)) : null, opt('assets/kit/hydrant.glb').then(g => K.hyd = g),
     // the shared Meshy street kit (real-world size, base on the ground): lights, furniture, parked cars (0.14.0)
     ...['streetlight', 'bench', 'busshelter', 'trashbin', 'cone', 'barrel'].map(n => load('assets/kit/' + n + '.glb').then(g => K[n] = g)),
     // 0.18.0: Poly Haven street clutter (CC0), slimmed to a few hundred triangles and 256 px textures (assets/ph)
@@ -451,6 +493,7 @@ export async function buildLevel() {
      Downtown City MegaKit's modelled pieces (CC0): a 4-way intersection with crosswalks, 4-lane road runs with lane paint, raised
      sidewalks with real curbs and gutters, manholes and drains. Same layout as before (12 m road, 3 m walks), set 16.5 cm up so the
      asphalt sits 1.5 cm over the ground. The old flat road planes, painted strips and box curbs stay as the fallback if it fails. */
+  if (K.dtb) canyon(K.dtb, K.dtf);
   if (K.street) streetKit(K.street); else {
     const roadM = PBR('Asphalt031', [1, 1], { rough: 0.62, col: 0x7c8088 }); grime(roadM, { cracks: tex('AsphaltDamage001_c', [1, 1], true), wet: true, key: 'road', ws: true, dirt: 0.16 });
     // one plane per street piece (the crossing used to be covered twice: dark seams where the two planes fought)
@@ -500,7 +543,7 @@ export async function buildLevel() {
     for (const [nx, nz] of [[0, 1], [1, 0], [-1, 0]]) for (const side of [-1, 1]) { const apt = (k0++ % 2) === 0, kit = apt ? K.apt : K.fac, K2 = apt ? APT : FAC, floors = apt ? FL + 1 : FL, top = floors * 3 + 3;
       const ry = Math.atan2(nx, nz), ux = Math.cos(ry), uz = -Math.sin(ry), span = E - SW - 1, bays = Math.floor(span / 3);
       const fx = -nx * (E + 0.6), fz = -nz * (E + 0.6), along = side * (SW + 1 + span / 2), cx = fx + (nz ? along : 0) - nx * D / 2, cz = fz + (nx ? along : 0) - nz * D / 2;
-      const x0 = fx + (nz ? along : 0) - ux * (bays * 3 / 2 + 1.5), z0 = fz + (nx ? along : 0) - uz * (bays * 3 / 2 + 1.5); face(kit, K2, STATIC, x0, z0, ux, uz, ry, nx, nz, bays, floors, k0 * 3);
+      const x0 = fx + (nz ? along : 0) - ux * (bays * 3 / 2 + 1.5), z0 = fz + (nx ? along : 0) - uz * (bays * 3 / 2 + 1.5); if (K.dtf) kitFace(K.dtf, STATIC, x0 + ux * 1.5, z0 + uz * 1.5, ux, uz, ry, nx, nz, bays * 3, floors, k0, apt); else face(kit, K2, STATIC, x0, z0, ux, uz, ry, nx, nz, bays, floors, k0 * 3);
       const fill = new THREE.Mesh(new THREE.BoxGeometry(nz ? bays * 3 : D, top - 0.2, nz ? D : bays * 3), fillM); fill.position.set(cx - nx * 0.4, (top - 0.2) / 2, cz - nz * 0.4); STATIC.add(fill);
       const roof = new THREE.Mesh(new THREE.BoxGeometry(nz ? bays * 3 + 0.4 : D + 0.4, 0.3, nz ? D + 0.4 : bays * 3 + 0.4), roofM); roof.position.set(cx - nx * 0.4, top + 0.05, cz - nz * 0.4); STATIC.add(roof); W.roofs.push({ x: cx - nx * 0.4, z: cz - nz * 0.4, y: top + 0.2, nx, nz, len: bays * 3, D }) } }
 
