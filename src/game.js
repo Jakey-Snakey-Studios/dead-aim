@@ -10,8 +10,9 @@ import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, da
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde } from './horde.js';
 
-export const VERSION = '0.8.2';
+export const VERSION = '0.9.0';
 export const CHANGES = [
+  ['0.9.0 Horde Night', 'A new mode on the title screen: Horde Night. Hold Hollis & 9th through six waves of the horde, each one down a single street, growing from 60 to 240 with runners mixed in', 'Ten seconds to get ready at the start, with a shotgun crate in the street, and heavy gun crates between waves', 'On a gaming PC up to 260 are on the street at once; the count follows your frame rate', 'A zombie pressed right against you that you can\'t hit walks back out in front after 5 seconds'],
   ['0.8.2 Heavy Metal', 'Real first-person heavy guns: a SPAS-12 for the auto shotgun and an M2 Browning for the .50 cal, in place of the old low-poly props', 'All four guns now match: Scar-H rifle, SPAS-12, M2 and M134 minigun'],
   ['0.8.1 The Subway Station', 'Level 3: down the stairs into Hollis St Station. Fight at the turnstiles, hold the platform, and a train pulls in full of them', 'Zombies walk down the street stairs, climb over the turnstiles and benches, pour out of the train doors, and come round the corner of the service passage', 'A new kind of build: the station was laid out and lit in Blender and checked from every angle (and for flickering faces) before it went in the game'],
   ['0.8.0 Tight Grip', 'Every hit reads: the zombie flashes white, jolts back and staggers, and a hot spark bursts where the round lands', 'Kills land harder with a longer hit-stop, and bodies clear away sooner', 'Less waiting: the camera snaps to each new threat, zombies show up faster at each stop and in quick groups of two or three', 'Faster reload (0.75 s) with a bit more kick, and the game holds a steady 60 fps on fast screens'],

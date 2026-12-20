@@ -1,5 +1,14 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.9.0 (Dec 20, 2026) Horde Night
+Jacob liked Major Invasion's Horde Night "better in the FPS format", so it comes to Hollis Street as an on-rails mode (his Option 2). Only the horde idea comes over: no Major Invasion mechanics until Jacob says which ones he doesn't like. The code reached live early, inside 0.8.2 and the 0.8.1 stamp (a shared working copy); this entry is the release.
+- **The mode.** Horde Night is its own button on the title screen, not a story level. Ride in to Hollis & 9th, get 10 s to get ready with a shotgun crate in the street, then hold the crossroads through six waves. Each wave comes down one street (north, east, west, back up Hollis, north, east) and grows: 60, 90, 120 plus runners, 150, 190, 240. Heavy gun crates come between waves. It ends on the score ("Night Survived"), and continues work as in the levels.
+- **Adaptive cap (Major Invasion's).** How many are on the street at once follows the frame rate: up to 260 on a PC, 120 on touch. It reads the median frame as well as the 95th percentile, because the game's 60 fps cap spaces frames unevenly on a 120 to 165 Hz screen.
+- **Stand-off.** Horde zombies crowd onto the camera, where they can't be hit, and that held the last wave open. One that stays within 2.5 m for 5 s without losing health now walks back in 7 m in front.
+- **Measured** in headless Edge on the RTX 4060 at 1920x1080 (muted): the bot clears the whole night in 3 minutes (878 kills, no errors, longest wave 50 s). With the street held full at 260 alive (about 170 in view): 165 fps uncapped, median frame 6.1 ms, 95th percentile 6.2 ms, 270 draw calls, 576,000 triangles. The GPU peaked at 70 C and 2.9 GB.
+- **Known issue.** Up close in first person, the horde's low-poly models (made for Major Invasion's top-down camera) show torn, spiky faces. The same is true of the horde beats in Levels 1 to 3. It's on the backlog.
+- **QA tools.** `tools/qa/hordenight.mjs` (the bot plays the night; logs cap, crowd and frames every 5 s; dumps any zombie that holds a wave) and `tools/qa/hordestress.mjs` (fills the street to the cap and measures it).
+
 ## 0.8.2 (Dec 20, 2026) Heavy Metal
 The last two low-poly guns replaced (Jacob: "Better guns"; "Use blender to get the assets").
 - **Shotgun.** A SPAS-12 made for a first-person view (DuqueCD7, CC BY) replaces the Quaternius auto shotgun. Its rig only assembles the gun while a clip plays, so it was posed on its Idle clip and baked; arms, gloves and the loose shell removed. 30K triangles, 1024 px textures, 0.8 MB.

@@ -2,7 +2,7 @@
 
 Target device (Jacob, Dec 20, 2026): **PC first.** Build, tune and sign off on the RTX laptop in a desktop browser (1920x1080, mouse and keyboard, controller where the game has one, 60 fps cap). The iPad mini is no longer the target or the release gate: keep touch play working where it exists, but never trade PC quality for it. Only Scrap Dome stays iPad mini first.
 
-Stage: Vertical Slice   Current version: 0.4.1
+Stage: Vertical Slice   Current version: 0.9.0
 
 ## P1 (Fix Now)
 
@@ -15,6 +15,10 @@ Stage: Vertical Slice   Current version: 0.4.1
 - [ ] Boss weak point that moves between phases, with a roar and a pause between them — Dec 20, 2026
 
 
+- [ ] Horde close-up look: the instanced horde models (Major Invasion's, made for top-down) tear into spiky faces within a few metres in first person; swap to the full street zombies inside about 6 m, or rebake the horde at higher precision. Affects Horde Night and every level's horde beat — Dec 20, 2026
+- [ ] Horde zombies within about 1.3 m of the camera can't be hit (no cover in the way; likely the hit zones at that range). Horde Night walks them back after 5 s; find the cause — Dec 20, 2026
+- [ ] Horde Night: Jacob to name the Major Invasion mechanics he doesn't like before any more come over — Dec 20, 2026
+
 ## P3 (Polish And Ideas)
 - [ ] Street-level polish: the lamp poles read flat white at eye level; facades and shop fronts were built for a top-down camera (check every stop at eye height)
 - [ ] Zombies at range are small and dark; stronger rim light or a brighter torch pool
@@ -23,6 +27,7 @@ Stage: Vertical Slice   Current version: 0.4.1
 - [ ] Two-player co-op with a second gun (second cursor)
 
 ## Done
+- [x] Horde Night mode (Jacob, Dec 20, 2026: Major Invasion's horde in first person, Option 2): six waves down one street at a time, 10 s prep, adaptive cap to 260 — 0.9.0
 - [x] Real first-person guns: Scar-H and M134 (0.4.3), gun drawn in its own pass (0.6.2), SPAS-12 and M2 Browning (0.8.2) — 0.8.2
 - [x] First-person arms tried in 0.4.0, taken out in 0.4.1 (Jacob: busted) — 0.4.1
 - [x] Controller support (Jacob, Dec 20: "Confirm that all games have controller support and are fully mapped"): sticks aim, RT shoots, X/LB reload, Y/RB grenade, Start pause, every menu on the pad, crosshair forced on with the pad — 0.3.0. Needs a check with a real pad (aim speed curve feel)
