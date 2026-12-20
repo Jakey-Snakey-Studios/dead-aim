@@ -1,4 +1,4 @@
-# Dead Aim Credits
+# Nobody Leaves Hollis Street Credits
 
 - Hero: "Sci-Fi Soldier / Futuristic Combat Trooper" by ART_LOLL (evgenytvidov), CC BY 4.0, Sketchfab. Rigged for this game.
 - Squad: "S.W.A.T Operator Cop - Game Ready" by SihaGames, CC BY 4.0, Sketchfab.

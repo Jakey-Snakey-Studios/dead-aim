@@ -43,12 +43,12 @@
   if (window.visualViewport) visualViewport.addEventListener('resize', check);
 })();
 </script>
-<title>Dead Aim</title>
+<title>Nobody Leaves Hollis Street</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
-<meta name="apple-mobile-web-app-title" content="Dead Aim"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/actors.js":"./src/actors.js?v=0.5.0","./src/audio.js":"./src/audio.js?v=0.5.0","./src/cast.js":"./src/cast.js?v=0.5.0","./src/core.js":"./src/core.js?v=0.5.0","./src/fx.js":"./src/fx.js?v=0.5.0","./src/game.js":"./src/game.js?v=0.5.0","./src/horde.js":"./src/horde.js?v=0.5.0","./src/world.js":"./src/world.js?v=0.5.0"}}</script>
+<meta name="apple-mobile-web-app-title" content="Hollis Street"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/actors.js":"./src/actors.js?v=0.5.1","./src/audio.js":"./src/audio.js?v=0.5.1","./src/cast.js":"./src/cast.js?v=0.5.1","./src/core.js":"./src/core.js?v=0.5.1","./src/fx.js":"./src/fx.js?v=0.5.1","./src/game.js":"./src/game.js?v=0.5.1","./src/horde.js":"./src/horde.js?v=0.5.1","./src/world.js":"./src/world.js?v=0.5.1"}}</script>
 <style>
-/* Dead Aim: arcade cabinet at night. Bone-white figures, blood red for danger and the combo, brass amber for ammo.
+/* Nobody Leaves Hollis Street (was Dead Aim): arcade cabinet at night. Bone-white figures, blood red for danger and the combo, brass amber for ammo.
    Fonts: Teko (display) + Chakra Petch (interface). Title Case, 13 px minimum. */
 @font-face{font-family:'Teko';src:url(fonts/teko-latin-700-normal.woff2) format('woff2');font-weight:700}
 @font-face{font-family:'Teko';src:url(fonts/teko-latin-500-normal.woff2) format('woff2');font-weight:500}
@@ -106,6 +106,7 @@ body.play #xh{display:block}html.lg.noxh #xh{display:none!important}html.padxh b
 .panel{text-align:center;padding:20px}
 .logo{font:700 clamp(96px,17vw,190px)/.78 Teko;letter-spacing:.01em;color:var(--bone);text-shadow:0 6px 40px rgba(0,0,0,.8)}
 .logo em{font-style:normal;color:var(--red)}
+.logo.long{font-size:clamp(64px,10vw,132px);line-height:.8}.logo.long span{display:block;font-size:.56em;letter-spacing:.08em}.logo.long em{display:block}
 .tag{font:600 17px Chakra;color:var(--dim);margin:10px 0 26px;letter-spacing:.04em}
 .btn{font:700 34px/1 Teko;letter-spacing:.06em;color:#160604;background:var(--bone);border:0;padding:14px 52px 9px;cursor:pointer;min-height:56px;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%)}
 .btn.r{background:var(--red);color:var(--bone)}
@@ -140,7 +141,7 @@ html.sc #stw,html.sc #gw{display:none}
 </div>
 <div id="xh"><i></i><i></i><i></i><i></i><b></b></div>
 <div id="title" class="scr on"><div class="panel">
-  <div class="logo">Dead <em>Aim</em></div>
+  <div class="logo long"><span>Nobody Leaves</span><em>Hollis Street</em></div>
   <div class="tag">One Night On Hollis &amp; 9th. Empty The Clip.</div>
   <div id="ld">Loading</div>
   <button class="btn r" id="bPlay" style="display:none">Start</button>
@@ -153,7 +154,7 @@ html.sc #stw,html.sc #gw{display:none}
 <div id="pause" class="scr"><div class="panel"><div class="logo" style="font-size:96px">Paused</div><button class="btn r" id="pResume">Resume</button><button class="btn g" id="pRestart">Restart</button><button class="btn g" id="pQuit">Quit To Title</button></div></div>
 <div id="changes"></div><div id="ver"></div>
 <script src="jss-pad.js"></script>
-<script type="module" src="src/game.js?v=0.5.0"></script>
+<script type="module" src="src/game.js?v=0.5.1"></script>
 <script>window.JSS_CFG={slug:'dead-aim',title:'#title.on',orient:'landscape',uiSfx:true}</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.

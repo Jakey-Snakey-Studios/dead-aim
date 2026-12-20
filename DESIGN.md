@@ -1,4 +1,4 @@
-# Dead Aim Design Notes
+# Nobody Leaves Hollis Street Design Notes
 
 An on-rails zombie lightgun shooter, played on a PC on a TV with an X-Gunner lightgun, which acts as a mouse. It runs on Major Invasion's Hollis & 9th block at night.
 

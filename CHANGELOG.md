@@ -1,4 +1,10 @@
-# Dead Aim Changelog
+# Nobody Leaves Hollis Street Changelog
+
+## 0.5.1 (Dec 20, 2026) Nobody Leaves Hollis Street
+Jacob renamed the game: "Nobody Leaves Hollis Street" (was Dead Aim). The web address stays /dead-aim/.
+- **New name** on the title screen (two lines: "Nobody Leaves" over a red "Hollis Street"), the browser tab, the start banner, the app name (Home Screen: "Hollis Street") and the docs; the Showcase card and marquee follow in the gallery.
+- **Boss stall fixed.** Since 0.4.2 the Marauder spawned like any zombie, behind cover or off-screen, and the stuck-zombie check skipped him, so the last stop could wait forever on a boss nobody could see. He now enters in plain view, and if he is out of sight for 7 s he walks back into view.
+- Checked in headless Edge on the RTX 4060: full bot run beat the Marauder and cleared the block, no console errors.
 
 ## 0.5.0 (Dec 20, 2026) Big Booms
 Jacob: "I walked through a fallen lamp post on the street. We need to enhance the car explosions and the mechanics, it's too clunky and we do it so much better in our other games."
