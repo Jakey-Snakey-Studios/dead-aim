@@ -46,7 +46,7 @@
 <title>Dead Aim</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="Dead Aim"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/actors.js":"./src/actors.js?v=0.1.0","./src/audio.js":"./src/audio.js?v=0.1.0","./src/cast.js":"./src/cast.js?v=0.1.0","./src/core.js":"./src/core.js?v=0.1.0","./src/fx.js":"./src/fx.js?v=0.1.0","./src/game.js":"./src/game.js?v=0.1.0","./src/horde.js":"./src/horde.js?v=0.1.0","./src/world.js":"./src/world.js?v=0.1.0"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/actors.js":"./src/actors.js?v=0.2.0","./src/audio.js":"./src/audio.js?v=0.2.0","./src/cast.js":"./src/cast.js?v=0.2.0","./src/core.js":"./src/core.js?v=0.2.0","./src/fx.js":"./src/fx.js?v=0.2.0","./src/game.js":"./src/game.js?v=0.2.0","./src/horde.js":"./src/horde.js?v=0.2.0","./src/world.js":"./src/world.js?v=0.2.0"}}</script>
 <style>
 /* Dead Aim: arcade cabinet at night. Bone-white figures, blood red for danger and the combo, brass amber for ammo.
    Fonts: Teko (display) + Chakra Petch (interface). Title Case, 13 px minimum. */
@@ -99,6 +99,7 @@ body.play #xh{display:block}html.lg.noxh #xh{display:none!important}
 #xh i:nth-child(1){left:21px;top:0;width:2px;height:13px}#xh i:nth-child(2){left:21px;bottom:0;width:2px;height:13px}
 #xh i:nth-child(3){top:21px;left:0;height:2px;width:13px}#xh i:nth-child(4){top:21px;right:0;height:2px;width:13px}
 #xh b{position:absolute;left:20px;top:20px;width:4px;height:4px;background:var(--red2);border-radius:50%}
+.lock{position:fixed;left:0;top:0;z-index:3;pointer-events:none;display:none;border:3px solid var(--red2);border-radius:50%;box-shadow:0 0 12px rgba(255,60,30,.7),inset 0 0 10px rgba(255,60,30,.5)}.lock.hot{border-color:#fff;box-shadow:0 0 18px rgba(255,40,20,1)}
 #xh.hit i{background:var(--red2)}#xh.kill{transform:rotate(45deg)}#xh.kill i{background:var(--red)}
 /* screens */
 .scr{position:fixed;inset:0;display:none;place-items:center;z-index:6;background:radial-gradient(70% 70% at 50% 45%,rgba(10,6,5,.25),rgba(5,3,3,.88))}.scr.on{display:grid}
@@ -151,7 +152,7 @@ html.sc #stw,html.sc #gw{display:none}
   <div id="eS"></div><div class="row"><button class="btn r" id="bAgain">Play Again</button><button class="btn g" id="bMenu">Title</button></div></div></div>
 <div id="pause" class="scr"><div class="panel"><div class="logo" style="font-size:96px">Paused</div><button class="btn r" id="pResume">Resume</button><button class="btn g" id="pRestart">Restart</button><button class="btn g" id="pQuit">Quit To Title</button></div></div>
 <div id="changes"></div><div id="ver"></div>
-<script type="module" src="src/game.js?v=0.1.0"></script>
+<script type="module" src="src/game.js?v=0.2.0"></script>
 <script>window.JSS_CFG={slug:'dead-aim',title:'#title.on',orient:'landscape',uiSfx:true}</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.

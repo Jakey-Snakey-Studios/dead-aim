@@ -362,13 +362,13 @@ function fragBlast(x, z) {
 // ---------- enemies ----------
 export const EN = [];
 const DEF = {
-  walker: { tpl: ['worker', 'officer', 'cop'], hp: 70, sp: [1.8, 2.5], r: 0.42, reach: 1.7, tell: 0.45, dmg: 9, cool: 1.1, alien: false, score: 10 },
-  runner: { tpl: ['runner'], hp: 45, sp: [4.4, 5.0], r: 0.4, reach: 1.9, tell: 0.32, dmg: 8, cool: 1.0, alien: false, score: 15 },
+  walker: { tpl: ['worker', 'officer', 'cop'], hp: 70, sp: [1.8, 2.5], r: 0.42, reach: 1.7, tell: 0.9, dmg: 9, cool: 1.1, alien: false, score: 10 },
+  runner: { tpl: ['runner'], hp: 45, sp: [4.4, 5.0], r: 0.4, reach: 1.9, tell: 0.7, dmg: 8, cool: 1.0, alien: false, score: 15 },
   stalker: { tpl: ['stalker'], hp: 55, sp: [5.6, 6.4], r: 0.5, reach: 9, tell: 0.55, dmg: 18, cool: 2.4, alien: true, score: 25 },
   trooper: { tpl: ['trooper'], hp: 110, sp: [2.4, 2.8], r: 0.45, reach: 15, tell: 0.8, dmg: 7, cool: 2.4, alien: true, score: 30 },
   drone: { tpl: ['drone'], hp: 60, sp: [4, 4.6], r: 0.55, reach: 12, tell: 0.7, dmg: 8, cool: 2.8, alien: true, score: 25, fly: 3 },
   // 0.29.0: the horde (src/horde.js): instanced, baked-animation bodies; fast and fragile, they win by numbers
-  horde: { tpl: ['h_worker', 'h_officer', 'h_runner'], hp: 70, sp: [3.8, 5.0], r: 0.34, reach: 1.55, tell: 0.4, dmg: 5, cool: 1.2, alien: false, score: 5, horde: true },
+  horde: { tpl: ['h_worker', 'h_officer', 'h_runner'], hp: 70, sp: [3.8, 5.0], r: 0.34, reach: 1.55, tell: 0.75, dmg: 5, cool: 1.2, alien: false, score: 5, horde: true },
   boss: { tpl: ['boss'], hp: 4700, sp: [2.1, 2.1], r: 1.1, reach: 16, tell: 1.1, dmg: 30, cool: 3.2, alien: true, score: 500 }
 };
 const POOL = {};
@@ -528,10 +528,11 @@ const BRAIN = {
       if (e.t > 1.1) { e.state = 'move'; e.hitP = false; e.cool = e.D.cool; shake(0.3) } return [e.cx, e.cz, 13] }
   }
 };
+const winding = () => { let n = 0; for (const o of EN) if (o.alive && o.state === 'wind') n++; return n };
 function melee(e, dt, dist, ux, uz, fast) {
   const c = e.c;
   if (e.state === 'move') { if (c.mx && e.flinch <= 0) play(c, fast || dist > 9 && e.key === 'cop' ? 'run' : 'walk', { ts: fast ? 1.2 : 1 });
-    if (dist < e.D.reach && e.cool <= 0) { e.state = 'wind'; e.t = 0; if (c.acts.attack) play(c, 'attack', { once: true, ts: 1.6, fade: 0.08 }); if (Math.random() < 0.5) snd(e.type === 'runner' ? 'rshriek' : 'zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 1.1, gap: 0.25, max: 2 }) }
+    if (dist < e.D.reach && e.cool <= 0 && winding() < 2) { e.state = 'wind'; e.t = 0;  /* Dead Aim 0.2.0: arcade fairness, at most two swipes wind up at once, each telegraphed 0.7 to 0.9 s */ if (c.acts.attack) play(c, 'attack', { once: true, ts: 1.6, fade: 0.08 }); if (Math.random() < 0.5) snd(e.type === 'runner' ? 'rshriek' : 'zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 1.1, gap: 0.25, max: 2 }) }
     return seek(e, dist, ux, uz) }
   if (e.state === 'wind') { ring(e.x + ux * 0.9, e.z + uz * 0.9, 0.9, e.t / e.D.tell);
     if (e.t >= e.D.tell) { e.state = 'move'; e.cool = e.D.cool; if (dist < e.D.reach + 0.3) { hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }) } e.vx += ux * (fast ? 7 : 3); e.vz += uz * (fast ? 7 : 3) } return [ux * 0.2, uz * 0.2] }

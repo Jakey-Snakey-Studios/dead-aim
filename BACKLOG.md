@@ -1,14 +1,18 @@
 # Dead Aim Backlog
 
-Stage: Vertical Slice   Current version: 0.1.0
+Stage: Vertical Slice   Current version: 0.2.0
 
 ## P1 (Fix Now)
-- [ ] Repo: Jakey-Snakey-Studios/dead-aim not on GitHub yet (Jacob's step); then push 0.1.0 and add to the Showcase — Dec 20, 2026
 
 ## P2 (Jacob Asked)
 - [ ] Jacob's 3D avatar arms holding the gun in normal mode (hidden in Lightgun Mode): retarget the Pro Rifle Pack onto jacob_magic.glb, cut first-person arms — Dec 20, 2026
 - [ ] X-Gunner lightgun check when it arrives: button map (trigger, reload, side buttons), off-screen reload, calibration screen — Dec 20, 2026
 - [ ] Arcade feel: easier and more action (tune after Jacob's first play) — Dec 20, 2026
+
+- [ ] FPS gun models (Jacob, Dec 20: "we can do better on the gun assets"): realistic CC BY guns shortlisted on Sketchfab (AK-47 by wburton95 with 9 animations, SCAR-H first-person, M134 minigun by nik_vega); needs a working Sketchfab API key — Dec 20, 2026
+- [ ] Performance next: per-stop visibility lists (hide what a stop can't see), static moon shadows baked or cast only near the camera, merged facade windows; target under 8 ms a frame — Dec 20, 2026
+- [ ] Enemy reveals: zombies stepping out from corners, cars and doorways as the camera arrives, 1 to 2 a second (genre rule) — Dec 20, 2026
+- [ ] Boss weak point that moves between phases, with a roar and a pause between them — Dec 20, 2026
 
 ## P3 (Polish And Ideas)
 - [ ] Street-level polish: the lamp poles read flat white at eye level; facades and shop fronts were built for a top-down camera (check every stop at eye height)
@@ -19,4 +23,6 @@ Stage: Vertical Slice   Current version: 0.1.0
 - [ ] Two-player co-op with a second gun (second cursor)
 
 ## Done
+- [x] Arcade pass: lock-on rings, fair swipes, crowd cap, steady rail, rank, draw distance — 0.2.0
+- [x] Live and in the Showcase — 0.1.0
 - [x] On-rails slice: six stops, horde, Marauder, heavy guns, combo, continues — 0.1.0

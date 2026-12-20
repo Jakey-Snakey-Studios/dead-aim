@@ -9,8 +9,9 @@ import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, da
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde } from './horde.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 export const CHANGES = [
+  ['0.2.0 Arcade Pass', 'A red lock-on ring closes on any zombie about to swipe you; shoot it to stagger the swipe. Swipes now warn for 0.7 to 0.9 s and only two wind up at once', 'At most eight zombies at once (the horde stays a horde), the camera moves at a steady speed between stops, and your own guns no longer shake the view', 'Getting hit breaks your combo; a rank (S to D) at the end', 'Faster: a night haze closes at 62 m and nothing past it is drawn, rooftop clutter the street never sees is gone, and the moon shadows redraw every other frame (about 40% fewer draw calls)'],
   ['0.1.0 First Night', 'An on-rails zombie shooter on the Hollis & 9th block at night: six stops, a horde and the Marauder',
     'Aim with the mouse or a lightgun. Hold the trigger for full auto; shoot off the screen or right click to reload',
     'Shoot the glowing crates for a shotgun, a .50 cal or a minigun; shoot cars to blow them up',
@@ -56,10 +57,10 @@ function routeAt(s, out) { s = clamp(s, 0, ROUTE_LEN); for (let i = 0; i < SEGL.
 
 // ---------- the guns: the rifle never runs dry (reload only); heavy guns come from crates and go when empty ----------
 const GUN = {
-  rifle: { name: 'Assault Rifle', mag: 30, cd: 0.085, dmg: 36, spread: 0.007, reload: 1.05, kick: 0.5, shake: 0.03 },
-  shotgun: { name: 'Auto Shotgun', ammo: 36, cd: 0.24, dmg: 24, pellets: 9, spread: 0.055, kick: 1.6, shake: 0.14 },
-  hmg: { name: '.50 Cal', ammo: 100, cd: 0.1, dmg: 110, pierce: 3, spread: 0.006, kick: 1.0, shake: 0.07 },
-  mini: { name: 'Minigun', ammo: 500, cd: 0.04, dmg: 44, pierce: 1, spread: 0.018, kick: 0.35, shake: 0.035 }
+  rifle: { name: 'Assault Rifle', mag: 30, cd: 0.085, dmg: 36, spread: 0.007, reload: 1.05, kick: 0.5, shake: 0 },
+  shotgun: { name: 'Auto Shotgun', ammo: 36, cd: 0.24, dmg: 24, pellets: 9, spread: 0.055, kick: 1.6, shake: 0.06 },
+  hmg: { name: '.50 Cal', ammo: 100, cd: 0.1, dmg: 110, pierce: 3, spread: 0.006, kick: 1.0, shake: 0.03 },
+  mini: { name: 'Minigun', ammo: 500, cd: 0.04, dmg: 44, pierce: 1, spread: 0.018, kick: 0.35, shake: 0 }
 };
 const GS = { w: 'rifle', mag: 30, ammo: 0, cd: 0, rel: 0 };
 function setGun(w) { GS.w = w; P.wpn = w; GS.cd = 0.2; GS.rel = 0; if (w === 'rifle') GS.mag = GUN.rifle.mag; else GS.ammo = GUN[w].ammo; for (const [k, v] of Object.entries(VMG)) v.g.visible = k === w; vmSwap = 0.35; hudAmmo() }
@@ -93,7 +94,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && G.s
 
 // ---------- the view: a first-person camera on the rail, the gun in hand, a torch on the gun ----------
 const EYE = 1.62, VIEW = { x: 0, z: 0, tx: 0, tz: -1, lx: 0, ly: 1.4, lz: -10, bob: 0, kick: 0, fov: 60 };
-function fitFPS() { cam.near = 0.04; cam.far = 170; const a = innerWidth / innerHeight; cam.fov = clamp(56 * (1.78 / Math.max(1.2, a)) ** 0.45, 50, 72); VIEW.fov = cam.fov; cam.updateProjectionMatrix() }
+function fitFPS() { cam.near = 0.04; cam.far = 66; const a = innerWidth / innerHeight; cam.fov = clamp(56 * (1.78 / Math.max(1.2, a)) ** 0.45, 50, 72); VIEW.fov = cam.fov; cam.updateProjectionMatrix() }
 addEventListener('resize', fitFPS); fitFPS();
 const VM = new THREE.Group(), VMH = new THREE.Group(), VMG = {}; let vmSwap = 0, vmFlash = null;
 const FLASHT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -176,7 +177,7 @@ function fire() {
   if (VM.visible) { vmFlash.visible = true; vmFlash.userData.t = 0.045; vmFlash.material.rotation = rnd(0, 6.28); vmFlash.scale.setScalar(GS.w === 'shotgun' ? 0.42 : 0.3);
     const v = VMG[GS.w]; if (v) { v.tip.updateMatrixWorld(true); vmFlash.position.copy(VM.worldToLocal(v.tip.getWorldPosition(_p))) } }
   muzzleLight(_mz.x, _mz.y - 1.6, _mz.z);
-  VIEW.kick += g.kick * 0.16; shake(g.shake);
+  VIEW.kick += g.kick * 0.16; if (g.shake) shake(g.shake);
   if (Math.random() < 0.5) snd('shell', { vol: 0.18, delay: 0.25, gap: 0.08 });
 }
 // one ray: zombies first, unless a prop, wall or the street is closer; returns true when a zombie took it
@@ -193,6 +194,7 @@ function scan(o, d, g, tracerOn) {
   for (const h of hits) { if (h.t > stopT || left <= 0) break; left--; hitAny = true; endT = h.t;
     const e = h.e, dx = d.x / (hl || 1), dz = d.z / (hl || 1), boss = e.type === 'boss';
     G.lastHS = h.head && !boss; damage(e, g.dmg * (h.head ? (boss ? 1.6 : 3) : 1), dx, dz, GS.w === 'shotgun' ? 1.6 : 1); G.lastHS = false;
+    if (e.alive && e.state === 'wind' && !boss) { e.state = 'move'; e.cool = 0.9; e.flinch = 0.25 }  // a hit staggers the swipe (Virtua Cop / House of the Dead rule)
     if (h.head && !boss) sparks(o.x + d.x * h.t, h.y, o.z + d.z * h.t, 3, [0.5, 0.05, 0.03], 4) }
   if (left > 0 && stopT < 80) {  // the round reached a surface
     const x = o.x + d.x * stopT, y = o.y + d.y * stopT, z = o.z + d.z * stopT; endT = stopT;
@@ -249,7 +251,7 @@ setHooks({
     const pts = Math.round((e.D.score || 10) * 10 * (hsk ? 1.5 : 1) * (bl ? 1.25 : 1)) * m; addScore(pts);
     popAt(e.x, e.type === 'boss' ? 3.4 : 1.9, e.z, hsk ? 'Headshot' : '+' + pts, hsk ? 'hs' : ''); xh('kill');
     if (e.type === 'boss') { G.boss = null; $('boss').classList.remove('on'); shotCam(e.x, e.z, 1.3); explosion(e.x, e.z, 1.6); later(0.35, () => explosion(e.x + 1.4, e.z - 1, 1.1)); addScore(10000) } },
-  onPlayerHit(dmg) { P.hp += dmg * 0.45; P.inv = 0.7; G.taken += dmg * 0.55; G.stopTaken += dmg; const h = $('hurt'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); G.hpDirty = true },
+  onPlayerHit(dmg) { G.chain = 0; G.chainT = 0; P.hp += dmg * 0.45; P.inv = 0.7; G.taken += dmg * 0.55; G.stopTaken += dmg; const h = $('hurt'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); G.hpDirty = true },
   onPlayerDown() { later(1.3, () => { if (G.state === 'play') contScreen() }) },
   onGun(name) { const k = Object.keys(GUN).find(k => GUN[k].name === name); if (k) giveHeavy(k) },
   horde() {},
@@ -292,7 +294,7 @@ function nearAlive() { let n = 0; for (const e of EN) if (e.alive && Math.hypot(
 function stepDirector(dt) {
   if (G.phase === 'move') {
     const next = ROUTE[STOPS[G.stop + 1]], goal = next ? next.s : ROUTE_LEN;  // the next stop by index (a distance test skipped a stop when the rail ended within 1 cm of it)
-    const left = goal - G.s, sp = 5.2 * clamp(Math.min(left / 3.5, (CLOCK.t - G.moveT0) / 0.9), 0.18, 1); G.speedK = sp / 5.2;
+    const left = goal - G.s, sp = 5.2 * clamp(Math.min(left / 1.5, (CLOCK.t - G.moveT0) / 0.35), 0.25, 1); G.speedK = sp / 5.2;  // 0.2.0: constant speed, a short start and settle (eased splines tested worse for comfort)
     G.s = Math.min(goal, G.s + sp * dt); VIEW.bob += dt * sp * 1.5;
     // an ambush now and then on the way
     if ((G.ambT -= dt) <= 0 && alive() < 4) { G.ambT = rnd(2.2, 3.4); const p = spawnPoint({ look: [VIEW.x + VIEW.tx * 20, VIEW.z + VIEW.tz * 20], d: [12, 17] }); if (p) spawn(Math.random() < 0.3 ? 'runner' : 'walker', p[0], p[1]) }
@@ -300,7 +302,7 @@ function stepDirector(dt) {
   } else if (G.phase === 'stop') {
     G.speedK = Math.max(0, G.speedK - dt * 2);
     const b = G.stopNode.stop.beats[G.beat]; G.beatT -= dt;
-    if (G.beatT <= 0 && G.q.length) { const cap = b.horde ? 150 : 14;
+    if (G.beatT <= 0 && G.q.length) { const cap = b.horde ? 150 : 8;
       if (alive() < cap && (G.spT -= dt) <= 0) { const t = G.q.shift(), p = spawnPoint(b); if (p) spawn(t, p[0], p[1]); else G.q.unshift(t); G.spT = t === 'horde' ? 0.05 : rnd(0.3, 0.75) } }
     if (G.beatT <= 0 && !G.q.length && nearAlive() === 0 && !G.boss) {
       if (G.beat + 1 < G.stopNode.stop.beats.length) startBeat(G.beat + 1);
@@ -331,7 +333,8 @@ function doContinue() { if (G.state !== 'cont') return; G.conts++; G.score = Mat
 function endScreen(won) {
   G.state = 'end'; document.body.classList.remove('play'); $('hud').classList.remove('on'); $('cont').classList.remove('on'); AIM.down = false; ambience(false); music(null);
   const acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0, secs = Math.round(CLOCK.t - G.t0);
-  $('eH').textContent = won ? 'Block Cleared' : 'Game Over'; $('eT').textContent = 'Final Score ' + G.score.toLocaleString();
+  const hsr = G.kills ? G.hs / G.kills : 0, gp = acc * 0.5 + hsr * 100 * 0.3 + Math.max(0, 100 - G.taken) * 0.2 - G.conts * 12, grade = !won ? 'D' : gp >= 62 ? 'S' : gp >= 50 ? 'A' : gp >= 38 ? 'B' : 'C';
+  $('eH').textContent = won ? 'Block Cleared' : 'Game Over'; $('eT').textContent = 'Rank ' + grade + ' · Final Score ' + G.score.toLocaleString();
   $('eS').innerHTML = [['Kills', G.kills], ['Headshots', G.hs], ['Accuracy', acc + '%'], ['Best Combo', 'X' + G.maxMult], ['Continues', G.conts], ['Time', Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0')]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   $('end').classList.add('on'); post(won ? 'Block Cleared' : 'Game Over'); if (G.bot && SHOWCASE) later(5, start);
   try { const b = +localStorage.getItem('da_best') || 0; if (G.score > b) localStorage.setItem('da_best', G.score) } catch (e) {}
@@ -353,6 +356,13 @@ function hud(force) {
   if (G.boss) $('bossI').style.width = Math.max(0, G.boss.hp / G.boss.max * 100) + '%';
   if (force) hudAmmo();
 }
+// lock-on rings (Virtua Cop): a red ring closes on a zombie winding up a swipe; it lands when the ring closes. Shooting it staggers the swipe
+const LOCKS = []; function stepLocks() { let n = 0;
+  if (G.state === 'play') for (const e of EN) { if (!e.alive || e.state !== 'wind' || e.type === 'boss') continue; _sp.set(e.x, 1.35, e.z).project(cam); if (_sp.z > 1) continue;
+    let el = LOCKS[n]; if (!el) { el = document.createElement('div'); el.className = 'lock'; document.body.appendChild(el); LOCKS.push(el) } n++;
+    const k = clamp(e.t / e.D.tell, 0, 1), sz = 150 - k * 96; el.style.display = 'block'; el.style.width = el.style.height = sz + 'px';
+    el.style.transform = `translate(${(_sp.x + 1) / 2 * innerWidth - sz / 2}px,${(1 - _sp.y) / 2 * innerHeight - sz / 2}px)`; el.classList.toggle('hot', k > 0.7) }
+  for (let i = n; i < LOCKS.length; i++) LOCKS[i].style.display = 'none' }
 function stepXH(dt) { const el = $('xh'); el.style.transform = `translate(${AIM.x}px,${AIM.y}px)`; if (xhT > 0 && (xhT -= dt) <= 0) el.classList.remove('hit', 'kill') }
 
 // ---------- the showcase bot: aims at the nearest zombie on screen and holds the trigger ----------
@@ -384,8 +394,8 @@ function tick(rdt, doDraw = true) {
   drawHorde(sdt); stepProps(sdt); stepWorld(sdt, VIEW.x + VIEW.tx * 10, VIEW.z + VIEW.tz * 10); stepFX(sdt);
   if (G.state === 'play') stepAmbience(sdt, W.fires, [-25, -25]);
   FX.blobs.begin(); for (const e of EN) if (e.alive || e.dead < 3) FX.blobs.put(e.x, e.z, e.type === 'boss' ? 3.4 : 1.2); FX.blobs.end();
-  stepXH(rdt);
-  if (doDraw) draw();
+  stepXH(rdt); stepLocks();
+  if (doDraw) { if (CLOCK.f & 1 || !R.shadowMap.enabled) R.shadowMap.needsUpdate = true; draw() }
 }
 // the title screen: a slow look down Hollis Street
 function stepTitleCam() { const t = CLOCK.t * 0.05; VIEW.x = 2.8 + Math.sin(t) * 0.8; VIEW.z = 31; VIEW.tx = 0; VIEW.tz = -1;
@@ -412,16 +422,20 @@ $('ver').textContent = 'v' + VERSION; applySet();
 // ---------- boot ----------
 (async () => {
   W.R = R; LOAD.onProg = k => $('ld').textContent = 'Loading ' + Math.round(k * 100) + '%';
-  S.fog.density = 0.016;  // street level sees much further than the top-down camera did: a thicker night haze hides the block's edge
+  /* 0.2.0 arcade draw distance: a linear night haze from 16 m that closes fully at 62 m, and the camera stops drawing at 66 m.
+     Like the old boards, nothing past the haze is drawn at all (looking down Hollis Street cost 17 ms a frame before) */
+  S.fog = new THREE.Fog(S.fog.color.getHex(), 16, 62);
   initFX(); lights();
   await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde()]);
   unifyWorld(S); bakeLamps(); bakeLamps([0, 0]);
+  { let n = 0; S.traverse(o => { if (o.isMesh && /aircon/i.test(o.name + (o.parent ? o.parent.name : ''))) { o.visible = false; n++ } }); console.log('roof units hidden', n) }  // built for the top-down camera; never seen from the street
+  R.shadowMap.autoUpdate = false;  // the moon's shadows redraw every other frame (half the shadow cost; nothing moves far in 33 ms)
   makePlayer(); W.P = P; W.EN = EN; P.c.root.visible = false; buildVM();
   warmPools({ worker: 11, officer: 11, cop: 9, runner: 12, boss: 1 });
   dropGun(0, -60); explosion(0, -60, 0.1, { loud: false });
   for (const v of Object.values(VMG)) v.g.visible = true; vmFlash.visible = true;
   cam.position.set(2.8, EYE, 30); cam.lookAt(0, 1.4, 0); cam.updateMatrixWorld();
-  R.compile(S, cam); draw();
+  R.compile(S, cam); R.shadowMap.needsUpdate = true; draw();
   unwarm(); clearFX(); clearPickups(); for (const [k, v] of Object.entries(VMG)) v.g.visible = k === 'rifle'; vmFlash.visible = false;
   $('ld').style.display = 'none'; $('bPlay').style.display = 'inline-block'; G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
   if (SHOWCASE) start();
