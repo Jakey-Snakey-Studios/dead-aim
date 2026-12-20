@@ -1,0 +1,80 @@
+# Dead Aim Credits
+
+- Hero: "Sci-Fi Soldier / Futuristic Combat Trooper" by ART_LOLL (evgenytvidov), CC BY 4.0, Sketchfab. Rigged for this game.
+- Squad: "S.W.A.T Operator Cop - Game Ready" by SihaGames, CC BY 4.0, Sketchfab.
+- Aliens: "Alien Creature take 3" by Rasmus (Rasmus82), CC BY 4.0; "Umbra Marauder Rig" by DM-913 (SuperKapoo913), CC BY 4.0, Sketchfab.
+- Animations: Universal Animation Library by Quaternius, CC0. Pistol: Ultimate Gun Pack by Quaternius, CC0.
+- Cars: low-poly models by Daniel Zhabotinsky, CC BY 4.0 (via Crumple Zone).
+- Props (0.33.0), all CC BY 4.0 on Sketchfab: "Dumpster" by TheMadraver; "Chain Link Fence Low Poly Version" by Kain Hunter (Polygons_Oh_My); "Red Brick Pile Rubble Debris" by 3DWALKABOUT; "Debris Pack Concrete and Props" by pranavy94. Textures reduced for the web.
+- Cars (0.34.0): "Generic passenger car pack" by comrade1280 (Sketchfab, CC BY 4.0): https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5. Slimmed to 512 px colour textures; the paint is toned down in the game. Replaces the Meshy street cars.
+- Street textures and decals: ambientCG, CC0. Night sky lighting: pmndrs/assets, CC0. Muzzle flash, crosshair and bullet icons: Kenney, CC0.
+- Fonts: Big Shoulders Stencil Display and IBM Plex Sans Condensed, SIL Open Font License 1.1.
+- three.js, MIT licence (lib/THREE-LICENSE.txt).
+- Inspired by Major Mayhem (Rocket Jump) and XCOM 2 (Firaxis). No assets from either game are used.
+
+## Sound Effects (0.17.0)
+All from the Sonniss GDC Game Audio Bundles in Jacob's Game Assets library (royalty free): Pole Position (Warfare 2 AK 5, Indoor Gun Acoustics 2, Desert Eagle, Lynx 50 shells, Metal Hit Sweeteners), Dramatic Cat (SVD Dragunov, Saiga-12), David Dumais (Explosion SFX Pack, Robotic Creatures), BluezoneCorp (Stone Impact, Sci-Fi Weapon, Alien Tripod, High Voltage), Mechanical Wave (Torturing Metal, Glass, Sound Effects Collection), Sonic Bat (Videogame Foley II), Justsoundeffects (Melee Weapons, Steampunk Gadgets), 344 Audio (Cinematic Fight, Dinosaurs, Air Designed), Chupapsound (Essential Sci-Fi, Traffic In Paris), Unreal SFX (Battle Droid), Rescopic Sound (Sci-Fi Energy Weapons, Distinct Whooshes, User Interaction), CB Sounddesign (Activation 2).
+
+## Music (0.17.0)
+- Gustav Holst, "Mars, the Bringer of War" from The Planets, performed by the United States Air Force Heritage of America Band (public domain recording, Wikimedia Commons), from Jacob's library. Cut into a fight section and a boss section.
+
+## Characters And Animation
+- Alien Soldier and Parasite (the Marauder) characters, Pro Rifle Pack and Pro Magic Pack animations: Adobe Mixamo (mixamo.com), used under the Mixamo terms for use inside games.
+
+## Particle Textures
+- Kenney Particle Pack and explosion sheets (kenney.nl), CC0 (assets/fx2).
+
+## Added Dec 9 (Sectors 3, 9, 21)
+- K07 drone, insectoid (Stalker), and other models from Jacob's Game Assets library; Sketchfab CC BY: "Heavy Evil Mech Concept II" by 3DWorkbench, "Drop Ship" by marsmotion, "Death Row Spaceship" by blacknibogamestudio.
+- Textures: ambientCG (CC0) Tiles138, PaintedPlaster013, Concrete034, Ground037.
+- Mech sounds: David Dumais, Robotic Creatures Sound FX (Sonniss GDC bundle, royalty free).
+
+## Added Dec 12 (Top-Down)
+- Airstrike jet: "Northstar Fighter Ship" by bcfbox, CC BY 4.0, Sketchfab. Extraction: "Drop Ship" by marsmotion, CC BY 4.0, Sketchfab.
+- Rifle shots: Pole Position, The Warfare 2 Library (AK 5). Explosion: David Dumais, Explosion SFX Pack. Distant blast layer: Pole Position, Warfare 2 (Tank Mine). Magazine and bolt: Dramatic Cat, SVD Dragunov. Shell casings: Pole Position, Lynx 50 Cal. Jet pass: 344 Audio, Air Designed. Dropship: Chupapsound, Essential Sci-Fi. All from the Sonniss GDC game audio bundles, royalty-free.
+- Scorch decal: Kenney Particle Pack, CC0.
+- Barrier crunch: BluezoneCorp, Stone Impact (Sonniss GDC bundle). Fracturing: three.js ConvexObjectBreaker (MIT).
+- Explosion flipbook: simulated and rendered in Blender (Mantaflow fire and smoke, Cycles) for this game.
+- Dec 12 (0.10.0): tanks "Mammoth Tank Mk II" by GoobNoob and "Stealth Tank" by artmanbox (Sketchfab, CC BY 4.0); pickups and supply crate from Quaternius Sci-Fi Essentials (CC0); pistol: Pole Position, Desert Eagle .44 (Sonniss GDC bundle).
+- Dec 18 (0.29.0): assets/horde holds reduced copies of the worker, officer and runner zombies below (same licence), simplified for the horde.
+- Dec 12 (0.10.1): zombies (worker, officer, runner), alien trooper, alien drone and sandbag barricade generated for this game with Meshy (Jacob's Meshy Premium licence).
+- Dec 12 (0.11.0): Bricks105 and Grass004 from ambientCG (CC0); Poly Haven modular facades (CC0).
+
+## Added Dec 12 (0.13.0 Rebuild)
+- Hero (0.19.0): Brannigan, generated with Meshy for Knuckle Row (Jacob's Meshy Premium licence) and rigged on Mixamo. He moves with Mixamo's Pro Rifle Pack (idle aiming, eight-way runs, deaths), baked onto his rig in Blender (tools/brannigan_build.py). Rifle: taken from the earlier hero's Pro Rifle Pack model (Mixamo). Until 0.18.1 the hero was a resistance rifleman generated with Meshy.
+- Fire hydrant from Jacob's Game Assets library (Poly Haven, CC0), simplified for this game.
+- Ricochets and distant gunshot tails: Sonniss GDC Game Audio Bundle (royalty free), the same files as Dead Man's Hand (Justsoundeffects Steampunk Gadgets ricochets; Dramatic Cat).
+- Removed with the old modes: the Sketchfab hero and SWAT squad, the alien creature, the mech, and the Rapier, recast and three.quarks libraries.
+- Buildings, interiors, poles, scaffolding, sandbag nests and fence (0.15.0): built in code for this game from simple shapes, textured with the ambientCG sets above (PaintedPlaster013, Bricks105, Concrete046, PavingStones142).
+
+## Added Dec 12 (0.17.0 Polish)
+- Decals: ambientCG (CC0) TireTracks001, AsphaltDamage001, Leaking003, Leaking005, from Jacob's Game Assets\Decals.
+
+## Added Dec 13 (0.18.0 Street Upgrade)
+- Poly Haven (polyhaven.com), CC0: Ammo Box, Medical Box, Wooden Military Crate, Trashbag, Cardboard Box 01, Metal Jerrycan, Utility Box 02, Planter Box 02, Exterior Aircon Unit. Slimmed for this game with glTF-Transform and meshoptimizer.
+
+## City Models (added Dec 14, 2026; staged in assets/city-real, not yet placed in the game)
+From Sketchfab, licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed: textures resized to 512 px and converted to WebP with glTF-Transform.
+- chicago.glb: "Realistic chicago buildings" by 99.Miles, https://sketchfab.com/3d-models/realistic-chicago-buildings-c4a3993ef1e84e6d9d5a15c78da88aae
+- oldapt.glb: "Old Apartment Building" by jimbogies, https://sketchfab.com/3d-models/old-apartment-building-a2a27bec2e364496b34ae399ee93cb67
+- modapt.glb: "Modular Apartment Building" by jimbogies, https://sketchfab.com/3d-models/modular-apartment-building-a4553c5449f74dfb979cb6c5d891b063
+- front.glb: "Buildings Front" by Zambur, https://sketchfab.com/3d-models/buildings-front-75876ad5f6bf4a30baa71673c303213d
+- london.glb: "[FREE] London, Kinnaird House" by 99.Miles, https://sketchfab.com/3d-models/free-london-kinnaird-house-ff13d8c9407f4796886a689a758dc862
+- barrier.glb: "Concrete Barrier / Drum Barrel / Fences" by Myjato, https://sketchfab.com/3d-models/concrete-barrier-drum-barrel-fences-0b6775113093414c8174982c4d9337a4
+- lights.glb: "Abandoned street lights pack" by sergeilihandristov, https://sketchfab.com/3d-models/abandoned-street-lights-pack-c853eca300e8435d8fe9206bcb524eda
+- street.glb: "Street Asset Pack" by vmatthew, https://sketchfab.com/3d-models/street-asset-pack-f3eb47d02e2e4ab290e66752fa354b48
+- Heavy weapons (0.20.0): shotgun, machine gun and rocket launcher models from Quaternius's Ultimate Gun Pack (CC0). Sounds: Franchi SPAS-12 Combat Shotgun blast and pump (Pole Position Production), rocket launch cut from The Warfare 2 Library RPG recording (Pole Position Production), both from the Sonniss GDC bundles.
+- Guns (0.22.0), Sketchfab, CC BY 4.0, changed in Blender (scaled to real size, re-origined, M249 bipod removed and simplified, textures reduced to 512 px WebP): "Remington 870 (PBR|GR)" by tris.blend, https://sketchfab.com/3d-models/remington-870-pbrgr-26e37df4c38c4e8a9da8adeb4b66bff6 ; "M249 light machine gun" by AK, https://sketchfab.com/3d-models/m249-light-machine-gun-75cacc16a52640c7adb100d7294da244 ; "RPG7" by m7md_3bdh, https://sketchfab.com/3d-models/rpg7-ba38024def3449eda57261d43ecab7db . They replace the 0.20.0 Quaternius guns.
+
+## City Wrecks (0.27.0)
+From Jacob's Game Assets library (Sketchfab, CC BY 4.0), simplified and re-textured at 512 px WebP for this game:
+- "MD '84 Armored - Low poly model" by Daniel Zhabotinsky, https://sketchfab.com/3d-models/md-84-armored-low-poly-model-26e809cce40e4359a3199649f12ef295
+- "Generic Town Bus" by own.guest, https://sketchfab.com/3d-models/generic-town-bus-14fe03d792914d51b6c6250b393c44fd
+- "Rettungswagen / Krankenwagen / Ambulance" by GRIP420, https://sketchfab.com/3d-models/rettungswagen-krankenwagen-ambulance-e6c4858d34f0440394c2aa772ebaca38
+- "Dodge Charger Police NYPD" by David_Holiday, https://sketchfab.com/3d-models/dodge-charger-police-nypd-578e2bfb9c8f415d932527a938e2fc64
+They replace the alien drop ship wreck and the two sci-fi tanks.
+
+## Fonts
+- Teko and Chakra Petch (SIL Open Font License, via Fontsource); licences in fonts/.
+
+Dead Aim reuses Major Invasion's world, characters, effects and sounds; the credits above came with them.

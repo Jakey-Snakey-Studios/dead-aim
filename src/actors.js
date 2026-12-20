@@ -1,0 +1,574 @@
+// The player (Brannigan, the leather-jacket brawler from Knuckle Row, on his Mixamo rig with a rifle on the hand bone) and the invaders.
+// Every enemy has a readable tell before it hurts you: rings, laser lines, glows.
+import { THREE, S, cam, TOUCH, PHONE, rnd, clamp, angDiff, CLOCK, CAM, shake, hitStop, kick, shotCam, later, load, opt, _v, glowTex } from './core.js';
+import { TPL, template, rig, play, clipLen, bone, strideTs } from './cast.js';
+import { W, collide, rayCover, los, flowDir, hurtProp } from './world.js';
+import { FX, muzzle, tracer, sparks, hitFX, dust, gibs, brass, explosion, ring, laser, flash } from './fx.js';
+import { snd, gunshot, heavyShot, impact } from './audio.js';
+// what a bullet hits decides its sound (0.17.0)
+const surf = o => !o ? 'stone' : W.cars.includes(o) ? 'car' : o.type === 'window' ? 'glass' : (W.lampP.includes(o) || W.hydP.includes(o)) ? 'metal' : 'stone';
+
+// ---------- load the cast ----------
+// 0.25.0: one faint neutral moonlight rim for everyone again. 0.22.0's per-side colours flooded whole bodies from the top-down camera
+// (zombies read red, the hero white, aliens green); the characters' own textures now tell them apart
+const RIM = { hero: [0.34, 0.36, 0.4], zed: [0.2, 0.22, 0.26], alien: [0.2, 0.22, 0.26], boss: [0.2, 0.22, 0.26] };
+// 0.25.0: zombies only for now. The alien trooper held its rifle wrong and T-posed when it died, so aliens are not loaded or spawned;
+// any alien slot in a wave becomes a zombie (ZONLY maps it). The Marauder boss is a mutant and stays.
+export const ZONLY = { trooper: 'walker', stalker: 'runner', drone: 'runner' };
+export async function loadCast() {
+  await Promise.all([
+    template('hero', 'assets/hero/' + (TOUCH ? 'm/' : '') + 'brannigan.glb', 1.8, { rim: RIM.hero, boost: 0.95 }), // 0.19.0: Brannigan, Pro Rifle Pack baked on his own Mixamo rig
+    template('worker', 'assets/lo/c_zombie_worker.glb', 1.78, { rim: RIM.zed }),
+    template('officer', 'assets/lo/c_zombie_officer.glb', 1.8, { rim: RIM.zed }),
+    template('runner', 'assets/lo/c_zombie_runner.glb', 1.72, { rim: RIM.zed }),
+    template('cop', 'assets/lo/c_mixamo_copzombie.glb', 1.78, { rim: RIM.zed }),
+    // 0.17.0: the stalker is cut (one prowl clip, legs sank 0.4 m into the street, no hit or death clip); runners take its slots
+    template('boss', 'assets/lo/c_mixamo_marauder.glb', 3.3, { rim: RIM.boss, boost: 1.0 }),
+    load('assets/v2/rifle.glb').then(g => { RIFLE = g.scene }),
+    // 0.20.0: Brannigan's heavy weapons (Quaternius, CC0): barrel on +X, origin at the grip, muzzle points in guns.json
+    fetch('assets/guns/guns.json').then(r => r.json()).then(j => Object.assign(GJ, j)).catch(() => {}),
+    ...Object.keys(WPN).map(k => opt('assets/guns/gun_' + k + '.glb').then(g => { if (g) { GUNS[k] = g.scene; PKG[k] = fit(g.scene.clone(true), 1.6) } })),
+    // 0.18.0: real-world pickups from Poly Haven (CC0): a steel ammo can, a first-aid case, a wooden military supply crate
+    ...[['mag', 'ph/ammo_box', 0.75], ['health', 'ph/medical_box', 0.8], ['frag', 'x/grenade', 0.5], ['crate', 'ph/wooden_military_crate', 1.6]].map(([k, n, sz]) => opt('assets/' + n + '.glb').then(g => { if (g) PK[k] = fit(g.scene, sz) })),
+    opt('assets/lo/jet.glb').then(g => { if (g) CRAFT.jet = fit(g.scene, 6, true) }),
+    opt('assets/lo/dropship.glb').then(g => { if (g) CRAFT.ship = fit(g.scene, 12, true) })]);
+}
+let RIFLE = null; const PK = {}, CRAFT = {}, GUNS = {}, PKG = {}, GJ = {};
+function fit(o, sz, keepY = false) { o.traverse(m => { if (m.isMesh) { m.castShadow = true } }); const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), k = sz / Math.max(...b.getSize(new THREE.Vector3()).toArray());
+  o.position.set(-c.x * k, keepY ? -c.y * k : -b.min.y * k, -c.z * k); o.scale.setScalar(k); const w = new THREE.Group(); w.add(o); return w }
+
+// The rifle on the hand bone, fitted to the Pro Rifle Pack's aim pose (0.16.0). The barrel runs from the right hand
+// through the left hand, so both hands sit on the gun in every clip of the pack (they were authored holding a rifle).
+// 0.13.0-0.15.0 oriented it to the body's forward in Meshy's "Run and Shoot" pose, which left it hanging vertically.
+const GUNFIT = { len: 0.86, grip: 0.3 };
+function attachGun(c, model = RIFLE) {
+  const hand = bone(c, /RightHand$/), lh = bone(c, /LeftHand$/); if (!hand || !lh || !model) return null;
+  // 1. normalise the model: long axis on +X, barrel toward +X, length GUNFIT.len, grip at the origin
+  const gun = model.clone(true); gun.traverse(o => { if (o.isMesh) o.castShadow = true });
+  const a = new THREE.Group(); a.add(gun); a.updateMatrixWorld(true);
+  let b = new THREE.Box3().setFromObject(gun), sz = b.getSize(new THREE.Vector3());
+  if (sz.y >= sz.x && sz.y >= sz.z) a.rotation.z = -Math.PI / 2; else if (sz.z >= sz.x) a.rotation.y = Math.PI / 2;
+  const g2 = new THREE.Group(); g2.add(a); g2.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(a); sz = b.getSize(new THREE.Vector3());
+  const k = GUNFIT.len / sz.x; a.scale.multiplyScalar(k); g2.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(a);
+  const span = [[1e9, -1e9], [1e9, -1e9]], v = new THREE.Vector3(), L = b.max.x - b.min.x;
+  a.traverse(o => { if (!o.isMesh) return; const pa = o.geometry.attributes.position; for (let i = 0; i < pa.count; i += 3) { v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); const e = v.x < b.min.x + L * 0.2 ? 0 : v.x > b.max.x - L * 0.2 ? 1 : -1; if (e < 0) continue; span[e][0] = Math.min(span[e][0], v.y); span[e][1] = Math.max(span[e][1], v.y) } });
+  if (span[0][1] - span[0][0] < span[1][1] - span[1][0]) { a.rotation.y += Math.PI; g2.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(a) }
+  const cc = b.getCenter(new THREE.Vector3()); a.position.sub(new THREE.Vector3(b.min.x + GUNFIT.grip * GUNFIT.len, cc.y, cc.z));
+  // 0.17.0: alien troopers carry it too, fitted the same way in their two-handed shooting pose
+  const aimClip = c.acts['R Idle Aiming'] ? 'R Idle Aiming' : 'shoot'; if (!c.acts[aimClip]) return null;
+  if (aimClip !== 'R Idle Aiming') gun.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.55) } });
+  // 2. pose the rig in the rifle aim, barrel along right hand -> left hand, level side to side
+  const act = c.acts[aimClip]; act.reset().play(); c.mx.update(0); c.mx.setTime(0.3); c.root.rotation.set(0, 0, 0); c.root.updateMatrixWorld(true);
+  const rp = hand.getWorldPosition(new THREE.Vector3()), lp = lh.getWorldPosition(new THREE.Vector3());
+  const X = lp.clone().sub(rp).normalize(), Z = new THREE.Vector3().crossVectors(X, _Y).normalize(), Y = new THREE.Vector3().crossVectors(Z, X);
+  const want = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+  const holder = new THREE.Group(), ws = new THREE.Vector3(); hand.getWorldScale(ws); holder.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); hand.add(holder);
+  const pivot = new THREE.Group(); pivot.add(g2); holder.add(pivot); holder.updateMatrixWorld(true);
+  const hq = holder.getWorldQuaternion(new THREE.Quaternion()); pivot.quaternion.copy(hq.invert().multiply(want));
+  const palm = rp.clone().addScaledVector(X, 0.06).addScaledVector(Y, -0.045); pivot.position.copy(holder.worldToLocal(palm));
+  const tip = new THREE.Object3D(); tip.position.set(GUNFIT.len * (1 - GUNFIT.grip), 0.03, 0); g2.add(tip);
+  act.stop(); c.gun = pivot; c.tip = tip; c.gunQ = pivot.quaternion.clone(); return { pivot, tip, q: c.gunQ };
+}
+// ---------- weapons (0.20.0): the rifle is always there; a pickup swaps in a heavy weapon until its ammo runs out ----------
+// 0.27.0 (Jacob: "make other guns upgraded heavier caliber weapons, auto shotguns"): every pickup outguns the rifle (38 a round, walker 70 hp).
+// Auto shotgun: full auto, 9 pellets of 24. .50 cal: 85 a round (one walker per hit), punches through 2 more bodies.
+// Minigun (replaced the RPG, Jacob: "the rocket launcher wasn't very good"): 0.4 s spin-up, then 25 rounds a second that punch through one body.
+export const WPN = {
+  shotgun: { name: 'Auto Shotgun', ammo: 48, cd: 0.17, kick: 0.3, shake: 0.12, fit: 0.98, fore: 0.3, pellets: 9, dmg: 24, spread: 0.13 },
+  hmg: { name: '.50 Cal', ammo: 150, cd: 0.075, kick: 0.2, shake: 0.05, fit: 1.2, slow: 0.85, fore: 0.32, dmg: 85, pierce: 2 },
+  mini: { name: 'Minigun', ammo: 400, cd: 0.04, kick: 0.09, shake: 0.03, fit: 1.25, slow: 0.7, fore: 0.32, dmg: 55, pierce: 1, spin: 0.4 } };
+const ROCKET = { r: 5.6, dmg: 320 };  // kept for the rocket code path (no weapon fires it since 0.27.0)  // the RPG rides up on the shoulder
+export function setWeapon(w) { const c = P.c; if (!c || !c.guns || !c.guns[w]) w = 'rifle'; P.wpn = w; if (!c || !c.guns) return;
+  for (const [k, g] of Object.entries(c.guns)) g.g.visible = k === w; const g = c.guns[w]; c.tip = g.tip; if (c.hold) { c.hold.fore = g.fore; c.hold.lift = g.lift } }
+// ---------- the hold (0.21.0): the gun rides the upper chest, stock in the right shoulder pocket; both arms are solved
+// onto it every frame (two-bone IK), so every clip and every gun gets hands on the grip and the handguard.
+// The retargeted Pro Rifle Pack put the rifle at mouth height on Brannigan (taller, longer neck than the source soldier).
+const HOLD = { drop: 0.1, out: 0.05, neck: 0.12, head: 0.2 };
+function rifleGroup() { const gun = RIFLE.clone(true); gun.traverse(o => { if (o.isMesh) o.castShadow = true });
+  const a = new THREE.Group(); a.add(gun); a.updateMatrixWorld(true);
+  let b = new THREE.Box3().setFromObject(gun), sz = b.getSize(new THREE.Vector3());
+  if (sz.y >= sz.x && sz.y >= sz.z) a.rotation.z = -Math.PI / 2; else if (sz.z >= sz.x) a.rotation.y = Math.PI / 2;
+  const g2 = new THREE.Group(); g2.add(a); g2.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(a); sz = b.getSize(new THREE.Vector3());
+  a.scale.multiplyScalar(GUNFIT.len / sz.x); g2.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(a);
+  const span = [[1e9, -1e9], [1e9, -1e9]], v = new THREE.Vector3(), L = b.max.x - b.min.x;
+  a.traverse(o => { if (!o.isMesh) return; const pa = o.geometry.attributes.position; for (let i = 0; i < pa.count; i += 3) { v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); const e = v.x < b.min.x + L * 0.2 ? 0 : v.x > b.max.x - L * 0.2 ? 1 : -1; if (e < 0) continue; span[e][0] = Math.min(span[e][0], v.y); span[e][1] = Math.max(span[e][1], v.y) } });
+  if (span[0][1] - span[0][0] < span[1][1] - span[1][0]) { a.rotation.y += Math.PI; g2.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(a) }
+  const cc = b.getCenter(new THREE.Vector3()); a.position.sub(new THREE.Vector3(b.min.x + GUNFIT.grip * GUNFIT.len, cc.y, cc.z));
+  const tip = new THREE.Object3D(); tip.position.set(GUNFIT.len * (1 - GUNFIT.grip), 0.03, 0); g2.add(tip); return { g: g2, tip, fore: null } }
+function prefitGroup(k) { const j = GJ[k], sc = j.real ? 1 : WPN[k].fit / j.len, g2 = new THREE.Group(), gun = GUNS[k].clone(true); gun.traverse(o => { if (o.isMesh) o.castShadow = true }); gun.scale.setScalar(sc); g2.add(gun);
+  const tip = new THREE.Object3D(); tip.position.set(j.muzzle[0] * sc, j.muzzle[2] * sc, 0); g2.add(tip);   // Blender z (up) is glTF y
+  if (WPN[k].lift) g2.position.set(0, WPN[k].lift[0], WPN[k].lift[1]);
+  return { g: g2, tip, fore: j.fore != null ? j.fore : WPN[k].fore != null ? WPN[k].fore : null, lift: WPN[k].lift || null } }
+const _h = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), d: new THREE.Vector3(), q: new THREE.Quaternion(), q2: new THREE.Quaternion(), q3: new THREE.Quaternion() };
+function holdSetup(c) {
+  const B = re => bone(c, re); const chest = B(/(^|rig)Spine0?2$/), arms = {};
+  for (const s of ['Right', 'Left']) arms[s] = { u: B(new RegExp(s + 'Arm$')), f: B(new RegExp(s + 'ForeArm$')), h: B(new RegExp(s + 'Hand$')) };
+  if (!chest || !RIFLE || !arms.Right.h || !arms.Left.h) { const r = attachGun(c); if (r) { c.guns = { rifle: { g: r.pivot, tip: r.tip } }; c.gun = r.pivot; c.gunQ = r.q } return }
+  // calibrate in the mocap aim pose: where the hands sit on the rifle line and how they are turned
+  const act = c.acts['R Idle Aiming']; act.reset().play(); c.mx.update(0); c.mx.setTime(0.3); c.root.rotation.set(0, 0, 0); c.root.updateMatrixWorld(true);
+  const W = o => o.getWorldPosition(new THREE.Vector3()), WQ = o => o.getWorldQuaternion(new THREE.Quaternion());
+  const rp = W(arms.Right.h), lp = W(arms.Left.h);
+  const X0 = lp.clone().sub(rp).normalize(), Z0 = new THREE.Vector3().crossVectors(X0, _Y).normalize(), Y0 = new THREE.Vector3().crossVectors(Z0, X0);
+  const G0 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X0, Y0, Z0)), G0i = G0.clone().invert();
+  const grip0 = rp.clone().addScaledVector(X0, 0.06).addScaledVector(Y0, -0.045);
+  // the new gun frame: level, pointing where the mocap pointed, lowered into the shoulder pocket and a little out to the right
+  const X = new THREE.Vector3(X0.x, 0, X0.z).normalize(), Z = new THREE.Vector3().crossVectors(X, _Y).normalize(), Y = _Y.clone();
+  const G = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)), Gi = G.clone().invert();
+  const grip = grip0.clone().addScaledVector(Y, -HOLD.drop).addScaledVector(Z, HOLD.out);
+  const hold = c.hold = { arms, side: {}, head: B(/(^|rig)Head$/), neck: B(/(^|rig)Neck$/) };
+  for (const s of ['Right', 'Left']) { const A = arms[s];
+    hold.side[s] = { rot: G0i.clone().multiply(WQ(A.h)),                                      // hand turn relative to the gun
+      at: W(A.h).sub(grip0).applyQuaternion(G0i),                                           // wrist position in gun space
+      la: W(A.f).distanceTo(W(A.u)), lb: W(A.h).distanceTo(W(A.f)) } }
+  // the anchor: a node on the chest at the grip, turned to the gun frame, at world scale
+  const holder = new THREE.Group(), ws = new THREE.Vector3(); chest.getWorldScale(ws); holder.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); chest.add(holder);
+  const pivot = new THREE.Group(); holder.add(pivot); holder.updateMatrixWorld(true);
+  pivot.quaternion.copy(holder.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(G)); pivot.position.copy(holder.worldToLocal(grip.clone()));
+  c.gun = pivot; c.gunQ = pivot.quaternion.clone(); c.guns = { rifle: rifleGroup() };
+  for (const k in GUNS) if (GJ[k]) c.guns[k] = prefitGroup(k);
+  for (const g of Object.values(c.guns)) pivot.add(g.g);
+  act.stop(); setWeapon('rifle');
+}
+// aim bone b so that its child point moves toward target (world)
+function aimAt(b, from, to) { const { q, q2 } = _h; q.setFromUnitVectors(from.normalize(), to.normalize()); b.getWorldQuaternion(q2); q.multiply(q2); b.parent.getWorldQuaternion(q2); b.quaternion.copy(q2.invert().multiply(q)); b.updateMatrixWorld(true) }
+function solveArm(A, sd, T, pole, handQ) {
+  const S0 = A.u.getWorldPosition(_h.a), E0 = A.f.getWorldPosition(_h.b).clone(), Sp = S0.clone();
+  const a = sd.la, b = sd.lb, n = T.clone().sub(Sp), d = clamp(n.length(), Math.abs(a - b) + 1e-3, a + b - 1e-3); n.normalize();
+  const x = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - x * x));
+  const p = pole.clone().sub(Sp); p.addScaledVector(n, -p.dot(n)).normalize();
+  const E = Sp.clone().addScaledVector(n, x).addScaledVector(p, h);
+  aimAt(A.u, E0.sub(Sp), E.clone().sub(Sp));
+  const Ef = A.f.getWorldPosition(new THREE.Vector3()), H0 = A.h.getWorldPosition(new THREE.Vector3());
+  aimAt(A.f, H0.sub(Ef), T.clone().sub(Ef));
+  A.f.getWorldQuaternion(_h.q3); A.h.quaternion.copy(_h.q3.invert().multiply(handQ)); A.h.updateMatrixWorld(true);
+}
+export function holdIK(c) { const H = c && c.hold; if (!H || !c.gun) return;
+  c.root.updateMatrixWorld(true);
+  // keep the barrel level whatever the chest does (running leans the chest forward), then the reload tilt on top
+  if (!P.dead) { const q = c.gun.getWorldQuaternion(_h.q), f = new THREE.Vector3(1, 0, 0).applyQuaternion(q); f.y = 0;
+    if (f.lengthSq() > 1e-4) { f.normalize(); const z = new THREE.Vector3().crossVectors(f, _Y).normalize(); const lv = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f, _Y, z));
+      c.gun.parent.getWorldQuaternion(_h.q2); c.gun.quaternion.copy(_h.q2.invert().multiply(lv)) }
+    if (c === P.c && P.reload > 0) { const k = Math.sin(clamp(1 - P.reload / 1.4, 0, 1) * Math.PI); c.gun.rotateZ(-0.7 * k); c.gun.rotateX(0.5 * k) }
+    c.gun.updateMatrixWorld(true) }
+  const G = c.gun.getWorldQuaternion(new THREE.Quaternion()), O = c.gun.getWorldPosition(new THREE.Vector3());
+  const ex = new THREE.Vector3(1, 0, 0).applyQuaternion(G), ey = new THREE.Vector3(0, 1, 0).applyQuaternion(G), ez = new THREE.Vector3(0, 0, 1).applyQuaternion(G);
+  for (const s of ['Right', 'Left']) { const sd = H.side[s], A = H.arms[s];
+    const at = sd.at.clone(); if (s === 'Left' && H.fore != null) at.x = H.fore;
+    const T = O.clone().addScaledVector(ex, at.x).addScaledVector(ey, at.y).addScaledVector(ez, at.z); if (H.lift) T.addScaledVector(ey, H.lift[0]).addScaledVector(ez, H.lift[1]);
+    const Sh = A.u.getWorldPosition(new THREE.Vector3());
+    // elbows: down, the right one out to the side (rifle stance), the left one under the handguard
+    const pole = Sh.clone().addScaledVector(ey, -0.6).addScaledVector(ez, s === 'Right' ? 0.45 : -0.15).addScaledVector(ex, s === 'Right' ? -0.15 : 0.1);
+    solveArm(A, sd, T, pole, G.clone().multiply(sd.rot)) }
+  // head up: the mocap bows it to sights that now sit lower; look along the barrel instead
+  if (!P.dead) for (const [b, a] of [[H.neck, HOLD.neck], [H.head, HOLD.head]]) if (b) { _h.q.setFromAxisAngle(ez, a); b.getWorldQuaternion(_h.q2); _h.q.multiply(_h.q2); b.parent.getWorldQuaternion(_h.q3); b.quaternion.copy(_h.q3.invert().multiply(_h.q)); b.updateMatrixWorld(true) } }
+export function giveGun(w) { if (P.wpn === w) P.wAmmo = Math.min(WPN[w].ammo * 2, P.wAmmo + WPN[w].ammo); else { setWeapon(w); P.wAmmo = WPN[w].ammo; P.reload = 0 } P.fireCd = 0.25; snd('rack', { vol: 0.8 }); HOOK.onGun && HOOK.onGun(WPN[w].name) }
+export const heavyHud = () => P.wpn && P.wpn !== 'rifle' ? [P.wAmmo, WPN[P.wpn].name] : null;
+const GUNDROP = { n: 14 };
+// ---------- the player ----------
+export const P = { x: 0, z: 2, vx: 0, vz: 0, face: Math.PI, ax: 0, az: -1, hp: 100, max: 100, mag: 30, spare: Infinity, maxSpare: 6, frags: 3, side: false,
+  reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 0, dead: false, hurtT: 0, c: null, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0 };
+export function makePlayer() { P.c = rig(TPL.hero); S.add(P.c.root); holdSetup(P.c); play(P.c, 'R Idle Aiming'); P.c.spine = [/(^|rig)Spine0?2$/, /(^|rig)Spine0?1$/, /(^|rig)Spine$/].map(re => bone(P.c, re)).filter(Boolean); return P }
+// twin-stick body: the legs run the eight-way rifle clips, then the chest turns so the barrel itself points at the aim
+// (measured from the gun after the mixer, so every clip lines up whatever its authored stance)
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _gx = new THREE.Vector3();
+export function aimTwist() { twist(); holdIK(P.c) }
+function twist() { const c = P.c; if (!c || !c.spine || !c.spine.length || P.dead || P.roll > 0 || !c.gun) return;
+  c.root.updateMatrixWorld(true); c.gun.getWorldQuaternion(_q); _gx.set(1, 0, 0).applyQuaternion(_q);
+  const want = Math.atan2(P.ax, P.az), d = clamp(angDiff(Math.atan2(_gx.x, _gx.z), want), -1.4, 1.4); if (Math.abs(d) < 0.005) return;
+  _q.setFromAxisAngle(_Y, d / c.spine.length); for (const b of c.spine) { b.parent.getWorldQuaternion(_q2); _q3.copy(_q2).invert().multiply(_q).multiply(_q2); b.quaternion.premultiply(_q3); b.updateMatrixWorld(true) }
+  // reload: tip the rifle down and in while the mag is swapped
+  c.gun.quaternion.copy(c.gunQ) }
+const _Y = new THREE.Vector3(0, 1, 0);
+export function resetPlayer(x = 0, z = 2) { Object.assign(P, { x, z, vx: 0, vz: 0, hp: 100, mag: 30, spare: Infinity, frags: 3, reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 1.2, dead: false, side: false, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0, wpn: 'rifle', wAmmo: 0 }); setWeapon('rifle'); GUNDROP.n = 14;
+  P.c.root.visible = true; P.c.root.rotation.set(0, 0, 0); P.c.root.position.y = 0; P.c.m.position.y = P.c.t.y; play(P.c, 'R Idle Aiming', { fade: 0 }) }
+const ACC = 48, DEC = 38, SPEED = 5.4, DASH_V = 15;
+export function stepPlayer(dt, IN) {
+  if (P.dead) return;
+  P.inv = Math.max(0, P.inv - dt); P.hurtT = Math.max(0, P.hurtT - dt); P.fireCd -= dt; P.bloom = Math.max(0, P.bloom - dt * 9);
+  P.dashCd -= dt; if (P.dashCd <= 0 && P.dashN < 2) { P.dashN++; P.dashCd = P.dashN < 2 ? 2.4 : 0 }
+  // movement: quick to speed, quick to stop
+  let mx = IN.mx, mz = IN.mz; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml }
+  if (P.dash > 0) { P.dash -= dt; } else {
+    const spd = SPEED * (P.wpn === 'hmg' ? WPN.hmg.slow : 1), tx = mx * spd, tz = mz * spd, a = (ml > 0.05 ? ACC : DEC) * dt;
+    const dx = tx - P.vx, dz = tz - P.vz, d = Math.hypot(dx, dz); if (d <= a) { P.vx = tx; P.vz = tz } else { P.vx += dx / d * a; P.vz += dz / d * a } }
+  if (IN.dash && P.dashN > 0 && P.dash <= 0) { IN.dash = false; let dx = mx, dz = mz; if (Math.hypot(dx, dz) < 0.2) { dx = P.ax; dz = P.az } const l = Math.hypot(dx, dz) || 1;
+    P.vx = dx / l * DASH_V; P.vz = dz / l * DASH_V; P.dash = 0.2; P.inv = Math.max(P.inv, 0.3); P.dashN--; if (P.dashCd <= 0) P.dashCd = 2.4; P.roll = 0.5; snd('swish', { vol: 0.7 }); dust(P.x, P.z, dx / l, dz / l) }
+  IN.dash = false;
+  P.x += P.vx * dt; P.z += P.vz * dt; collide(P, 0.42);
+  // aim: the body turns toward the aim, never snaps
+  if (Math.hypot(IN.ax, IN.az) > 0.1) { const l = Math.hypot(IN.ax, IN.az); P.ax = IN.ax / l; P.az = IN.az / l }
+  const want = Math.atan2(P.ax, P.az); P.face += clamp(angDiff(P.face, want), -20 * dt, 20 * dt);
+  // reload: drops the rest of the mag (Helldivers)
+  if (P.reload > 0) { P.reload -= dt; if (P.reload <= 0) { if (P.side) { P.side = false } P.mag = 30; P.spare--; snd('rack', { vol: 0.7 }) } }
+  if (P.wpn === 'rifle' && (IN.reload || (P.mag === 0 && !P.side)) && P.reload <= 0 && P.mag < 30) { IN.reload = false; if (P.spare > 0) { P.reload = 1.4; P.mag = 0; snd('reload', { vol: 0.7 }) } else if (!P.side) { P.side = true } }
+  IN.reload = false;
+  if (IN.fire && !NADE.hold && P.fireCd <= 0 && P.reload <= 0 && P.dash <= 0) fire();
+  if (IN.frag) { IN.frag = false; fragNow() } // quick throw (bot): auto target (0.34.0)
+  animPlayer(dt, ml);
+}
+// eight-way rifle locomotion (Pro Rifle Pack): the body faces the aim, the clip follows the move direction relative to it
+const DIR8 = ['R Run Forward', 'R Run Forward Left', 'R Run Left', 'R Run Backward Left', 'R Run Backward', 'R Run Backward Right', 'R Run Right', 'R Run Forward Right'];
+function animPlayer(dt, ml) {
+  const c = P.c; c.root.position.set(P.x, 0, P.z);
+  const sp = Math.hypot(P.vx, P.vz), aimY = P.face;
+  P.body = (P.body ?? aimY) + clamp(angDiff(P.body ?? aimY, aimY), -16 * dt, 16 * dt); c.root.rotation.y = P.body;
+  // 0.17.0: a sprint dash in the move direction (the Meshy roll clip tore the rifle out of his hands)
+  if (P.roll > 0) { P.roll -= dt; c.root.rotation.y = Math.atan2(P.vx, P.vz); c.m.rotation.x = 0.22; play(c, 'R Run Forward', { fade: 0.05, ts: 2.1 }); return }
+  c.m.rotation.x = 0;
+  if (sp > 0.8) { const rel = angDiff(P.body, Math.atan2(P.vx, P.vz)), i = ((Math.round(rel / (Math.PI / 4)) % 8) + 8) % 8, name = DIR8[i];
+    const prev = c.cur, ph = prev && DIR8.includes(prev.getClip().name) ? prev.time / prev.getClip().duration : -1;
+    const was = c.cur; play(c, name, { fade: 0.14, ts: strideTs(c, name, sp, 0.6, 2.2) });
+    if (c.cur !== was && ph >= 0) c.cur.time = ph * c.cur.getClip().duration; }  // keep the stride phase across direction changes
+  else play(c, 'R Idle Aiming', { fade: 0.18 });
+}
+const _m = new THREE.Vector3();
+export function muzzlePos() { if (P.c.tip) { P.c.tip.getWorldPosition(_m); return _m } return _m.set(P.x + P.ax * 0.8, 1.3, P.z + P.az * 0.8) }
+
+// ---------- shooting: hitscan, instant, with spread bloom, recoil and brass ----------
+let HOOK = { onKill() {}, onPlayerHit() {}, blast() {} };
+export const setHooks = h => HOOK = h;
+function fire() {
+  if (P.wpn && P.wpn !== 'rifle') return fireHeavy();
+  const side = P.side || (P.mag === 0 && P.spare === 0);
+  P.fireCd = side ? 0.26 : 0.1; if (!side) P.mag--; P.shots++;
+  const spread = (side ? 0.012 : 0.018) + P.bloom * 0.012; P.bloom = Math.min(6, P.bloom + (side ? 2 : 1));
+  const a = Math.atan2(P.ax, P.az) + rnd(-spread, spread), dx = Math.sin(a), dz = Math.cos(a);
+  const mp = muzzlePos(); const ox = mp.x, oz = mp.z, oy = mp.y;
+  muzzle(ox, oy, oz, dx, dz); kick(-dx * 0.15, -dz * 0.15); shake(0.012);  // 0.20.0: a harder shove per shot brass(ox - dx * 0.4, oy, oz - dz * 0.4, dx, dz);
+  if (Math.random() < 0.35) FX.smoke.add({ x: ox, y: oy, z: oz, vx: dx * 0.3, vy: 0.25, vz: dz * 0.3, life: rnd(1.6, 2.2), s0: 0.3, s1: 1.4, c: [0.75, 0.74, 0.72], a0: 0.32, a1: 0, fade: 0.1, drag: 1 }); // lingering gunsmoke
+  gunshot(side);
+  shoot(P.x, P.z, ox, oy, oz, dx, dz, side ? 45 : 38, 34, 1.4);   // 0.20.0: 38 a round, so a walker drops in two
+}
+function fireHeavy() {
+  const W = WPN[P.wpn]; P.fireCd = W.cd; P.wAmmo--; P.shots++;
+  const base = Math.atan2(P.ax, P.az), dx = Math.sin(base), dz = Math.cos(base), mp = muzzlePos(), ox = mp.x, oy = mp.y, oz = mp.z;
+  muzzle(ox, oy, oz, dx, dz); kick(-dx * W.kick, -dz * W.kick); shake(W.shake); heavyShot(P.wpn);
+  if (P.wpn === 'shotgun') { hitStop(0.015);
+    for (let i = 0; i < W.pellets; i++) { const a = base + rnd(-W.spread, W.spread); shoot(P.x, P.z, ox, oy, oz, Math.sin(a), Math.cos(a), W.dmg, 15, 3.4, true) }
+    for (let i = 0; i < 4; i++) FX.smoke.add({ x: ox + dx * 0.4, y: oy, z: oz + dz * 0.4, vx: dx * rnd(1.5, 3) + rnd(-0.5, 0.5), vy: 0.3, vz: dz * rnd(1.5, 3) + rnd(-0.5, 0.5), life: rnd(0.9, 1.4), s0: 0.4, s1: 1.6, c: [0.78, 0.76, 0.74], a0: 0.4, a1: 0, fade: 0.1, drag: 3 });
+    brass(ox - dx * 0.4, oy, oz - dz * 0.4, dx, dz) }
+  else if (P.wpn === 'hmg') { const sp = 0.016 + P.bloom * 0.006; P.bloom = Math.min(5, P.bloom + 0.5); const a = base + rnd(-sp, sp);
+    shoot(P.x, P.z, ox, oy, oz, Math.sin(a), Math.cos(a), W.dmg, 38, 3, false, W.pierce); hitStop(0.006); brass(ox - dx * 0.4, oy, oz - dz * 0.4, dx, dz);
+    if (Math.random() < 0.3) FX.smoke.add({ x: ox, y: oy, z: oz, vx: dx * 0.4, vy: 0.3, vz: dz * 0.4, life: rnd(1.4, 2), s0: 0.3, s1: 1.3, c: [0.75, 0.74, 0.72], a0: 0.3, a1: 0, fade: 0.1, drag: 1 }) }
+  else if (P.wpn === 'mini') { const t = CLOCK.t; if (t - (P.miniLast || -9) > 0.3) P.miniT = t; P.miniLast = t;
+    if (t - P.miniT < W.spin) { P.wAmmo++; P.shots--; P.fireCd = 0.05; snd('rack', { vol: 0.25, rate: 1.6, gap: 0.12 }); return }  // spinning up: whir, no round
+    const sp = 0.035 + P.bloom * 0.006; P.bloom = Math.min(5, P.bloom + 0.3); const a = base + rnd(-sp, sp);
+    shoot(P.x, P.z, ox, oy, oz, Math.sin(a), Math.cos(a), W.dmg, 36, 1.6, false, W.pierce); if (Math.random() < 0.5) brass(ox - dx * 0.4, oy, oz - dz * 0.4, dx, dz) }
+  else { ROCKETS.push({ x: ox, z: oz, y: oy, dx, dz, d: 0 });
+    for (let i = 0; i < 6; i++) FX.smoke.add({ x: P.x - dx * 0.9, y: oy, z: P.z - dz * 0.9, vx: -dx * rnd(2, 5) + rnd(-1, 1), vy: rnd(0.2, 0.8), vz: -dz * rnd(2, 5) + rnd(-1, 1), life: rnd(1, 1.6), s0: 0.5, s1: 1.8, c: [0.8, 0.78, 0.75], a0: 0.45, a1: 0, fade: 0.1, drag: 3 }) }  // back-blast
+  if (P.wAmmo <= 0) { setWeapon('rifle'); later(0.3, () => snd('rack', { vol: 0.7 })) }
+}
+// rockets: fast (40 m/s), a short burning streak and a smoke trail, burst on the first body, cover or at 32 m
+const ROCKETS = [];
+function stepRockets(dt) {
+  for (let i = ROCKETS.length - 1; i >= 0; i--) { const r = ROCKETS[i]; let ht = 40 * dt, hit = null;
+    for (const e of EN) { if (!e.alive) continue; const ex = e.x - r.x, ez = e.z - r.z, t = ex * r.dx + ez * r.dz; if (t < 0 || t > ht) continue; const qx = ex - r.dx * t, qz = ez - r.dz * t; if (qx * qx + qz * qz < (e.r + 0.3) ** 2) { ht = t; hit = e } }
+    const cov = rayCover(r.x, r.z, r.dx, r.dz, ht, 1.1); if (cov) ht = cov.t;
+    const nx = r.x + r.dx * ht, nz = r.z + r.dz * ht;
+    FX.lines.add({ A: [r.x, r.y, r.z], B: [nx, r.y, nz], life: 0.05, w: 0.16, c: [1, 0.78, 0.45] });
+    FX.glow.add({ x: nx, y: r.y, z: nz, life: 0.04, s0: 0.9, s1: 0.5, c: [1, 0.6, 0.25], a0: 0.8, a1: 0 });
+    FX.smoke.add({ x: r.x, y: r.y, z: r.z, vx: rnd(-0.3, 0.3), vy: 0.2, vz: rnd(-0.3, 0.3), life: rnd(0.8, 1.3), s0: 0.25, s1: 0.9, c: [0.82, 0.8, 0.78], a0: 0.4, a1: 0, fade: 0.05, drag: 2 });
+    r.x = nx; r.z = nz; r.d += ht;
+    if (hit || cov || r.d > 32) { ROCKETS.splice(i, 1); explosion(nx, nz, 1.35); HOOK.blast(nx, nz, ROCKET.r, ROCKET.dmg, null, false, false, 0.45); hitStop(0.05) } }
+}
+// march the shot: nearest enemy or cover box along the ray (with a 0.15 m generosity)
+const _hits = [];
+function shoot(px, pz, ox, oy, oz, dx, dz, dmg, len, kb = 1, fall = false, pierce = 0) {
+  let best = null, bt = len; _hits.length = 0;
+  for (const e of EN) { if (!e.alive) continue; const r = e.r + 0.15, ex = e.x - px, ez = e.z - pz; const t = ex * dx + ez * dz; if (t < 0 || t > len) continue; const px2 = ex - dx * t, pz2 = ez - dz * t; if (px2 * px2 + pz2 * pz2 < r * r) _hits.push([t, e]) }
+  if (_hits.length) { _hits.sort((a, b) => a[0] - b[0]); [bt, best] = _hits[0] }
+  const cov = rayCover(px, pz, dx, dz, bt, 1.1);
+  if (pierce && best && !cov) { // 0.27.0: heavy rounds go through: each body behind takes 80% of the last, cover still stops it
+    const far = Math.min(len, (rayCover(px, pz, dx, dz, len, 1.1) || { t: len }).t); let d = dmg;
+    for (let k = 1; k <= pierce && k < _hits.length && _hits[k][0] < far; k++) { d *= 0.8; const [t, e] = _hits[k]; FX.flashS.add({ x: px + dx * t, y: 1.15, z: pz + dz * t, life: 0.04, s0: 0.45, s1: 0.7, c: [1, 0.9, 0.8], a0: 0.7, a1: 0 }); damage(e, d, dx, dz, kb) } }
+  const hx = px + dx * (cov ? cov.t : bt), hz = pz + dz * (cov ? cov.t : bt);
+  tracer(ox, oy, oz, hx, cov ? 0.9 : best ? 1.2 : 0.4, hz);
+  if (cov) { const o = cov.box.obj; sparks(hx, 0.9, hz, 3); FX.puff.add({ x: hx, y: 0.9, z: hz, vx: -dx, vy: 0.6, vz: -dz, life: 0.6, s0: 0.25, s1: 0.8, c: [0.6, 0.58, 0.55], a0: 0.7, a1: 0, drag: 2 });
+    FX.chunks.add({ x: hx, y: 0.9, z: hz, vx: -dx * 2 + rnd(-1, 1), vy: rnd(2, 4), vz: -dz * 2 + rnd(-1, 1), s: [0.06, 0.05, 0.06], col: new THREE.Color(0x8a857e), life: 2 });
+    impact(surf(o), hx, hz);
+    if (o) hurtProp(o, dmg * 0.25, false, HOOK); return }
+  if (best) { P.hits++; FX.flashS.add({ x: hx - dx * 0.3, y: best.fly ? best.fly : 1.15, z: hz - dz * 0.3, life: 0.045, s0: 0.55, s1: 0.8, c: [1, 0.92, 0.82], a0: 0.85, a1: 0 });
+    damage(best, fall ? dmg * (1 - 0.55 * bt / len) : dmg, dx, dz, kb); return }
+  dust(hx, hz, dx, dz);
+}
+// ---------- frags (0.16.0): hold to aim (arc and blast-radius preview), the fuse burns from the pin pull (cooking),
+// release to throw; the grenade flies, bounces and rolls with the same physics the preview runs. Quick tap = quick throw.
+const NADES = [], FUSE = 2.4, NG = 22, NR = 5;
+export const IN_AIMDIST = { v: 11 };
+export const NADE = { hold: false, t: 0, tx: 0, tz: 0 };  // the grenade in your hand while you aim it
+// launch velocity: first ground contact short of the mark, so the bounce and roll carry it on to about where you aimed
+function launch(x, z, tx, tz) { const dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz), T = 0.3 + d * 0.028, y0 = 1.5; return [dx / T, (0.5 * NG * T * T - y0) / T, dz / T, y0] }
+// one physics step shared by the live grenade and the preview: gravity, bounces off the ground and low cover, rolling friction
+const _np = { x: 0, z: 0 };
+function nadeStep(n, dt) {
+  n.vy -= NG * dt; n.x += n.vx * dt; n.y += n.vy * dt; n.z += n.vz * dt; let hit = 0;
+  if (n.y <= 0.1) { n.y = 0.1; if (n.vy < -2.5) { n.vy = -n.vy * 0.3; n.vx *= 0.42; n.vz *= 0.42; hit = 1 } else { n.vy = 0; const sp = Math.hypot(n.vx, n.vz), k = Math.max(0, sp - 13 * dt) / (sp || 1); n.vx *= k; n.vz *= k } }
+  if (n.y < 1.05) { _np.x = n.x; _np.z = n.z; collide(_np, 0.12); const px = _np.x - n.x, pz = _np.z - n.z, pl = Math.hypot(px, pz);
+    if (pl > 1e-4) { const nx = px / pl, nz = pz / pl, dot = n.vx * nx + n.vz * nz; if (dot < 0) { n.vx = (n.vx - 2 * dot * nx) * 0.45; n.vz = (n.vz - 2 * dot * nz) * 0.45; hit = 2 } n.x = _np.x; n.z = _np.z } }
+  return hit;
+}
+export function nadeTarget(dist) { const d = clamp(dist, 3, 16); return [P.x + P.ax * d, P.z + P.az * d] }
+// 0.34.0 (Jacob: "Frag grenade doesn't aim right make it auto aim and detonate on impact"): the frag picks its own target,
+// the zombie (3 to 16 m away) with the most others inside the blast radius, favouring the way you face; no zombie in range
+// throws it 10 m ahead. It flies straight there and bursts on the first thing it touches: the ground, a wall or a zombie.
+export function autoNadeTarget() {
+  let best = null, bs = -1; const fa = Math.atan2(P.ax, P.az);
+  for (const e of EN) { if (!e.alive) continue; const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz); if (d < 3 || d > 16) continue;
+    let n = 0; for (const o of EN) if (o.alive && Math.hypot(o.x - e.x, o.z - e.z) < NR * 0.8) n++;
+    const da = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - fa), Math.cos(Math.atan2(dx, dz) - fa)));
+    const sc = n * (1.4 - da / Math.PI) - d * 0.02; if (sc > bs) { bs = sc; best = e } }
+  if (!best) return nadeTarget(10);
+  const T = 0.3 + Math.hypot(best.x - P.x, best.z - P.z) * 0.028; return [best.x + (best.vx || 0) * T, best.z + (best.vz || 0) * T];
+}
+// throw a frag now, at (tx, tz), or at the auto target
+export function fragNow(tx, tz) {
+  if (P.frags <= 0 || P.dead) return false; if (tx === undefined) [tx, tz] = autoNadeTarget();
+  NADE.hold = true; NADE.t = 0; snd('pin', { vol: 0.6, gap: 0.2 }); throwNade(tx, tz); return true }
+// start cooking: pin pulled, fuse running
+export function pullPin() { if (P.frags <= 0 || P.dead || NADE.hold) return false; NADE.hold = true; NADE.t = 0; snd('pin', { vol: 0.6, gap: 0.2 }); return true }
+export function throwNade(tx, tz) {
+  if (!NADE.hold) return; NADE.hold = false; P.frags--;
+  const m = PK.frag ? PK.frag.clone(true) : new THREE.Mesh(new THREE.SphereGeometry(0.12), new THREE.MeshStandardMaterial({ color: 0x334033 }));
+  const [vx, vy, vz, y0] = launch(P.x, P.z, tx, tz); S.add(m); NADES.push({ m, x: P.x, z: P.z, y: y0, vx: vx + P.vx * 0.3, vy, vz: vz + P.vz * 0.3, fuse: FUSE - NADE.t, spin: 14 });
+  snd('swish', { vol: 0.6 });
+}
+export function cancelNade() { NADE.hold = false }
+// the preview: dotted arc to the first bounce, then where it comes to rest (or bursts), and the blast radius there
+const _pv = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
+export function previewNade(tx, tz) {
+  const [vx, vy, vz, y0] = launch(P.x, P.z, tx, tz); Object.assign(_pv, { x: P.x, y: y0, z: P.z, vx, vy, vz });
+  let left = FUSE - NADE.t, bounced = false, i = 0; const dt = 1 / 30, k = clamp(NADE.t / FUSE, 0, 1), c = [1, 0.75 - 0.5 * k, 0.3 - 0.2 * k];
+  while (left > 0 && i < 90) { const h = nadeStep(_pv, dt); left -= dt; i++; if (h) bounced = true;
+    if (!bounced && i % 2 === 0) FX.glow.add({ x: _pv.x, y: _pv.y, z: _pv.z, life: 0.034, s0: 0.32, c, a0: 0.9, a1: 0.9 });
+    if (bounced && Math.hypot(_pv.vx, _pv.vz) < 0.2 && _pv.y <= 0.11) break }
+  ring(_pv.x, _pv.z, NR, k); FX.glow.add({ x: _pv.x, y: 0.2, z: _pv.z, life: 0.034, s0: 1.1, c, a0: 0.8, a1: 0.8 });
+  return _pv;
+}
+function stepNades(dt) {
+  if (NADE.hold) { NADE.t += dt; if (NADE.t >= FUSE) { NADE.hold = false; P.frags--; explosion(P.x, P.z, 1.1); fragBlast(P.x, P.z) } } // cooked too long
+  for (let i = NADES.length - 1; i >= 0; i--) { const n = NADES[i]; n.fuse -= dt; const h = nadeStep(n, dt);
+    if (h || n.y <= 0.11) n.fuse = 0; // 0.34.0: impact
+    else if (n.y < 2.2) for (const e of EN) if (e.alive && Math.hypot(e.x - n.x, e.z - n.z) < 0.7) { n.fuse = 0; break }
+    const sp = Math.hypot(n.vx, n.vz); n.spin = n.y > 0.12 ? 14 : sp * 6; n.m.position.set(n.x, n.y, n.z); n.m.rotation.x += dt * n.spin;
+    if (n.fuse < 0.8) FX.glow.add({ x: n.x, y: n.y + 0.1, z: n.z, life: 0.034, s0: 0.5 + (Math.sin(n.fuse * 40) > 0 ? 0.3 : 0), c: [1, 0.3, 0.15], a0: 0.8, a1: 0.8 });
+    if (n.fuse <= 0) { S.remove(n.m); NADES.splice(i, 1); explosion(n.x, n.z, 1.1); fragBlast(n.x, n.z) } }
+}
+// the frag's own punch on top of the shared explosion: a dust shockwave ring and extra hit-stop
+function fragBlast(x, z) {
+  for (let i = 0; i < (TOUCH ? 12 : 20); i++) { const a = i / (TOUCH ? 12 : 20) * 6.283; FX.puff.add({ x: x + Math.cos(a) * 0.6, y: 0.25, z: z + Math.sin(a) * 0.6, vx: Math.cos(a) * 11, vy: 0.3, vz: Math.sin(a) * 11, life: 0.9, s0: 0.9, s1: 2.4, c: [0.55, 0.52, 0.48], a0: 0.45, a1: 0, drag: 4 }) }
+  hitStop(0.05); HOOK.blast(x, z, NR, 180);
+}
+
+// ---------- enemies ----------
+export const EN = [];
+const DEF = {
+  walker: { tpl: ['worker', 'officer', 'cop'], hp: 70, sp: [1.8, 2.5], r: 0.42, reach: 1.7, tell: 0.45, dmg: 9, cool: 1.1, alien: false, score: 10 },
+  runner: { tpl: ['runner'], hp: 45, sp: [4.4, 5.0], r: 0.4, reach: 1.9, tell: 0.32, dmg: 8, cool: 1.0, alien: false, score: 15 },
+  stalker: { tpl: ['stalker'], hp: 55, sp: [5.6, 6.4], r: 0.5, reach: 9, tell: 0.55, dmg: 18, cool: 2.4, alien: true, score: 25 },
+  trooper: { tpl: ['trooper'], hp: 110, sp: [2.4, 2.8], r: 0.45, reach: 15, tell: 0.8, dmg: 7, cool: 2.4, alien: true, score: 30 },
+  drone: { tpl: ['drone'], hp: 60, sp: [4, 4.6], r: 0.55, reach: 12, tell: 0.7, dmg: 8, cool: 2.8, alien: true, score: 25, fly: 3 },
+  // 0.29.0: the horde (src/horde.js): instanced, baked-animation bodies; fast and fragile, they win by numbers
+  horde: { tpl: ['h_worker', 'h_officer', 'h_runner'], hp: 70, sp: [3.8, 5.0], r: 0.34, reach: 1.55, tell: 0.4, dmg: 5, cool: 1.2, alien: false, score: 5, horde: true },
+  boss: { tpl: ['boss'], hp: 4700, sp: [2.1, 2.1], r: 1.1, reach: 16, tell: 1.1, dmg: 30, cool: 3.2, alien: true, score: 500 }
+};
+const POOL = {};
+export function newRig(key) { const c = rig(TPL[key]); if (key === 'trooper') attachGun(c); return c }
+function getRig(key) { const p = POOL[key] || (POOL[key] = []); const c = p.pop() || newRig(key); c.root.visible = true; c.m.position.y = c.t.y; S.add(c.root); return c }
+function freeRig(key, c) { if (c.horde) return; S.remove(c.root); c.root.rotation.set(0, 0, 0); c.root.position.y = 0; (POOL[key] || (POOL[key] = [])).push(c) }
+export function warmPools(n) { for (const [k, cnt] of Object.entries(n)) { if (!TPL[k]) continue; for (let i = 0; i < cnt; i++) { const c = newRig(k); c.root.position.set(i * 2 - 20, 0, -12); S.add(c.root); (POOL[k] || (POOL[k] = [])).push(c) } } }
+export function unwarm() { for (const p of Object.values(POOL)) for (const c of p) S.remove(c.root) }
+export function spawn(type, x, z) {
+  type = ZONLY[type] || type;
+  const D = DEF[type], key = D.tpl[(Math.random() * D.tpl.length) | 0], c = D.horde ? { root: new THREE.Object3D(), m: null, mx: null, acts: {}, cur: null, horde: true } : getRig(key);
+  const e = { type, D, key, c, x, z, vx: 0, vz: 0, face: Math.atan2(-x, -z), hp: D.hp, max: D.hp, r: D.r, sp: rnd(...D.sp), state: 'move', t: 0, cool: rnd(0.5, 1.5), alive: true, dead: 0, wob: rnd(0, 6), fly: D.fly || 0, flinch: 0, sx: 0, sz: 0, burst: 0, phase: 0 };
+  if (key === 'cop' && type === 'walker') e.sp *= 0.95;
+  c.root.position.set(x, e.fly, z); c.root.rotation.set(0, e.face, 0);
+  // 0.34.0 (Jacob: "Some zombies weren't animating while walking"): a reused rig still held its clamped death clip, so the walk
+  // cross-faded in from it, and the setTime below rewound the mixer clock to before that fade began: the walk sat at weight 0
+  // (the zombie slid along in its last pose) until the clock caught up again. Clear the rig first; no fade to rewind.
+  if (c.mx) { c.mx.stopAllAction(); c.cur = null; play(c, type === 'stalker' ? 'run' : 'walk', { fade: 0 }) }
+  if (c.mx) c.mx.setTime(rnd(0, 1));
+  EN.push(e); return e;
+}
+export const alive = () => { let n = 0; for (const e of EN) if (e.alive) n++; return n };
+export function clearEnemies() { for (const e of EN) freeRig(e.key, e.c); EN.length = 0; BOLTS.length = 0; for (const n of NADES) S.remove(n.m); NADES.length = 0; ROCKETS.length = 0; NADE.hold = false }
+
+export function damage(e, dmg, dx, dz, kb = 1, blast = false) {
+  if (!e.alive) return; e.hp -= dmg; const y = e.fly ? e.fly : e.type === 'boss' ? 2 : 1.1;
+  hitFX(e.x, y, e.z, dx, dz, e.D.alien, blast);
+  if (e.type !== 'boss') { e.vx += dx * 1.6 * kb; e.vz += dz * 1.6 * kb; if (Math.random() < (kb > 1 ? 0.6 : 0.3) && e.state === 'move') { e.flinch = 0.18; if (e.c.acts.hit) play(e.c, 'hit', { once: true, ts: 2.2, fade: 0.05 }) } }
+  if (e.state === 'wind' && e.type === 'trooper' && Math.random() < 0.5) { e.state = 'move'; e.cool = 0.8 }  // a hit breaks the aim
+  impact(e.type === 'drone' || e.type === 'boss' ? 'metal' : e.D.alien ? 'alien' : 'flesh', e.x, e.z);
+  if (e.hp <= 0) kill(e, dx, dz, blast);
+}
+function kill(e, dx, dz, blast) {
+  e.alive = false; e.dead = 0; P.kills++; hitStop(blast ? 0.05 : e.D.horde ? 0.012 : 0.035); HOOK.onKill(e, blast);  // 0.29.0: a horde kill barely stops the clock (a minigun into 200 would be slow motion)
+  const c = e.c; e.kx = dx * (blast ? 7 : 4); e.kz = dz * (blast ? 7 : 4); e.ky = blast ? rnd(4, 7) : 0; e.spin = blast ? rnd(-8, 8) : 0;
+  { const v = { walker: 'zdie', horde: 'zdie', runner: 'rshriek', trooper: 'adie1', boss: 'roar' }[e.type]; if (v) snd(v, { vol: e.type === 'boss' ? 1 : 0.55, x: e.x, z: e.z, gap: 0.08, max: 3, rate: e.type === 'runner' ? 0.8 : 1 }) }
+  if (blast && e.type !== 'boss') gibs(e.x, 1, e.z, e.D.alien, TOUCH ? 5 : 8, 1.2);
+  (e.D.alien ? FX.ichor : FX.blood).add(e.x + dx, e.z + dz, rnd(0.9, 1.4));
+  if (e.type === 'drone') { explosion(e.x, e.z, 0.55, { debris: false }); HOOK.blast(e.x, e.z, 2.5, 30) }
+  if (c.acts.die) play(c, 'die', { once: true, fade: 0.08, ts: 1.3 });
+  // drops
+  GUNDROP.n++; const gk = Object.keys(PKG).filter(k => k !== P.wpn);
+  if (gk.length && (Math.random() < (e.type === 'boss' ? 1 : 0.02) || GUNDROP.n >= 28)) { GUNDROP.n = 0; drop('gun', e.x, e.z, gk[(Math.random() * gk.length) | 0]); return }
+  if (e.D.horde && Math.random() < 0.8) return;  // 0.29.0: a fifth of the usual drops, or 300 kills would carpet the street
+  // 0.34.0 (Jacob: "Too many powerups at once. We don't need the ammo drops"): the rifle never runs dry, so no ammo drops;
+  // health and frags are rarer and at most two lie on the street at once (heavy weapons are not counted)
+  if (PICK.filter(p => p.kind !== 'gun').length >= 2) return;
+  const r = Math.random(); if (r < 0.06) drop('health', e.x, e.z); else if (r < 0.085) drop('frag', e.x, e.z);
+}
+// keep a falling or lying body on the street: the lowest joint rests 6 cm up (0.17.0; some death clips end in mid-air)
+const _gb = new THREE.Vector3();
+export function groundBody(c, dt) { if (!c.bones) { c.bones = []; c.m.traverse(o => { if (o.isBone) c.bones.push(o) }) }
+  c.root.updateMatrixWorld(true); let lo = 1e9; for (const b of c.bones) { b.getWorldPosition(_gb); if (_gb.y < lo) lo = _gb.y }
+  if (lo < 1e8) c.m.position.y -= (lo - c.root.position.y - 0.06) * Math.min(1, dt * 14) }
+// ---------- enemy shots: fast visible bolts you can dodge ----------
+const BOLTS = [];
+function bolt(x, y, z, tx, tz, sp, dmg, col = [0.36, 1, 0.62]) { const dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz) || 1; BOLTS.push({ x, y, z, vx: dx / d * sp, vz: dz / d * sp, life: 1.2, dmg, col });
+  FX.glow.add({ x, y, z, life: 0.06, s0: 1.1, s1: 0.6, c: col, a0: 0.5, a1: 0 }); snd('ashot', { vol: 0.5, x, z, gap: 0.04 }) }
+function stepBolts(dt) {
+  for (let i = BOLTS.length - 1; i >= 0; i--) { const b = BOLTS[i]; const ox = b.x, oz = b.z; b.x += b.vx * dt; b.z += b.vz * dt; b.life -= dt;
+    FX.lines.add({ A: [ox - b.vx * 0.02, b.y, oz - b.vz * 0.02], B: [b.x, b.y, b.z], life: 0.05, w: 0.16, c: b.col });
+    const sp = Math.hypot(b.vx, b.vz), hit = rayCover(ox, oz, b.vx / sp, b.vz / sp, sp * dt, b.y);
+    if (hit) { sparks(ox + b.vx / sp * hit.t, b.y, oz + b.vz / sp * hit.t, 4, b.col, 5); if (hit.box.obj) hurtProp(hit.box.obj, b.dmg, false, HOOK); BOLTS.splice(i, 1); continue }
+    if (Math.hypot(b.x - P.x, b.z - P.z) < 0.55 && !P.dead) { hurtPlayer(b.dmg, b.vx / sp, b.vz / sp); BOLTS.splice(i, 1); continue }
+    if (b.life <= 0) BOLTS.splice(i, 1) }
+}
+export function hurtPlayer(dmg, dx = 0, dz = 0) {
+  if (P.inv > 0 || P.dead) return; P.hp -= dmg; P.taken += dmg; P.hurtT = 0.35; P.inv = 0.25; P.vx += dx * 4; P.vz += dz * 4;
+  shake(0.25 + dmg / 60); snd('hurt', { vol: 0.7, gap: 0.15 }); hitFX(P.x, 1.2, P.z, dx, dz, false); HOOK.onPlayerHit(dmg);
+  if (P.hp <= 0) { P.hp = 0; P.dead = true; play(P.c, Math.abs(angDiff(P.body || 0, Math.atan2(-dx, -dz))) < 1.6 ? 'R Death From The Front' : 'R Death From The Back', { once: true, fade: 0.1 }); HOOK.onPlayerDown() }
+}
+
+// ---------- the AI ----------
+const SEP = 0.95;
+const FRU = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 2.2);
+export function stepEnemies(dt, sdt) {
+  stepBolts(sdt); stepNades(sdt); stepRockets(sdt);
+  cam.updateMatrixWorld(); FRU.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  // separation through a coarse spatial hash
+  const H = new Map(); for (const e of EN) if (e.alive && !e.fly) { const k = ((e.x + 50) / 2 | 0) * 100 + ((e.z + 50) / 2 | 0); (H.get(k) || H.set(k, []).get(k)).push(e) }
+  let animN = 0;
+  for (let i = EN.length - 1; i >= 0; i--) { const e = EN[i], c = e.c;
+    if (!e.alive) { e.dead += dt; if (e.ky || e.kx) { c.root.position.x += e.kx * dt; c.root.position.z += e.kz * dt; e.kx *= Math.exp(-dt * 4); e.kz *= Math.exp(-dt * 4);
+        if (e.ky) { e.ky -= 20 * dt; c.root.position.y = Math.max(e.fly ? 0 : 0, c.root.position.y + e.ky * dt); c.root.rotation.x += e.spin * dt * 0.3; if (c.root.position.y <= 0 && e.ky < 0) { e.ky = 0; e.spin = 0; c.root.rotation.x = 0 } } }
+      if (e.fly && c.root.position.y > 0) c.root.position.y = Math.max(0, c.root.position.y - dt * 6);
+      if (e.dead > 3.5) c.root.position.y -= dt * 0.6; if (c.mx && e.dead < 2.5) { c.mx.update(sdt); if (!e.fly && !e.ky) groundBody(c, sdt) }
+      if (e.dead > 5) { freeRig(e.key, c); EN.splice(i, 1) } continue }
+    const D = e.D, dx = P.x - e.x, dz = P.z - e.z, dist = Math.hypot(dx, dz) || 0.01, ux = dx / dist, uz = dz / dist;
+    e.t += sdt; e.cool -= sdt; e.flinch -= sdt;
+    // voices (0.17.0): each type has its own, spaced out and capped so a horde murmurs instead of droning; the boss stomps
+    e.vox = (e.vox ?? Math.random() * 6) - sdt;
+    if (e.vox <= 0 && dist < 26) { e.vox = 4 + Math.random() * 6; const v = { walker: 'zmoan', horde: Math.random() < 0.3 ? 'rshriek' : 'zmoan', runner: 'rshriek', trooper: 'agrowl', drone: 'dalert' }[e.type]; if (v) snd(v, { vol: 0.42, x: e.x, z: e.z, gap: 0.5, max: 2, rate: e.key === 'cop' ? 0.9 : 1 }) }
+    if (e.type === 'boss' && Math.hypot(e.vx, e.vz) + (e.state === 'move' || e.state === 'charge' ? 1 : 0) > 0.5) { e.step = (e.step ?? 0) - sdt; if (e.step <= 0) { e.step = e.state === 'charge' ? 0.36 : 0.62; snd('bstep', { vol: 0.8, x: e.x, z: e.z, gap: 0.2 }) } }
+    let mvx = 0, mvz = 0, sp = e.sp;
+    const brain = BRAIN[e.type]; const r = brain(e, sdt, dist, ux, uz); if (r) { mvx = r[0]; mvz = r[1]; sp = r[2] ?? sp }
+    if (e.flinch > 0) sp *= 0.25;
+    // steer: blend toward the wanted velocity, plus separation
+    let sx = 0, sz = 0; if (!e.fly) { const k0 = ((e.x + 50) / 2 | 0) * 100 + ((e.z + 50) / 2 | 0);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const L = H.get(k0 + a * 100 + b); if (!L) continue; for (const o of L) { if (o === e) continue; const ox = e.x - o.x, oz = e.z - o.z, d = ox * ox + oz * oz, R = e.r + o.r + 0.1; if (d < R * R && d > 1e-4) { const dd = Math.sqrt(d); sx += ox / dd * (R - dd); sz += oz / dd * (R - dd) } } } }
+    const k = 1 - Math.exp(-sdt * 8); e.vx += (mvx * sp - e.vx) * k; e.vz += (mvz * sp - e.vz) * k;
+    e.x += (e.vx + sx * 6) * sdt; e.z += (e.vz + sz * 6) * sdt; if (!e.fly) collide(e, e.r);
+    const fx = e.state === 'move' && Math.hypot(e.vx, e.vz) > 0.5 && dist > 6 ? Math.atan2(e.vx, e.vz) : Math.atan2(ux, uz);
+    e.face += clamp(angDiff(e.face, fx), -9 * sdt, 9 * sdt);
+    c.root.position.set(e.x, e.fly ? e.fly + Math.sin(e.t * 2 + e.wob) * 0.25 : 0, e.z); c.root.rotation.y = e.face;
+    // every on-screen enemy animates every frame; only off-screen ones update at half rate
+    if (c.mx && c.cur && e.alive && e.state !== 'wind') { const cn = c.cur.getClip().name, a = c.cur; if (/^(Walk|Run|walk|run|Prowl)$/.test(cn) || cn === 'Run Fast') { const cs = a.getClip().userData && a.getClip().userData.speed; if (cs > 0.2) a.setEffectiveTimeScale(clamp(Math.hypot(e.vx, e.vz) / cs, 0.4, 2.4)) } }
+    if (c.mx) { _sph.center.set(e.x, 1, e.z); const off = !FRU.intersectsSphere(_sph); if (!off || ((animN++ + (CLOCK.f | 0)) & 1)) c.mx.update(off ? sdt * 2 : sdt) }
+  }
+}
+// walk the flow field, or go straight when the path is clear and close
+function seek(e, dist, ux, uz) { if (dist < 7 && los(e.x, e.z, P.x, P.z)) return [ux, uz]; const f = flowDir(e.x, e.z); if (f.x || f.z) return [f.x, f.z]; return [ux, uz] }
+const BRAIN = {
+  walker(e, dt, dist, ux, uz) { return melee(e, dt, dist, ux, uz, false) },
+  runner(e, dt, dist, ux, uz) { return melee(e, dt, dist, ux, uz, true) },
+  horde(e, dt, dist, ux, uz) { return melee(e, dt, dist, ux, uz, true) },
+  stalker(e, dt, dist, ux, uz) {
+    if (e.state === 'move') { const [mx, mz] = seek(e, dist, ux, uz), w = Math.sin(e.t * 3 + e.wob) * 0.6; if (e.c.mx) play(e.c, 'run', { ts: 1.6 });
+      if (dist < e.D.reach && dist > 3 && e.cool <= 0 && los(e.x, e.z, P.x, P.z)) { e.state = 'wind'; e.t = 0; e.tx = P.x + P.vx * 0.4; e.tz = P.z + P.vz * 0.4; snd('radio', { vol: 0.3, x: e.x, z: e.z }) }
+      return [mx - mz * w, mz + mx * w] }
+    if (e.state === 'wind') { const k = e.t / e.D.tell; ring(e.tx, e.tz, 1.6, k); FX.lasers.add({ A: [e.x, 0.15, e.z], B: [e.tx, 0.15, e.tz], life: 0.034, w: 0.22, c: [0.36, 1, 0.62], a: 0.3 + 0.5 * k });
+      if (e.t >= e.D.tell) { e.state = 'leap'; e.t = 0; e.lx = e.x; e.lz = e.z; snd('swish', { vol: 0.6, x: e.x, z: e.z }) } return [0, 0, 0] }
+    if (e.state === 'leap') { const k = Math.min(1, e.t / 0.42); e.x = e.lx + (e.tx - e.lx) * k; e.z = e.lz + (e.tz - e.lz) * k; e.vx = e.vz = 0; e.c.root.position.y = Math.sin(k * Math.PI) * 1.6;
+      if (k >= 1) { e.state = 'move'; e.cool = e.D.cool; dust(e.x, e.z); if (Math.hypot(P.x - e.x, P.z - e.z) < 1.6) hurtPlayer(e.D.dmg, ux, uz) } return [0, 0, 0] }
+  },
+  trooper(e, dt, dist, ux, uz) {
+    const see = dist < 18 && los(e.x, e.z, P.x, P.z);
+    if (e.state === 'move') { if (e.c.mx) play(e.c, dist > 15 || !see ? 'run' : 'walk', { ts: 1.1 });
+      if (see && dist < e.D.reach && e.cool <= 0) { e.state = 'wind'; e.t = 0; snd('agrowl', { vol: 0.5, x: e.x, z: e.z, gap: 0.6, max: 2, rate: 1.1 }); return [0, 0, 0] }
+      if (!see || dist > 13) return seek(e, dist, ux, uz);
+      if (dist < 8) return [-ux, -uz, 2.2];
+      const s = Math.sin(e.wob + e.t * 0.7) > 0 ? 1 : -1; return [-uz * s, ux * s, 1.6] }
+    if (e.state === 'wind') { const k = e.t / e.D.tell; if (e.c.mx) play(e.c, 'shoot', { ts: 0.01 });
+      const tx = P.x + P.vx * 0.15, tz = P.z + P.vz * 0.15; FX.lasers.add({ A: [e.x + ux * 0.6, 1.35, e.z + uz * 0.6], B: [tx, 1.2, tz], life: 0.034, w: 0.04 + 0.07 * k, c: [0.36, 1, 0.62], a: 0.25 + 0.7 * k });
+      if (!see) { e.state = 'move'; e.cool = 0.6 }
+      if (e.t >= e.D.tell) { e.state = 'burst'; e.t = 0; e.burst = 3 } return [0, 0, 0] }
+    if (e.state === 'burst') { if (e.t >= 0.12) { e.t = 0; e.burst--; bolt(e.x + ux * 0.7, 1.35, e.z + uz * 0.7, P.x + P.vx * 0.1 + rnd(-0.4, 0.4), P.z + P.vz * 0.1 + rnd(-0.4, 0.4), 34, e.D.dmg) }
+      if (e.burst <= 0) { e.state = 'move'; e.cool = e.D.cool + rnd(0, 1) } return [0, 0, 0] }
+  },
+  drone(e, dt, dist, ux, uz) {
+    const a = Math.atan2(e.x - P.x, e.z - P.z) + dt * 0.5, R = 9; const tx = P.x + Math.sin(a) * R, tz = P.z + Math.cos(a) * R, mx = tx - e.x, mz = tz - e.z, ml = Math.hypot(mx, mz) || 1;
+    if (e.state === 'move') { if (e.cool <= 0 && dist < e.D.reach) { e.state = 'wind'; e.t = 0; snd('dcharge', { vol: 0.5, x: e.x, z: e.z }) } return [mx / ml, mz / ml] }
+    if (e.state === 'wind') { const k = e.t / e.D.tell; FX.glow.add({ x: e.x, y: e.fly + 0.2, z: e.z, life: 0.04, s0: 0.6 + k * 1.4, c: [0.36, 1, 0.62], a0: 0.5 + k * 0.5, a1: 0.5 });
+      if (e.t >= e.D.tell) { e.state = 'move'; e.cool = e.D.cool + rnd(0, 1); bolt(e.x, e.fly, e.z, P.x, P.z, 26, e.D.dmg) } return [mx / ml * 0.3, mz / ml * 0.3] }
+  },
+  boss(e, dt, dist, ux, uz) {
+    const c = e.c;
+    if (e.state === 'move') { play(c, 'walk', { ts: 1.1 });
+      if (e.hp < e.max * (0.66 - e.phase * 0.33) && e.phase < 2) { e.phase++; e.state = 'roar'; e.t = 0; play(c, 'roar', { once: true }); snd('roar', { vol: 1 }); shake(0.5); HOOK.horde(e.x, e.z); return [0, 0, 0] }
+      if (e.cool <= 0) { if (dist > 5 && dist < 16 && Math.random() < 0.45) { e.state = 'cwind'; e.t = 0; e.cx = ux; e.cz = uz } else { e.state = 'throw'; e.t = 0; e.tx = P.x + P.vx * 0.9; e.tz = P.z + P.vz * 0.9; play(c, 'throw', { once: true, ts: 1.2 }) } return [0, 0, 0] }
+      return seek(e, dist, ux, uz) }
+    if (e.state === 'roar') { if (e.t > clipLen(c, 'roar') * 0.9) { e.state = 'move'; e.cool = 1.5 } return [0, 0, 0] }
+    if (e.state === 'throw') { const k = e.t / e.D.tell; ring(e.tx, e.tz, 4, k);
+      if (e.t >= e.D.tell) { e.state = 'move'; e.cool = e.D.cool * (e.phase ? 0.75 : 1); explosion(e.tx, e.tz, 1.1); HOOK.blast(e.tx, e.tz, 4, 32, null, false, true); FX.ichor.add(e.tx, e.tz, 3) } return [0, 0, 0] }
+    if (e.state === 'cwind') { const k = e.t / 0.85; for (let s = 1; s <= 7; s++) ring(e.x + e.cx * s * 2.2, e.z + e.cz * s * 2.2, 1.3, k * 0.8);
+      if (e.t >= 0.85) { e.state = 'charge'; e.t = 0; play(c, 'run', { ts: 1.4 }) || play(c, 'walk', { ts: 2.4 }); snd('roar', { vol: 0.7, rate: 1.1 }) } return [0, 0, 0] }
+    if (e.state === 'charge') { if (Math.hypot(P.x - e.x, P.z - e.z) < 2 && !e.hitP) { e.hitP = true; hurtPlayer(e.D.dmg, e.cx, e.cz) }
+      if (e.t > 1.1) { e.state = 'move'; e.hitP = false; e.cool = e.D.cool; shake(0.3) } return [e.cx, e.cz, 13] }
+  }
+};
+function melee(e, dt, dist, ux, uz, fast) {
+  const c = e.c;
+  if (e.state === 'move') { if (c.mx && e.flinch <= 0) play(c, fast || dist > 9 && e.key === 'cop' ? 'run' : 'walk', { ts: fast ? 1.2 : 1 });
+    if (dist < e.D.reach && e.cool <= 0) { e.state = 'wind'; e.t = 0; if (c.acts.attack) play(c, 'attack', { once: true, ts: 1.6, fade: 0.08 }); if (Math.random() < 0.5) snd(e.type === 'runner' ? 'rshriek' : 'zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 1.1, gap: 0.25, max: 2 }) }
+    return seek(e, dist, ux, uz) }
+  if (e.state === 'wind') { ring(e.x + ux * 0.9, e.z + uz * 0.9, 0.9, e.t / e.D.tell);
+    if (e.t >= e.D.tell) { e.state = 'move'; e.cool = e.D.cool; if (dist < e.D.reach + 0.3) { hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }) } e.vx += ux * (fast ? 7 : 3); e.vz += uz * (fast ? 7 : 3) } return [ux * 0.2, uz * 0.2] }
+}
+
+// ---------- pickups ----------
+export const PICK = [];
+// 0.27.0 pickup look: a ground ring in the pickup's colour (green health, amber ammo, red frag, gold heavy weapon), a light column over
+// heavy weapons so they read through a horde, and a blink in the last 5 s before they go
+const PCOL = { health: 0x4dff7a, mag: 0xffc04a, frag: 0xff5a3c, gun: 0xffd24a }, PLIFE = { gun: 40 };
+const RING = new THREE.RingGeometry(0.62, 0.78, 40).rotateX(-Math.PI / 2), BEAM = new THREE.CylinderGeometry(0.11, 0.16, 3.4, 12, 1, true).translate(0, 1.7, 0);
+// 0.34.1 (Jacob: "the lighting cone is not good"): the beam was a 7 m open cone, flat bright with a hard rim, which read as a white wedge
+// from this camera. It is now a slim 3.4 m column that fades out towards the top (alpha map), so it reads as soft light, not a solid shape
+const BEAM_FADE = (() => { const c = document.createElement('canvas'); c.width = 1; c.height = 64; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 64);
+  gr.addColorStop(0, '#000'); gr.addColorStop(0.55, '#3a3a3a'); gr.addColorStop(0.9, '#fff'); gr.addColorStop(1, '#999'); x.fillStyle = gr; x.fillRect(0, 0, 1, 64); return new THREE.CanvasTexture(c) })();
+const BMAT = new THREE.MeshBasicMaterial({ color: PCOL.gun, alphaMap: BEAM_FADE, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+// 0.33.1: each pickup owns one steady glow sprite. It used to re-spawn a 34 ms glow particle every frame, so two or three overlapped
+// depending on frame timing (the glow pulsed) and, in a busy fight, the shared particle pool dropped them (the glow blinked out)
+const GMAT = {}; const gmat = k => GMAT[k] || (GMAT[k] = new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(PCOL[k]).multiplyScalar(k === 'gun' ? 0.75 : 0.55), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+const PMAT = {}; const pmat = (k, o) => PMAT[k + o] || (PMAT[k + o] = new THREE.MeshBasicMaterial({ color: PCOL[k], transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+function drop(kind, x, z, w) { const src = kind === 'gun' ? PKG[w] : PK[kind], m = src ? src.clone(true) : null; if (!m) return;
+  /* 0.34.1 (Jacob: "powerup assets are clipping"): a kill beside a wall, car or barrier dropped its pickup inside it. Push the spot clear first,
+     and spin the heavy weapon at 1.1 m (was 1.6 m) so it turns inside its ring instead of sweeping through bodies and poles */
+  const q = { x, z }; collide(q, kind === 'gun' ? 1.05 : 0.6); x = q.x; z = q.z; if (kind === 'gun') m.scale.setScalar(1.1 / 1.6);
+  m.position.set(x, 0.1, z); S.add(m);
+  const g = new THREE.Group(); g.position.set(x, 0.05, z); const ring = new THREE.Mesh(RING, pmat(kind, 0.75)); g.add(ring); if (kind === 'gun') g.add(new THREE.Mesh(BEAM, BMAT)); const gl = new THREE.Sprite(gmat(kind)); gl.position.y = 0.15; gl.scale.setScalar(kind === 'gun' ? 2 : 1.4); gl.renderOrder = 2; g.add(gl); S.add(g);
+  PICK.push({ kind, x, z, m, t: 0, w, g, ring, life: PLIFE[kind] || 25 }) }
+export function dropGun(x, z, w) { if (w && PKG[w]) return drop('gun', x, z, w); const gk = Object.keys(PKG).filter(k => k !== P.wpn); if (gk.length) drop('gun', x, z, gk[(Math.random() * gk.length) | 0]) }
+const unpick = (p, i) => { S.remove(p.m); S.remove(p.g); PICK.splice(i, 1) };
+export function stepPickups(dt) {
+  for (let i = PICK.length - 1; i >= 0; i--) { const p = PICK[i]; p.t += dt; p.m.position.y = (p.kind === 'gun' ? 0.55 : 0.15) + Math.sin(p.t * 3) * 0.08; p.m.rotation.y += dt * 1.2;
+    const pulse = 1 + Math.sin(p.t * 5) * 0.08, left = p.life - p.t; p.ring.scale.setScalar(pulse); p.g.visible = p.m.visible = left > 5 || Math.sin(p.t * 18) > -0.3;
+    const near = Math.hypot(P.x - p.x, P.z - p.z) < 1.5;
+    if (near && !P.dead && (p.kind !== 'health' || P.hp < P.max) && (p.kind !== 'mag' || P.spare < P.maxSpare) && (p.kind !== 'frag' || P.frags < 5)) {
+      if (p.kind === 'gun') giveGun(p.w); else if (p.kind === 'mag') { P.spare = Math.min(P.maxSpare, P.spare + 1); if (P.side) { P.side = false; P.reload = 0.01; P.spare++ } } else if (p.kind === 'health') P.hp = Math.min(P.max, P.hp + 30); else P.frags++;
+      snd('ping', { vol: 0.6 }); unpick(p, i); continue }
+    if (p.t > p.life) unpick(p, i) }
+}
+export function clearPickups() { for (let i = PICK.length - 1; i >= 0; i--) unpick(PICK[i], i) }
+export { PK, CRAFT, GUNS, GJ, rifleGroup, prefitGroup };  /* Dead Aim: the first-person gun models */

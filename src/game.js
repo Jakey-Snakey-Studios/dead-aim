@@ -1,0 +1,432 @@
+// Dead Aim: an on-rails zombie lightgun shooter on Major Invasion's night block (Hollis & 9th).
+// The camera rides a set route and stops for fights; you aim at the cursor (a lightgun is a mouse) and shoot.
+// Built on Major Invasion's world, zombies, horde, effects and sound; this file is the rail, the gun and the arcade layer.
+import { THREE, $, S, R, cam, SHOWCASE, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes } from './core.js';
+import { loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
+import { initFX, stepFX, beginFX, clearFX, FX, explosion, sparks, dust, muzzleLight } from './fx.js';
+import { W, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, freeOfBld, resetBarrels } from './world.js';
+import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PICK, PK, dropGun, rifleGroup, prefitGroup, GUNS } from './actors.js';
+import { unifyWorld } from './cast.js';
+import { loadHorde, drawHorde } from './horde.js';
+
+export const VERSION = '0.1.0';
+export const CHANGES = [
+  ['0.1.0 First Night', 'An on-rails zombie shooter on the Hollis & 9th block at night: six stops, a horde and the Marauder',
+    'Aim with the mouse or a lightgun. Hold the trigger for full auto; shoot off the screen or right click to reload',
+    'Shoot the glowing crates for a shotgun, a .50 cal or a minigun; shoot cars to blow them up',
+    'Chain hits for a combo multiplier; headshots score more; unlimited continues']
+];
+
+// ---------- the arcade state ----------
+export const G = { state: 'load', score: 0, chain: 0, chainT: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, conts: 0, stop: -1, beat: -1, phase: 'move',
+  s: 0, q: [], spT: 0, beatT: 0, ambT: 0, taken: 0, stopTaken: 0, contT: 0, boss: null, bot: SHOWCASE, manual: false, paused: false, t0: 0, speedK: 0, stopNode: null };
+const SET = { lg: false, xh: true };
+try { SET.lg = localStorage.getItem('da_lg') === '1'; SET.xh = localStorage.getItem('da_xh') !== '0' } catch (e) {}
+document.documentElement.classList.toggle('sc', SHOWCASE);
+if (SHOWCASE) document.documentElement.classList.add('sc-wait');
+
+// ---------- the route: the camera's rail through the block. A node with a stop holds the fights (beats) ----------
+// look: where the camera faces for the beat; d: spawn distance band; crate: a heavy gun dropped in view
+const ROUTE = [
+  { p: [2.8, 37.5] },
+  { p: [2.8, 31], stop: { name: 'Hollis Street', beats: [
+    { look: [-3, 4], waves: [['walker', 6]], d: [11, 22] },
+    { look: [-3, 4], waves: [['walker', 7], ['runner', 3]], d: [10, 22] }] } },
+  { p: [2.8, 19.5], stop: { name: 'The Laundromat', beats: [
+    { look: [12, 14], waves: [['walker', 6], ['runner', 2]], d: [9, 20], crate: 'shotgun' },
+    { look: [-14, 10], waves: [['walker', 8], ['runner', 3]], d: [10, 22] }] } },
+  { p: [-1.2, 12] }, { p: [-1.2, 6] },
+  { p: [0, 1.8], stop: { name: 'The Crossroads', beats: [
+    { look: [30, 1.8], waves: [['walker', 8], ['runner', 3]], d: [9, 22] },
+    { look: [-30, 1.8], waves: [['walker', 8], ['runner', 4]], d: [9, 22] },
+    { look: [0, -30], waves: [['walker', 10], ['runner', 5]], d: [9, 22], crate: 'hmg' }] } },
+  { p: [12, 2.8], stop: { name: 'The Diner', beats: [
+    { look: [36, 4], waves: [['walker', 10], ['runner', 6]], d: [10, 22] }] } },
+  { p: [5, 2.8] }, { p: [2.6, -3] },
+  { p: [2.6, -11], stop: { name: 'The Horde', beats: [
+    { look: [2.5, -40], waves: [['horde', 110]], d: [18, 34], horde: true, crate: 'mini' }] } },
+  { p: [2.6, -22], stop: { name: 'The Marauder', beats: [
+    { look: [1, -40], waves: [['walker', 6]], d: [12, 18], boss: true }] } }
+];
+const STOPS = ROUTE.map((n, i) => n.stop ? i : -1).filter(i => i >= 0);
+const SEGL = []; let ROUTE_LEN = 0;
+for (let i = 0; i < ROUTE.length; i++) { ROUTE[i].s = ROUTE_LEN; if (i < ROUTE.length - 1) { const a = ROUTE[i].p, b = ROUTE[i + 1].p, l = Math.hypot(b[0] - a[0], b[1] - a[1]); SEGL.push(l); ROUTE_LEN += l } }
+function routeAt(s, out) { s = clamp(s, 0, ROUTE_LEN); for (let i = 0; i < SEGL.length; i++) { const n = ROUTE[i]; if (s <= n.s + SEGL[i] || i === SEGL.length - 1) { const k = SEGL[i] ? (s - n.s) / SEGL[i] : 0, a = n.p, b = ROUTE[i + 1].p;
+  out.x = a[0] + (b[0] - a[0]) * k; out.z = a[1] + (b[1] - a[1]) * k; out.tx = (b[0] - a[0]) / (SEGL[i] || 1); out.tz = (b[1] - a[1]) / (SEGL[i] || 1); return out } } return out }
+
+// ---------- the guns: the rifle never runs dry (reload only); heavy guns come from crates and go when empty ----------
+const GUN = {
+  rifle: { name: 'Assault Rifle', mag: 30, cd: 0.085, dmg: 36, spread: 0.007, reload: 1.05, kick: 0.5, shake: 0.03 },
+  shotgun: { name: 'Auto Shotgun', ammo: 36, cd: 0.24, dmg: 24, pellets: 9, spread: 0.055, kick: 1.6, shake: 0.14 },
+  hmg: { name: '.50 Cal', ammo: 100, cd: 0.1, dmg: 110, pierce: 3, spread: 0.006, kick: 1.0, shake: 0.07 },
+  mini: { name: 'Minigun', ammo: 500, cd: 0.04, dmg: 44, pierce: 1, spread: 0.018, kick: 0.35, shake: 0.035 }
+};
+const GS = { w: 'rifle', mag: 30, ammo: 0, cd: 0, rel: 0 };
+function setGun(w) { GS.w = w; P.wpn = w; GS.cd = 0.2; GS.rel = 0; if (w === 'rifle') GS.mag = GUN.rifle.mag; else GS.ammo = GUN[w].ammo; for (const [k, v] of Object.entries(VMG)) v.g.visible = k === w; vmSwap = 0.35; hudAmmo() }
+function giveHeavy(w) { if (!GUN[w]) return; setGun(w); snd('rack', { vol: 0.9 }); banner(GUN[w].name, GUN[w].ammo + ' Rounds') }
+
+// ---------- input: the cursor IS the aim (mouse, lightgun or touch). Off-screen shots reload ----------
+const AIM = { x: innerWidth / 2, y: innerHeight * 0.55, down: false, out: false, fresh: false };
+const edge = (x, y) => x <= 1 || y <= 1 || x >= innerWidth - 2 || y >= innerHeight - 2;
+addEventListener('pointermove', e => { AIM.x = e.clientX; AIM.y = e.clientY; AIM.out = edge(e.clientX, e.clientY) });
+addEventListener('pointerdown', e => {
+  unlock(); AIM.x = e.clientX; AIM.y = e.clientY; AIM.out = edge(e.clientX, e.clientY);
+  if (G.state === 'cont' && e.button === 0 && !e.target.closest('.btn')) { doContinue(); return }
+  if (G.state !== 'play' || G.paused) return;
+  if (e.button === 2 || AIM.out) { startReload(); return }
+  if (e.button === 1 || e.button === 3 || e.button === 4) { throwNade(); e.preventDefault(); return }
+  if (e.button === 0) { AIM.down = true; AIM.fresh = true }
+});
+addEventListener('pointerup', e => { if (e.button === 0) AIM.down = false });
+addEventListener('pointercancel', () => AIM.down = false);
+document.addEventListener('mouseleave', () => { AIM.out = true });
+addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('auxclick', e => e.preventDefault());
+addEventListener('keydown', e => {
+  if (e.repeat) return; const k = e.key.toLowerCase();
+  if (k === 'escape' || k === 'p') { if (G.state === 'play') G.paused ? resume() : pause(); return }
+  if (G.state !== 'play' || G.paused) return;
+  if (k === 'r') startReload(); if (k === 'g' || k === 'q') throwNade();
+});
+addEventListener('blur', () => { AIM.down = false; if (G.state === 'play' && !G.paused && !G.bot) pause() });
+document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play' && !G.paused && !G.bot) pause() });
+
+// ---------- the view: a first-person camera on the rail, the gun in hand, a torch on the gun ----------
+const EYE = 1.62, VIEW = { x: 0, z: 0, tx: 0, tz: -1, lx: 0, ly: 1.4, lz: -10, bob: 0, kick: 0, fov: 60 };
+function fitFPS() { cam.near = 0.04; cam.far = 170; const a = innerWidth / innerHeight; cam.fov = clamp(56 * (1.78 / Math.max(1.2, a)) ** 0.45, 50, 72); VIEW.fov = cam.fov; cam.updateProjectionMatrix() }
+addEventListener('resize', fitFPS); fitFPS();
+const VM = new THREE.Group(), VMH = new THREE.Group(), VMG = {}; let vmSwap = 0, vmFlash = null;
+const FLASHT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,255,240,1)'); r.addColorStop(0.25, 'rgba(255,200,120,.85)'); r.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = r; g.beginPath();
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, rr = i % 2 ? 12 : 31; g.lineTo(32 + Math.cos(a) * rr, 32 + Math.sin(a) * rr) } g.fill(); return new THREE.CanvasTexture(c) })();
+function buildVM() {
+  S.add(cam); cam.add(VM); VM.add(VMH); VMH.rotation.y = Math.PI / 2;  // the guns are built barrel-along +X; this turns them to face -Z
+  const add = (k, o, len) => { if (!o) return; const g = o.g; g.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; m.renderOrder = 5 } });
+    const b = new THREE.Box3().setFromObject(g), L = b.max.x - b.min.x; if (L > 0) g.scale.multiplyScalar(len / L); g.visible = k === 'rifle'; VMH.add(g); VMG[k] = { g, tip: o.tip } };
+  add('rifle', rifleGroup(), 0.64);
+  for (const k of ['shotgun', 'hmg', 'mini']) if (GUNS[k]) add(k, prefitGroup(k), 0.6);
+  // a warm fill that only reaches the gun (2 m): the night street leaves a held gun black
+  const fill = new THREE.PointLight(0xffd2a0, 1.1, 2.2, 2); fill.position.set(0.25, 0.35, 0.25); VM.add(fill);
+  vmFlash = new THREE.Sprite(new THREE.SpriteMaterial({ map: FLASHT, color: 0xffd090, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false }));
+  vmFlash.renderOrder = 9; vmFlash.visible = false; vmFlash.userData.t = 0; VM.add(vmFlash);
+  VM.visible = !SET.lg;
+}
+const _ndc = new THREE.Vector2(), RC = new THREE.Raycaster(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), FWD = new THREE.Vector3(0, 0, -1);
+function aimDir(sx, sy, out) { _ndc.set(sx / innerWidth * 2 - 1, -(sy / innerHeight) * 2 + 1); RC.setFromCamera(_ndc, cam); return out.copy(RC.ray.direction) }
+function stepView(dt, rdt) {
+  // where the camera wants to look: along the rail when moving, at the beat when stopped
+  const st = G.stopNode, b = st && G.phase === 'stop' ? st.stop.beats[Math.max(0, G.beat)] : null;
+  let tx, tz; const ty = 1.35;
+  if (b) { tx = b.look[0]; tz = b.look[1] } else { tx = VIEW.x + VIEW.tx * 12; tz = VIEW.z + VIEW.tz * 12 }
+  const k = 1 - Math.exp(-rdt * (b ? 2.2 : 3.2)); VIEW.lx += (tx - VIEW.lx) * k; VIEW.ly += (ty - VIEW.ly) * k; VIEW.lz += (tz - VIEW.lz) * k;
+  // shake (trauma squared), recoil kick, a walking bob while the rail moves
+  CAM.trauma = Math.max(0, CAM.trauma - rdt * 1.6); const s = CAM.trauma * CAM.trauma, t = CLOCK.t * 31;
+  const sx = s * 0.16 * (Math.sin(t * 1.3) + Math.sin(t * 2.9) * 0.5), sy = s * 0.12 * Math.cos(t * 1.7);
+  const by = Math.sin(VIEW.bob * 2) * 0.035 * G.speedK, bx = Math.cos(VIEW.bob) * 0.025 * G.speedK;
+  VIEW.kick *= Math.exp(-rdt * 14);
+  cam.position.set(VIEW.x + bx + sx, EYE + by + sy + (P.dead ? -0.9 : 0), VIEW.z);
+  cam.lookAt(VIEW.lx, VIEW.ly + VIEW.kick * 0.5 + (P.dead ? -1.2 : 0), VIEW.lz);
+  cam.rotateZ(s * 0.03 * Math.sin(t * 2.3) + (P.dead ? 0.25 : 0));
+  // shot cam: slow motion and a punch-in
+  if (CAM.shot > 0) { CAM.shot -= rdt; if (CAM.shot <= 0) document.documentElement.classList.remove('shot') }
+  const f = VIEW.fov * (CAM.shot > 0 ? 0.86 : 1); if (Math.abs(cam.fov - f) > 0.05) { cam.fov += (f - cam.fov) * (1 - Math.exp(-rdt * 10)); cam.updateProjectionMatrix() }
+  cam.updateMatrixWorld();
+  CAM.x = VIEW.x; CAM.z = VIEW.z;  // sound positions are heard from here
+  // the gun points at the cursor
+  aimDir(AIM.x, AIM.y, _d); _p.copy(_d).transformDirection(cam.matrixWorldInverse);
+  _q.setFromUnitVectors(FWD, _p); VM.quaternion.slerp(_q, 1 - Math.exp(-rdt * 18));
+  vmSwap = Math.max(0, vmSwap - rdt);
+  const rl = GS.rel > 0 ? Math.sin(Math.min(1, 1 - GS.rel / GUN.rifle.reload) * Math.PI) : 0;
+  VM.position.set(0.17 + bx * 0.4, -0.165 - vmSwap * 0.9 - rl * 0.14 + by * 0.4, -0.2 + VIEW.kick * 0.05);
+  VMH.rotation.z = rl * 0.7; VMH.rotation.x = -rl * 0.5;
+  if (vmFlash.visible && (vmFlash.userData.t -= rdt) <= 0) vmFlash.visible = false;
+  // the torch rides the gun and lights where you aim
+  const tch = W.torch; if (tch) { tch.position.set(cam.position.x, cam.position.y - 0.25, cam.position.z); tch.target.position.copy(cam.position).addScaledVector(_d, 18); tch.target.updateMatrixWorld(); tch.visible = !P.dead }
+}
+function muzzleWorld(out) { const v = VMG[GS.w]; if (!v || !VM.visible) return out.copy(cam.position).addScaledVector(_d, 0.6).setY(cam.position.y - 0.2); v.tip.updateMatrixWorld(true); return v.tip.getWorldPosition(out) }
+
+// ---------- shooting: hitscan from the camera through the cursor; generous bodies, a light aim assist ----------
+const _o = new THREE.Vector3(), _dir = new THREE.Vector3(), _mz = new THREE.Vector3(), _sp = new THREE.Vector3();
+function bodyHit(e, o, d) {
+  if (!e.alive) return null; const r = e.r * 1.45 + 0.16, h = e.type === 'boss' ? 3.2 : 1.78;
+  const hx = d.x, hz = d.z, a = hx * hx + hz * hz; if (a < 1e-8) return null;
+  const rx = e.x - o.x, rz = e.z - o.z, t = (rx * hx + rz * hz) / a; if (t < 0.3) return null;
+  const cx = o.x + hx * t - e.x, cz = o.z + hz * t - e.z, dd = Math.hypot(cx, cz); if (dd > r) return null;
+  const tin = t - Math.sqrt(Math.max(0, r * r - dd * dd) / a), y = o.y + d.y * t; if (y < 0.05 || y > h + 0.12) return null;
+  return { e, t: Math.max(0.3, tin), y, head: y > h * 0.8 };
+}
+function assist(sx, sy) {  // the nearest chest on screen within a small ring of the cursor (bigger in Lightgun Mode)
+  const R2 = (SET.lg ? 58 : 38) ** 2; let best = null, bd = R2;
+  for (const e of EN) { if (!e.alive) continue; for (const yy of [1.15, e.type === 'boss' ? 2.6 : 1.55]) { _sp.set(e.x, yy, e.z).project(cam); if (_sp.z > 1) continue;
+    const px = (_sp.x + 1) / 2 * innerWidth, py = (1 - _sp.y) / 2 * innerHeight, q = (px - sx) ** 2 + (py - sy) ** 2; if (q < bd) { bd = q; best = { e, y: yy } } } }
+  return best;
+}
+function fire() {
+  const g = GUN[GS.w], n = g.pellets || 1; G.shots++; let any = false;
+  muzzleWorld(_mz);
+  for (let i = 0; i < n; i++) {
+    aimDir(AIM.x, AIM.y, _dir); _o.copy(cam.position);
+    const sp = g.spread * (n === 1 ? 1 : 1.6); if (sp) { _dir.x += rnd(-sp, sp); _dir.y += rnd(-sp, sp) * 0.7; _dir.z += rnd(-sp, sp); _dir.normalize() }
+    if (scan(_o, _dir, g, i === 0)) any = true;
+  }
+  if (!any && n === 1) { const a = assist(AIM.x, AIM.y); if (a) { _dir.set(a.e.x, a.y, a.e.z).sub(cam.position).normalize(); if (scan(cam.position, _dir, g, false)) any = true } }
+  if (any) { G.hits++; G.chain++; G.chainT = 2.6; xh('hit') }
+  // feel: the recorded shot, flash, light, kick, shake
+  if (GS.w === 'rifle') gunshot(false); else heavyShot(GS.w);
+  if (VM.visible) { vmFlash.visible = true; vmFlash.userData.t = 0.045; vmFlash.material.rotation = rnd(0, 6.28); vmFlash.scale.setScalar(GS.w === 'shotgun' ? 0.42 : 0.3);
+    const v = VMG[GS.w]; if (v) { v.tip.updateMatrixWorld(true); vmFlash.position.copy(VM.worldToLocal(v.tip.getWorldPosition(_p))) } }
+  muzzleLight(_mz.x, _mz.y - 1.6, _mz.z);
+  VIEW.kick += g.kick * 0.16; shake(g.shake);
+  if (Math.random() < 0.5) snd('shell', { vol: 0.18, delay: 0.25, gap: 0.08 });
+}
+// one ray: zombies first, unless a prop, wall or the street is closer; returns true when a zombie took it
+function scan(o, d, g, tracerOn) {
+  const hits = []; for (const e of EN) { const h = bodyHit(e, o, d); if (h) hits.push(h) } hits.sort((a, b) => a.t - b.t);
+  // what stops the round: cover, cars, barrels and walls (2D boxes with a height), else the street
+  let stopT = 80, prop = null; const hl = Math.hypot(d.x, d.z);
+  if (hl > 1e-4) { const c = rayCover(o.x, o.z, d.x / hl, d.z / hl, 80, 0.05); if (c) { const tp = c.t / hl, yy = o.y + d.y * tp; if (yy <= c.box.h + 0.05) { stopT = tp; prop = c.box } } }
+  if (d.y < 0) { const tg = -o.y / d.y; if (tg < stopT) { stopT = tg; prop = null } }
+  // pickups lying on the street: shoot them to take them
+  for (const p of PICK) { const tp = (p.x - o.x) * d.x + (0.55 - o.y) * d.y + (p.z - o.z) * d.z; if (tp < 0.5 || tp > stopT + 0.5 || p.t > p.life) continue;
+    const q = Math.hypot(o.x + d.x * tp - p.x, o.y + d.y * tp - 0.55, o.z + d.z * tp - p.z); if (q < (p.kind === 'gun' ? 1.05 : 0.8)) { collect(p); return true } }
+  let left = (g.pierce || 0) + 1, hitAny = false, endT = stopT;
+  for (const h of hits) { if (h.t > stopT || left <= 0) break; left--; hitAny = true; endT = h.t;
+    const e = h.e, dx = d.x / (hl || 1), dz = d.z / (hl || 1), boss = e.type === 'boss';
+    G.lastHS = h.head && !boss; damage(e, g.dmg * (h.head ? (boss ? 1.6 : 3) : 1), dx, dz, GS.w === 'shotgun' ? 1.6 : 1); G.lastHS = false;
+    if (h.head && !boss) sparks(o.x + d.x * h.t, h.y, o.z + d.z * h.t, 3, [0.5, 0.05, 0.03], 4) }
+  if (left > 0 && stopT < 80) {  // the round reached a surface
+    const x = o.x + d.x * stopT, y = o.y + d.y * stopT, z = o.z + d.z * stopT; endT = stopT;
+    if (prop && prop.obj) { hurtProp(prop.obj, g.dmg * 0.8, false, { blast }); sparks(x, y, z, 4, [1, 0.8, 0.45], 6); impact('car', x, z) }
+    else if (prop) { sparks(x, y, z, 3, [0.9, 0.85, 0.7], 5); dust(x, z, -d.x, -d.z); impact('stone', x, z) }
+    else { dust(x, z, -d.x, -d.z); if (Math.random() < 0.4) impact('stone', x, z) }
+  }
+  if (tracerOn && Math.random() < 0.55) { const t = Math.min(endT, 60); FX.lines.add({ A: [_mz.x, _mz.y, _mz.z], B: [o.x + d.x * t, o.y + d.y * t, o.z + d.z * t], life: 0.04, w: 0.035, c: [1, 0.85, 0.55], slide: true }) }
+  return hitAny;
+}
+function collect(p) {
+  p.t = p.life + 1;  // stepPickups removes it this frame
+  if (p.kind === 'gun') giveHeavy(p.w);
+  else if (p.kind === 'health') { P.hp = Math.min(P.max, P.hp + 35); G.hpDirty = true; banner('Health', '+35'); snd('ping', { vol: 0.7 }) }
+  else if (p.kind === 'frag') { P.frags = Math.min(9, P.frags + 1); hudAmmo(); banner('Grenade', '+1'); snd('ping', { vol: 0.7 }) }
+  popAt(p.x, 0.9, p.z, '+250', 'big'); addScore(250);
+}
+function startReload() { if (GS.w !== 'rifle' || GS.rel > 0 || GS.mag === GUN.rifle.mag) return; GS.rel = GUN.rifle.reload; snd('reload', { vol: 0.8 }); hudAmmo() }
+function stepGun(dt) {
+  GS.cd -= dt;
+  if (GS.rel > 0) { GS.rel -= dt; if (GS.rel <= 0) { GS.rel = 0; GS.mag = GUN.rifle.mag; snd('rack', { vol: 0.6 }); hudAmmo() } }
+  const want = AIM.down || G.botFire;
+  if (want && !P.dead && GS.cd <= 0 && GS.rel <= 0 && vmSwap < 0.15) {
+    if (GS.w === 'rifle' && GS.mag <= 0) { if (AIM.fresh) snd('click', { vol: 0.6, gap: 0.2 }); startReload() }  // easy mode: an empty trigger pull reloads
+    else { fire(); GS.cd = GUN[GS.w].cd; if (GS.w === 'rifle') GS.mag--; else if (--GS.ammo <= 0) { setGun('rifle'); banner('Rifle', 'Heavy Gun Empty') } hudAmmo() }
+  }
+  AIM.fresh = false;
+}
+// grenades: thrown at the cursor, burst on landing
+const NADES = [];
+function throwNade() {
+  if (P.frags <= 0 || P.dead) return; aimDir(AIM.x, AIM.y, _dir); let t = _dir.y < -0.02 ? -EYE / _dir.y : 20; t = clamp(t, 4, 22);
+  const tx = cam.position.x + _dir.x * t, tz = cam.position.z + _dir.z * t; P.frags--; hudAmmo(); snd('pin', { vol: 0.7 }); snd('swish', { vol: 0.6, delay: 0.1 });
+  const m = PK.frag ? PK.frag.clone(true) : new THREE.Mesh(new THREE.SphereGeometry(0.08), new THREE.MeshStandardMaterial({ color: 0x334033 })); S.add(m);
+  NADES.push({ m, ax: cam.position.x + _dir.x * 0.6, ay: EYE - 0.25, az: cam.position.z + _dir.z * 0.6, tx, tz, t: 0, T: 0.25 + t * 0.03 });
+}
+function stepNades(dt) { for (let i = NADES.length - 1; i >= 0; i--) { const n = NADES[i]; n.t += dt; const k = Math.min(1, n.t / n.T);
+  n.m.position.set(n.ax + (n.tx - n.ax) * k, n.ay * (1 - k) + Math.sin(k * Math.PI) * 1.2, n.az + (n.tz - n.az) * k); n.m.rotation.x += dt * 12;
+  if (k >= 1) { S.remove(n.m); NADES.splice(i, 1); explosion(n.tx, n.tz, 1.1); blast(n.tx, n.tz, 5, 260); shake(0.35); hitStop(0.05) } } }
+// one blast for everything: zombies, you (barely), cars and barrels (chain reactions)
+function blast(x, z, r, dmg, skip = null, carChain = false, enemyFire = false) {
+  let killed = 0;
+  if (!enemyFire) for (const e of EN) { if (!e.alive) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < r + e.r) { const k = 1 - d / (r + e.r); damage(e, dmg * (0.35 + 0.65 * k), (e.x - x) / (d || 1), (e.z - z) / (d || 1), 3, true); if (!e.alive) killed++ } }
+  const pd = Math.hypot(P.x - x, P.z - z); if (pd < r * 0.55) hurtPlayer((enemyFire ? dmg : dmg * 0.08) * (1 - pd / r), (P.x - x) / (pd || 1), (P.z - z) / (pd || 1));
+  blastProps(x, z, r, dmg, { blast }, skip);
+  if (killed >= 3 && CLOCK.t > (G.scT || 0)) { shotCam(x, z, 0.5); G.scT = CLOCK.t + 4 }
+}
+
+// ---------- score, combo, popups ----------
+const mult = () => Math.min(8, 1 + Math.floor(G.chain / 8));
+function addScore(n) { G.score += n; G.scoreDirty = true }
+setHooks({
+  onKill(e, bl) { G.kills++; const m = mult(), hsk = G.lastHS; if (hsk) G.hs++;
+    const pts = Math.round((e.D.score || 10) * 10 * (hsk ? 1.5 : 1) * (bl ? 1.25 : 1)) * m; addScore(pts);
+    popAt(e.x, e.type === 'boss' ? 3.4 : 1.9, e.z, hsk ? 'Headshot' : '+' + pts, hsk ? 'hs' : ''); xh('kill');
+    if (e.type === 'boss') { G.boss = null; $('boss').classList.remove('on'); shotCam(e.x, e.z, 1.3); explosion(e.x, e.z, 1.6); later(0.35, () => explosion(e.x + 1.4, e.z - 1, 1.1)); addScore(10000) } },
+  onPlayerHit(dmg) { P.hp += dmg * 0.45; P.inv = 0.7; G.taken += dmg * 0.55; G.stopTaken += dmg; const h = $('hurt'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); G.hpDirty = true },
+  onPlayerDown() { later(1.3, () => { if (G.state === 'play') contScreen() }) },
+  onGun(name) { const k = Object.keys(GUN).find(k => GUN[k].name === name); if (k) giveHeavy(k) },
+  horde() {},
+  blast
+});
+function popAt(x, y, z, text, cls = '') { _sp.set(x, y, z).project(cam); if (_sp.z > 1) return; const d = document.createElement('div'); d.className = 'pop ' + cls; d.textContent = text;
+  d.style.left = ((_sp.x + 1) / 2 * innerWidth) + 'px'; d.style.top = ((1 - _sp.y) / 2 * innerHeight) + 'px'; document.body.appendChild(d); setTimeout(() => d.remove(), 850) }
+let xhT = 0; function xh(c) { const el = $('xh'); el.classList.remove('hit', 'kill'); el.classList.add(c); xhT = c === 'kill' ? 0.16 : 0.07 }
+
+// ---------- the director: the rail moves, stops, and each stop runs its beats ----------
+const _r = {};
+function spawnPoint(b) {
+  const lx = b.look[0] - VIEW.x, lz = b.look[1] - VIEW.z, base = Math.atan2(lx, lz);
+  for (let i = 0; i < 40; i++) { const a = base + rnd(-0.62, 0.62) * (b.horde ? 0.6 : 1), d = rnd(b.d[0], b.d[1]), x = VIEW.x + Math.sin(a) * d, z = VIEW.z + Math.cos(a) * d;
+    if (Math.abs(x) > 38.5 || Math.abs(z) > 38.5 || blocked(x, z) || !freeOfBld(x, z, 0.8)) continue; return [x, z] }
+  return null;
+}
+function cullBehind() {  // zombies left far behind the rail are dropped quietly (no score)
+  for (const e of EN) { if (!e.alive) continue; const dx = e.x - VIEW.x, dz = e.z - VIEW.z, d = Math.hypot(dx, dz); if (d > 13 && (dx * VIEW.tx + dz * VIEW.tz) < -4 || d > 46) { e.alive = false; e.dead = 6; e.c.root.visible = false } }
+}
+function startBeat(i) {
+  const b = G.stopNode.stop.beats[i]; G.beat = i; G.q = []; G.beatT = b.horde ? 2.2 : 1.1;
+  for (const [t, n] of b.waves) for (let k = 0; k < n; k++) G.q.push(t); if (!b.horde) G.q.sort(() => Math.random() - 0.5);
+  if (b.crate) later(0.6, () => { const a = Math.atan2(b.look[0] - VIEW.x, b.look[1] - VIEW.z) + rnd(-0.3, 0.3); dropGun(VIEW.x + Math.sin(a) * 7.5, VIEW.z + Math.cos(a) * 7.5, b.crate) });
+  if (b.boss) later(1.2, () => { const p = spawnPoint({ look: b.look, d: [16, 20] }) || [b.look[0], b.look[1] + 18]; const e = spawn('boss', p[0], p[1]); e.hp = e.max = 2800; G.boss = e; $('boss').classList.add('on'); music('boss'); banner('The Marauder', 'Aim For The Head'); shake(0.4) });
+  if (b.horde) { banner('Here They Come', 'Hold The Trigger'); snd('roar', { vol: 0.8 }) }
+}
+function startStop(ni) {
+  G.stopNode = ROUTE[ni]; G.phase = 'stop'; G.stop = STOPS.indexOf(ni); G.stopTaken = 0; cullBehind();
+  $('stL').textContent = 'Stop ' + (G.stop + 1) + ' Of ' + STOPS.length; $('st').textContent = G.stopNode.stop.name;
+  banner(G.stopNode.stop.name, 'Stop ' + (G.stop + 1)); post(G.stopNode.stop.name); startBeat(0);
+}
+// fair fights: a zombie that works round beside or behind the camera slides back round to the front (you can't shoot what you can't see)
+function frontOnly(dt) { const fx = cam.matrixWorld.elements[8] * -1, fz = cam.matrixWorld.elements[10] * -1, fl = Math.hypot(fx, fz) || 1, ux = fx / fl, uz = fz / fl;
+  for (const e of EN) { if (!e.alive || e.type === 'boss') continue; const dx = e.x - VIEW.x, dz = e.z - VIEW.z, d = Math.hypot(dx, dz); if (d > 4.5 || d < 0.01) continue;
+    const dot = (dx * ux + dz * uz) / d; if (dot > 0.62) continue;
+    const a = Math.atan2(dx, dz), want = Math.atan2(ux, uz); let da = want - a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+    const na = a + Math.sign(da) * Math.min(Math.abs(da), dt * 3.2), r = Math.max(d, 2.2); e.x = VIEW.x + Math.sin(na) * r; e.z = VIEW.z + Math.cos(na) * r } }
+function nearAlive() { let n = 0; for (const e of EN) if (e.alive && Math.hypot(e.x - VIEW.x, e.z - VIEW.z) < 48) n++; return n }
+function stepDirector(dt) {
+  if (G.phase === 'move') {
+    const next = ROUTE[STOPS[G.stop + 1]], goal = next ? next.s : ROUTE_LEN;  // the next stop by index (a distance test skipped a stop when the rail ended within 1 cm of it)
+    const left = goal - G.s, sp = 5.2 * clamp(Math.min(left / 3.5, (CLOCK.t - G.moveT0) / 0.9), 0.18, 1); G.speedK = sp / 5.2;
+    G.s = Math.min(goal, G.s + sp * dt); VIEW.bob += dt * sp * 1.5;
+    // an ambush now and then on the way
+    if ((G.ambT -= dt) <= 0 && alive() < 4) { G.ambT = rnd(2.2, 3.4); const p = spawnPoint({ look: [VIEW.x + VIEW.tx * 20, VIEW.z + VIEW.tz * 20], d: [12, 17] }); if (p) spawn(Math.random() < 0.3 ? 'runner' : 'walker', p[0], p[1]) }
+    if (G.s >= goal - 0.001) { if (next) startStop(ROUTE.indexOf(next)); else win() }
+  } else if (G.phase === 'stop') {
+    G.speedK = Math.max(0, G.speedK - dt * 2);
+    const b = G.stopNode.stop.beats[G.beat]; G.beatT -= dt;
+    if (G.beatT <= 0 && G.q.length) { const cap = b.horde ? 150 : 14;
+      if (alive() < cap && (G.spT -= dt) <= 0) { const t = G.q.shift(), p = spawnPoint(b); if (p) spawn(t, p[0], p[1]); else G.q.unshift(t); G.spT = t === 'horde' ? 0.05 : rnd(0.3, 0.75) } }
+    if (G.beatT <= 0 && !G.q.length && nearAlive() === 0 && !G.boss) {
+      if (G.beat + 1 < G.stopNode.stop.beats.length) startBeat(G.beat + 1);
+      else { const bonus = 1000 * (G.stop + 1) + (G.stopTaken === 0 ? 2000 : 0); addScore(bonus); banner(G.stopTaken === 0 ? 'Flawless' : 'Clear', '+' + bonus.toLocaleString()); snd('radio', { vol: 0.5 });
+        if (G.stop === STOPS.length - 1) { G.phase = 'done'; later(1.8, win) } else { G.phase = 'move'; G.moveT0 = CLOCK.t; G.ambT = 2.5; G.stopNode = null; music('fight') } }
+    }
+  }
+  routeAt(G.s, _r); VIEW.x = _r.x; VIEW.z = _r.z; VIEW.tx += (_r.tx - VIEW.tx) * Math.min(1, dt * 4); VIEW.tz += (_r.tz - VIEW.tz) * Math.min(1, dt * 4);
+  P.x = VIEW.x; P.z = VIEW.z; P.vx = P.vz = 0;
+}
+
+// ---------- states ----------
+function banner(t, s = '') { $('msgT').textContent = t; $('msgS').textContent = s; const m = $('msg'); m.classList.remove('on'); void m.offsetWidth; m.classList.add('on') }
+const post = cap => { if (SHOWCASE) try { parent.postMessage({ jssCap: cap }, '*') } catch (e) {} };
+export function start() {
+  clearEnemies(); clearPickups(); clearFX(); clearLater(); if (resetBarrels) resetBarrels(); for (const n of NADES) S.remove(n.m); NADES.length = 0;
+  resetPlayer(ROUTE[0].p[0], ROUTE[0].p[1]); P.c.root.visible = false; P.max = 100; P.hp = 100; P.frags = 3;
+  Object.assign(G, { state: 'play', score: 0, chain: 0, chainT: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, conts: 0, stop: -1, beat: -1, phase: 'move', s: 0, q: [], spT: 0, ambT: 3, taken: 0, stopTaken: 0, boss: null, paused: false, t0: CLOCK.t, moveT0: CLOCK.t, speedK: 0, stopNode: null, scoreDirty: true, hpDirty: true });
+  routeAt(0, _r); VIEW.x = _r.x; VIEW.z = _r.z; VIEW.tx = _r.tx; VIEW.tz = _r.tz; VIEW.lx = VIEW.x + _r.tx * 12; VIEW.ly = 1.35; VIEW.lz = VIEW.z + _r.tz * 12;
+  $('stL').textContent = 'Hollis & 9th'; $('st').textContent = 'Night'; setGun('rifle'); for (const id of ['title', 'end', 'cont', 'pause']) $(id).classList.remove('on'); $('boss').classList.remove('on');
+  $('hud').classList.add('on'); document.body.classList.add('play'); ambience(true); music('fight'); banner('Dead Aim', 'Get Ready'); post('Hollis & 9th, Night');
+  document.documentElement.classList.remove('sc-wait'); hud(true);
+}
+function contScreen() { G.state = 'cont'; G.contT = 9.99; AIM.down = false; $('cont').classList.add('on'); document.body.classList.remove('play'); if (G.bot) later(1.5, doContinue) }
+function doContinue() { if (G.state !== 'cont') return; G.conts++; G.score = Math.floor(G.score * 0.5); $('cont').classList.remove('on'); document.body.classList.add('play'); G.state = 'play';
+  P.dead = false; P.hp = P.max; P.inv = 2.5; G.hpDirty = G.scoreDirty = true; for (const e of EN) if (e.alive && Math.hypot(e.x - P.x, e.z - P.z) < 5 && e.type !== 'boss') damage(e, 999, e.x - P.x, e.z - P.z, 4, true);
+  explosion(P.x + VIEW.tx * 3, P.z + VIEW.tz * 3, 0.4, { debris: false }); banner('Back In', 'Score Halved') }
+function endScreen(won) {
+  G.state = 'end'; document.body.classList.remove('play'); $('hud').classList.remove('on'); $('cont').classList.remove('on'); AIM.down = false; ambience(false); music(null);
+  const acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0, secs = Math.round(CLOCK.t - G.t0);
+  $('eH').textContent = won ? 'Block Cleared' : 'Game Over'; $('eT').textContent = 'Final Score ' + G.score.toLocaleString();
+  $('eS').innerHTML = [['Kills', G.kills], ['Headshots', G.hs], ['Accuracy', acc + '%'], ['Best Combo', 'X' + G.maxMult], ['Continues', G.conts], ['Time', Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0')]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  $('end').classList.add('on'); post(won ? 'Block Cleared' : 'Game Over'); if (G.bot && SHOWCASE) later(5, start);
+  try { const b = +localStorage.getItem('da_best') || 0; if (G.score > b) localStorage.setItem('da_best', G.score) } catch (e) {}
+}
+function win() { if (G.state === 'play') endScreen(true) }
+export function pause() { if (G.state !== 'play') return; G.paused = true; AIM.down = false; $('pause').classList.add('on'); document.body.classList.remove('play'); pauseAudio(true); document.documentElement.classList.add('paused') }
+export function resume() { G.paused = false; $('pause').classList.remove('on'); document.body.classList.add('play'); pauseAudio(false); document.documentElement.classList.remove('paused'); last = performance.now() }
+function toTitle() { G.state = 'title'; G.paused = false; clearEnemies(); clearPickups(); ['pause', 'end', 'cont'].forEach(i => $(i).classList.remove('on')); $('hud').classList.remove('on'); document.body.classList.remove('play'); ambience(false); music(null); pauseAudio(false); $('title').classList.add('on') }
+
+// ---------- HUD ----------
+let hudN = 0;
+function hudAmmo() { const am = $('am'); if (GS.w === 'rifle') { am.textContent = GS.rel > 0 ? '--' : GS.mag; $('amw').classList.toggle('empty', GS.mag === 0) } else { am.textContent = GS.ammo; $('amw').classList.remove('empty') }
+  $('wn').textContent = GUN[GS.w].name; $('gn').textContent = P.frags; $('rl').classList.toggle('on', GS.w === 'rifle' && GS.mag === 0 && GS.rel <= 0) }
+function hud(force) {
+  if (G.scoreDirty || force) { $('sc').textContent = G.score.toLocaleString(); G.scoreDirty = false }
+  const m = mult(); if (m > G.maxMult) G.maxMult = m; $('cb').textContent = 'X' + m + ' Combo'; $('cb').classList.toggle('on', m >= 2); $('cbar').firstChild.style.width = (G.chainT / 2.6 * 100) + '%';
+  if (G.hpDirty || force || (hudN & 7) === 0) { const n = Math.ceil(Math.max(0, P.hp) / 10), el = $('hpb'); if (el.children.length !== 10) el.innerHTML = '<i></i>'.repeat(10); for (let i = 0; i < 10; i++) el.children[i].classList.toggle('x', i >= n);
+    $('hpw').classList.toggle('lowhp', P.hp <= 30); $('low').classList.toggle('on', P.hp > 0 && P.hp <= 30); G.hpDirty = false }
+  if (G.boss) $('bossI').style.width = Math.max(0, G.boss.hp / G.boss.max * 100) + '%';
+  if (force) hudAmmo();
+}
+function stepXH(dt) { const el = $('xh'); el.style.transform = `translate(${AIM.x}px,${AIM.y}px)`; if (xhT > 0 && (xhT -= dt) <= 0) el.classList.remove('hit', 'kill') }
+
+// ---------- the showcase bot: aims at the nearest zombie on screen and holds the trigger ----------
+function stepBot(dt) {
+  let best = null, bd = 1e9; for (const e of EN) { if (!e.alive) continue; _sp.set(e.x, e.type === 'boss' ? 2.4 : 1.45, e.z).project(cam); if (_sp.z > 1 || Math.abs(_sp.x) > 0.95 || Math.abs(_sp.y) > 0.95) continue; const d = Math.hypot(e.x - VIEW.x, e.z - VIEW.z); if (d < bd) { bd = d; best = _sp.clone() } }
+  for (const p of PICK) if (p.kind === 'gun' && p.t < p.life) { _sp.set(p.x, 0.6, p.z).project(cam); if (_sp.z < 1 && Math.abs(_sp.x) < 0.9 && Math.abs(_sp.y) < 0.9) { best = _sp.clone(); break } }
+  if (!best) { G.botFire = false; AIM.x += (innerWidth / 2 - AIM.x) * dt * 2; AIM.y += (innerHeight * 0.55 - AIM.y) * dt * 2; return }
+  const tx = (best.x + 1) / 2 * innerWidth, ty = (1 - best.y) / 2 * innerHeight, k = 1 - Math.exp(-dt * 9); AIM.x += (tx - AIM.x) * k; AIM.y += (ty - AIM.y) * k;
+  G.botFire = Math.hypot(tx - AIM.x, ty - AIM.y) < 40;
+  if (P.frags > 0 && alive() > 14 && Math.random() < dt * 0.4) throwNade();
+}
+
+// ---------- the frame ----------
+let last = performance.now(), perfT = 0, perfN = 0;
+function tick(rdt, doDraw = true) {
+  CLOCK.f = (CLOCK.f || 0) + 1;
+  let dt = Math.min(0.05, rdt); if (CAM.stop > 0) { CAM.stop -= dt; dt *= 0.08 } const sdt = dt * timeScale();
+  CLOCK.t += sdt; stepLater(); beginFX();
+  if (G.state === 'play') {
+    stepDirector(sdt);
+    if ((CLOCK.f & 7) === 0) flow(P.x, P.z);
+    stepView(sdt, rdt); if (G.bot) stepBot(rdt); stepGun(sdt); stepNades(sdt);
+    frontOnly(sdt); stepEnemies(dt, sdt); stepPickups(sdt);
+    if ((G.chainT -= sdt) <= 0) { G.chainT = 0; G.chain = 0 }
+    if (++hudN % 3 === 0) hud();
+    if (P.inv > 0) P.inv -= sdt;
+  } else if (G.state === 'cont') { stepView(sdt, rdt); G.contT -= rdt; $('cN').textContent = Math.max(0, Math.floor(G.contT)); if (G.contT <= 0) endScreen(false) }
+  else { G.speedK = 0; stepTitleCam() }
+  drawHorde(sdt); stepProps(sdt); stepWorld(sdt, VIEW.x + VIEW.tx * 10, VIEW.z + VIEW.tz * 10); stepFX(sdt);
+  if (G.state === 'play') stepAmbience(sdt, W.fires, [-25, -25]);
+  FX.blobs.begin(); for (const e of EN) if (e.alive || e.dead < 3) FX.blobs.put(e.x, e.z, e.type === 'boss' ? 3.4 : 1.2); FX.blobs.end();
+  stepXH(rdt);
+  if (doDraw) draw();
+}
+// the title screen: a slow look down Hollis Street
+function stepTitleCam() { const t = CLOCK.t * 0.05; VIEW.x = 2.8 + Math.sin(t) * 0.8; VIEW.z = 31; VIEW.tx = 0; VIEW.tz = -1;
+  cam.position.set(VIEW.x, EYE + 0.4, VIEW.z); cam.lookAt(Math.sin(t * 0.7) * 4, 1.6, 0); cam.updateMatrixWorld(); CAM.x = VIEW.x; CAM.z = VIEW.z; VM.visible = false;
+  const tch = W.torch; if (tch) tch.visible = false }
+function frame(now) { requestAnimationFrame(frame); if (G.manual) return; const raw = (now - last) / 1000; last = now; if (G.paused) return;
+  const n = Math.min(4, Math.max(1, Math.ceil(raw / (1 / 30) - 0.01))), st = Math.min(raw, 4 / 30) / n; for (let i = 0; i < n; i++) tick(st, i === n - 1);
+  if (G.state === 'play') { VM.visible = !SET.lg && !P.dead; perfT += raw; perfN++; if (perfT > 3) { if (perfT / perfN > 1 / 45) lowerRes(); perfT = perfN = 0 } } }
+
+// ---------- title buttons and settings ----------
+function applySet() { document.documentElement.classList.toggle('lg', SET.lg); document.documentElement.classList.toggle('noxh', !SET.xh);
+  $('bLG').textContent = 'Lightgun Mode: ' + (SET.lg ? 'On' : 'Off'); $('bXH').textContent = 'Crosshair: ' + (SET.xh ? 'On' : 'Off');
+  try { localStorage.setItem('da_lg', SET.lg ? '1' : '0'); localStorage.setItem('da_xh', SET.xh ? '1' : '0') } catch (e) {} }
+$('bLG').onclick = () => { SET.lg = !SET.lg; SET.xh = !SET.lg; applySet() };
+$('bXH').onclick = () => { SET.xh = !SET.xh; applySet() };
+$('bPlay').onclick = () => { unlock(); start() };
+$('bAgain').onclick = start; $('bMenu').onclick = toTitle; $('bCont').onclick = doContinue;
+$('pResume').onclick = resume; $('pRestart').onclick = () => { resume(); start() }; $('pQuit').onclick = toTitle;
+$('bNew').onclick = () => $('changes').classList.toggle('on');
+$('changes').innerHTML = "<h3>What's New</h3>" + CHANGES.map(c => `<h4>${c[0]}</h4><ul>${c.slice(1).map(x => `<li>${x}</li>`).join('')}</ul>`).join('') + '<button class="btn g" id="cClose">Close</button>';
+$('changes').addEventListener('click', e => { if (e.target.id === 'cClose') $('changes').classList.remove('on') });
+$('ver').textContent = 'v' + VERSION; applySet();
+
+// ---------- boot ----------
+(async () => {
+  W.R = R; LOAD.onProg = k => $('ld').textContent = 'Loading ' + Math.round(k * 100) + '%';
+  S.fog.density = 0.016;  // street level sees much further than the top-down camera did: a thicker night haze hides the block's edge
+  initFX(); lights();
+  await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde()]);
+  unifyWorld(S); bakeLamps(); bakeLamps([0, 0]);
+  makePlayer(); W.P = P; W.EN = EN; P.c.root.visible = false; buildVM();
+  warmPools({ worker: 11, officer: 11, cop: 9, runner: 12, boss: 1 });
+  dropGun(0, -60); explosion(0, -60, 0.1, { loud: false });
+  for (const v of Object.values(VMG)) v.g.visible = true; vmFlash.visible = true;
+  cam.position.set(2.8, EYE, 30); cam.lookAt(0, 1.4, 0); cam.updateMatrixWorld();
+  R.compile(S, cam); draw();
+  unwarm(); clearFX(); clearPickups(); for (const [k, v] of Object.entries(VMG)) v.g.visible = k === 'rifle'; vmFlash.visible = false;
+  $('ld').style.display = 'none'; $('bPlay').style.display = 'inline-block'; G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
+  if (SHOWCASE) start();
+})().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup · Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
+
+// ---------- test hook ----------
+window.__da = { G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, ROUTE, PICK, start, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, giveHeavy, throwNade, startReload,
+  manual(on) { G.manual = on }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight } };

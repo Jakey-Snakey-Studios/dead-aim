@@ -1,0 +1,106 @@
+// Major Invasion core: renderer, scene, camera, device tier, loaders, timers, small helpers.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+export { THREE };
+
+export const $ = id => document.getElementById(id);
+// ?tier=touch|phone|desktop forces a device tier (testing the iPad budget on a laptop); ?pr= forces the pixel ratio
+const Q = new URLSearchParams(location.search), TIER = Q.get('tier');
+export const TOUCH = TIER ? TIER !== 'desktop' : matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+export const PHONE = TIER ? TIER === 'phone' : TOUCH && Math.min(screen.width, screen.height) <= 500;
+export const SHOWCASE = /showcase/.test(location.hash);
+document.documentElement.classList.toggle('touch', TOUCH);
+export const rnd = (a, b) => a + Math.random() * (b - a);
+export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+export const ARENA = 40;
+
+// ---------- renderer ----------
+export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH, powerPreference: 'high-performance' });
+export let PR = +Q.get('pr') || Math.min(devicePixelRatio, 1.25); // one sharpness rule for every device
+const PR_MIN = TOUCH ? 0.85 : 1.0;
+R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
+// One light stack on every device (Dead Man's Hand recipe): AgX tone mapping, exponential fog, PMREM environment,
+// a warm sodium key and a cold blue hemisphere fill. No desktop-only post look.
+R.toneMapping = THREE.AgXToneMapping; R.toneMappingExposure = 1.22; // 0.22.0: brighter night (0.17.0 read as dark blue on dark blue)
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; // one shadow setup on every device (studio rule: unified shadow quality)
+export const S = new THREE.Scene();
+S.background = new THREE.Color(0x070b12); S.fog = new THREE.FogExp2(0x070b12, 0.0065); // 0.30.0: darker night, lit by the street lights
+export const cam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 1, 200);
+export const draw = () => R.render(S, cam);
+export function fitView() {
+  R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight;
+  // keep about 34 m of street across the short axis whatever the screen shape
+  cam.fov = clamp(27 * (1.5 / Math.max(1.2, cam.aspect)) ** 0.35, 22, 33); // 0.22.0: higher and narrower (less lean on tall props)
+  cam.updateProjectionMatrix();
+}
+addEventListener('resize', fitView); fitView();
+// last resort only: the cost is cut elsewhere first, and it never drops below a sharp floor
+export function lowerRes() { if (PR > PR_MIN) { PR = Math.max(PR_MIN, PR - 0.15); R.setPixelRatio(PR) } }
+
+// ---------- game clock timers (never setTimeout for gameplay) ----------
+export const CLOCK = { t: 0 };
+const LATER = [];
+export const later = (dt, fn) => LATER.push({ at: CLOCK.t + dt, fn });
+export function stepLater() { for (let i = LATER.length - 1; i >= 0; i--) if (LATER[i].at <= CLOCK.t) { const f = LATER[i].fn; LATER.splice(i, 1); f() } }
+export const clearLater = () => LATER.length = 0;
+
+// ---------- loading (retries: Pages returns 503s while it publishes) ----------
+// 0.25.1: the street, city and kit models ship Draco-compressed (decoder bundled in lib/draco, no CDN)
+const GL = new GLTFLoader(); GL.setMeshoptDecoder(MeshoptDecoder); GL.setDRACOLoader(new DRACOLoader().setDecoderPath('lib/draco/').setDecoderConfig({ type: 'wasm' }));
+const TL = new THREE.TextureLoader();
+export const LOAD = { req: 0, done: 0, onProg: null };
+const prog = () => LOAD.onProg && LOAD.onProg(LOAD.done / Math.max(1, LOAD.req));
+const retry = (f, p) => f(p).catch(() => new Promise(r => setTimeout(r, 900)).then(() => f(p))).catch(() => new Promise(r => setTimeout(r, 2500)).then(() => f(p + '?r=' + Date.now())));
+const FLOATIFY = ['position', 'normal', 'uv', 'tangent'];
+// 0.27.1: no transmission anywhere. A transmissive material (zombie hair, vehicle glass) makes three.js draw the whole scene a second
+// time into a linear, untonemapped buffer, so every material compiled a second shader on first sight mid-fight: the hard stutters.
+// Plain see-through glass looks the same from the top-down camera.
+function noTransmission(m) { if (!(m.transmission > 0)) return; m.transmission = 0; m.transparent = true; m.opacity = Math.min(m.opacity, 0.5); m.depthWrite = false; m.needsUpdate = true }
+function dequant(g) { g.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) { noTransmission(m); if (m.normalMap) { m.normalMap = null; m.needsUpdate = true } } // no normal maps on any device (fill rate; unified look)
+  if (!o.geometry) return; for (const n of FLOATIFY) { const a = o.geometry.attributes[n]; if (!a || a.array instanceof Float32Array) continue;
+  const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * a.itemSize + k] = a.getComponent(i, k);
+  o.geometry.setAttribute(n, new THREE.BufferAttribute(f, a.itemSize)) } }); return g }
+export function load(p) { LOAD.req++; prog(); return retry(q => GL.loadAsync(q), p).then(g => { LOAD.done++; prog(); return dequant(g) }, e => { LOAD.done++; prog(); throw e }) }
+export const opt = p => load(p).catch(e => { console.warn('optional asset skipped', p, e); return null });
+export function tex(n, rep = [1, 1], srgb = false) {
+  LOAD.req++;
+  const t = TL.load('assets/tex/' + (TOUCH ? 's/' : '') + n + '.webp', () => { LOAD.done++; prog() }, undefined, () => { LOAD.done++; prog() });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = TOUCH ? 2 : 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+export function fxTex(p) { const t = TL.load(p); t.colorSpace = THREE.SRGBColorSpace; return t }
+export const PBR = (n, rep, o = {}) => new THREE.MeshStandardMaterial({ map: tex(n + '_c', rep, true), normalMap: null /* no normal maps on any device: they don't read from this camera and cost fill rate */, roughness: o.rough ?? 0.9, metalness: o.metal ?? 0, color: o.col ?? 0xffffff });
+export const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.3, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c) })();
+
+// ---------- shared scratch ----------
+export const V = () => new THREE.Vector3();
+export const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m4 = new THREE.Matrix4();
+
+// ---------- camera feel: follow with aim lead, trauma shake, recoil kick, hit-stop ----------
+export const CAM = { x: 0, z: 0, tx: 0, tz: 0, trauma: 0, kx: 0, kz: 0, h: 24.5, back: 11.4, stop: 0, motion: 1, lead: 1, zoom: 0, shot: 0, sx: 0, sz: 0 };
+// Shot cam (the action cousin of Dead Man's Hand's Dead Eye): slow motion, a punch-in on the spot and a short grade shift
+export function shotCam(x, z, dur = 0.7) { if (CAM.motion < 0.5) return hitStop(0.06); CAM.shot = Math.max(CAM.shot, dur); CAM.sx = x; CAM.sz = z; document.documentElement.classList.add('shot') }
+export const timeScale = () => CAM.shot > 0 ? 0.3 : 1;
+export const shake = k => CAM.trauma = Math.min(1, CAM.trauma + k * CAM.motion);
+export const hitStop = s => CAM.stop = Math.max(CAM.stop, s);
+export const kick = (dx, dz) => { CAM.kx += dx * CAM.motion; CAM.kz += dz * CAM.motion };
+export function stepCam(dt, px, pz, ax, az) {
+  if (CAM.shot > 0) { CAM.shot -= dt; if (CAM.shot <= 0) document.documentElement.classList.remove('shot') }
+  CAM.zoom += ((CAM.shot > 0 ? 1 : 0) - CAM.zoom) * (1 - Math.exp(-dt * 9));
+  // shot cam leans toward the event but never further than keeps the hero comfortably in frame (0.14.0)
+  const sd = Math.hypot(CAM.sx - px, CAM.sz - pz), lean = CAM.zoom * Math.min(0.5, 6 / Math.max(6, sd));
+  CAM.tx = lerp(px + ax * 3.2 * CAM.lead, CAM.sx, lean); CAM.tz = lerp(pz + az * 2.4 * CAM.lead, CAM.sz, lean);
+  const k = 1 - Math.exp(-dt * 7);
+  CAM.x += (CAM.tx - CAM.x) * k; CAM.z += (CAM.tz - CAM.z) * k;
+  CAM.kx *= Math.exp(-dt * 18); CAM.kz *= Math.exp(-dt * 18);
+  CAM.trauma = Math.max(0, CAM.trauma - dt * 1.5);
+  const s = CAM.trauma * CAM.trauma, t = CLOCK.t * 31;
+  const sx = s * 0.9 * (Math.sin(t * 1.3) + Math.sin(t * 2.9) * 0.5), sz = s * 0.9 * (Math.cos(t * 1.7) + Math.sin(t * 3.7) * 0.5);
+  const x = clamp(CAM.x, -ARENA + 8, ARENA - 8) + CAM.kx + sx, z = clamp(CAM.z, -ARENA + 4, ARENA - 6) + CAM.kz + sz;
+  const zk = 1 - CAM.zoom * 0.22; cam.position.set(x, CAM.h * zk, z + CAM.back * zk); cam.lookAt(x, 0.6 * CAM.zoom, z - 1.2);
+  cam.rotation.z += s * 0.02 * Math.sin(t * 2.3);
+}
