@@ -1,5 +1,12 @@
 # Dead Aim Changelog
 
+## 0.3.0 (Dec 20, 2026) Controller Support
+Jacob: "Confirm that all games have controller support and are fully mapped."
+- **Play on a controller.** Xbox or PlayStation: either stick moves the crosshair (slow and fine near the middle for lining up headshots, fast at full tilt for flicking to a new zombie), RT shoots (hold for full auto), X or LB reloads, Y or RB throws a grenade, Start pauses and resumes.
+- **Menus on the pad.** Title, settings, What's New, Pause, Continue and the end screen: move a glowing frame with the stick or D-pad, A picks, B goes back (B also resumes from Pause). Start on the title starts the night; RT or A takes the continue.
+- **Crosshair always on with the pad,** even in Lightgun Mode, since a controller has nothing else to aim with. It goes back to your setting the moment you pick up the lightgun or mouse.
+- The lightgun and mouse work exactly as before. The title screen's controls list now includes the controller.
+
 ## 0.2.0 (Dec 20, 2026) Arcade Pass
 Jacob: "Let's make some hard passes and optimize it against the arcade/fps experience. Deep dive on best practices." Research notes are in DESIGN.md.
 - **Lock-on warnings.** A red ring closes on any zombie winding up a swipe and turns white just before it lands (the Virtua Cop reticle idea). Shooting a winding zombie staggers the swipe.

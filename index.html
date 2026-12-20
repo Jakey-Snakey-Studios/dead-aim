@@ -46,7 +46,7 @@
 <title>Dead Aim</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="Dead Aim"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/actors.js":"./src/actors.js?v=0.2.0","./src/audio.js":"./src/audio.js?v=0.2.0","./src/cast.js":"./src/cast.js?v=0.2.0","./src/core.js":"./src/core.js?v=0.2.0","./src/fx.js":"./src/fx.js?v=0.2.0","./src/game.js":"./src/game.js?v=0.2.0","./src/horde.js":"./src/horde.js?v=0.2.0","./src/world.js":"./src/world.js?v=0.2.0"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/actors.js":"./src/actors.js?v=0.3.0","./src/audio.js":"./src/audio.js?v=0.3.0","./src/cast.js":"./src/cast.js?v=0.3.0","./src/core.js":"./src/core.js?v=0.3.0","./src/fx.js":"./src/fx.js?v=0.3.0","./src/game.js":"./src/game.js?v=0.3.0","./src/horde.js":"./src/horde.js?v=0.3.0","./src/world.js":"./src/world.js?v=0.3.0"}}</script>
 <style>
 /* Dead Aim: arcade cabinet at night. Bone-white figures, blood red for danger and the combo, brass amber for ammo.
    Fonts: Teko (display) + Chakra Petch (interface). Title Case, 13 px minimum. */
@@ -94,7 +94,7 @@ html.shot #c{filter:saturate(.5) contrast(1.15)}
 .pop.hs{color:var(--red2);font-size:36px}.pop.big{color:var(--brass);font-size:40px}
 @keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(1.5)}12%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-130%)}}
 #xh{position:fixed;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;pointer-events:none;z-index:4;display:none}
-body.play #xh{display:block}html.lg.noxh #xh{display:none!important}
+body.play #xh{display:block}html.lg.noxh #xh{display:none!important}html.padxh body.play #xh{display:block!important}
 #xh i{position:absolute;background:var(--bone);box-shadow:0 0 4px rgba(0,0,0,.9)}
 #xh i:nth-child(1){left:21px;top:0;width:2px;height:13px}#xh i:nth-child(2){left:21px;bottom:0;width:2px;height:13px}
 #xh i:nth-child(3){top:21px;left:0;height:2px;width:13px}#xh i:nth-child(4){top:21px;right:0;height:2px;width:13px}
@@ -145,14 +145,15 @@ html.sc #stw,html.sc #gw{display:none}
   <div id="ld">Loading</div>
   <button class="btn r" id="bPlay" style="display:none">Start</button>
   <div class="row"><button class="btn g" id="bLG">Lightgun Mode: Off</button><button class="btn g" id="bXH">Crosshair: On</button><button class="btn g" id="bNew">What's New</button></div>
-  <div class="keys">Aim With The Mouse Or Lightgun · Click To Shoot<br>Right Click Or Shoot Off The Screen To Reload · G Or Middle Click: Grenade · Esc: Pause<br>Shoot Crates For Heavy Guns · Shoot Cars To Blow Them Up</div>
+  <div class="keys">Aim With The Mouse Or Lightgun · Click To Shoot<br>Right Click Or Shoot Off The Screen To Reload · G Or Middle Click: Grenade · Esc: Pause<br>Controller: Sticks Aim · RT Shoot · X Or LB Reload · Y Or RB Grenade · Start Pause<br>Shoot Crates For Heavy Guns · Shoot Cars To Blow Them Up</div>
 </div></div>
 <div id="cont" class="scr"><div class="panel"><div class="logo">Continue?</div><div id="cN">9</div><button class="btn r" id="bCont">Shoot To Continue</button></div></div>
 <div id="end" class="scr"><div class="panel"><div class="logo" id="eH">Block Cleared</div><div id="eT">Final Score 0</div>
   <div id="eS"></div><div class="row"><button class="btn r" id="bAgain">Play Again</button><button class="btn g" id="bMenu">Title</button></div></div></div>
 <div id="pause" class="scr"><div class="panel"><div class="logo" style="font-size:96px">Paused</div><button class="btn r" id="pResume">Resume</button><button class="btn g" id="pRestart">Restart</button><button class="btn g" id="pQuit">Quit To Title</button></div></div>
 <div id="changes"></div><div id="ver"></div>
-<script type="module" src="src/game.js?v=0.2.0"></script>
+<script src="jss-pad.js"></script>
+<script type="module" src="src/game.js?v=0.3.0"></script>
 <script>window.JSS_CFG={slug:'dead-aim',title:'#title.on',orient:'landscape',uiSfx:true}</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.

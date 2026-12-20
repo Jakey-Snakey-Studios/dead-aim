@@ -9,8 +9,9 @@ import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, da
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde } from './horde.js';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 export const CHANGES = [
+  ['0.3.0 Controller Support', 'Play on an Xbox or PlayStation controller: either stick moves the crosshair (gentle near the middle, fast at full tilt), RT shoots, X or LB reloads, Y or RB throws a grenade, Start pauses', 'Every menu works on the pad: A picks, B goes back. RT or A continues', 'The crosshair always shows while you use the controller, even in Lightgun Mode. The lightgun and mouse work exactly as before'],
   ['0.2.0 Arcade Pass', 'A red lock-on ring closes on any zombie about to swipe you; shoot it to stagger the swipe. Swipes now warn for 0.7 to 0.9 s and only two wind up at once', 'At most eight zombies at once (the horde stays a horde), the camera moves at a steady speed between stops, and your own guns no longer shake the view', 'Getting hit breaks your combo; a rank (S to D) at the end', 'Faster: a night haze closes at 62 m and nothing past it is drawn, rooftop clutter the street never sees is gone, and the moon shadows redraw every other frame (about 40% fewer draw calls)'],
   ['0.1.0 First Night', 'An on-rails zombie shooter on the Hollis & 9th block at night: six stops, a horde and the Marauder',
     'Aim with the mouse or a lightgun. Hold the trigger for full auto; shoot off the screen or right click to reload',
@@ -91,6 +92,52 @@ addEventListener('keydown', e => {
 });
 addEventListener('blur', () => { AIM.down = false; if (G.state === 'play' && !G.paused && !G.bot) pause() });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play' && !G.paused && !G.bot) pause() });
+
+// ---------- game controller: the sticks steer the crosshair (like the bot drives AIM), RT shoots ----------
+// Menus use the Studio Pad Kit (jss-pad.js). The pad only takes over while it was the last thing used: a mouse,
+// lightgun, touch or key hands control straight back. Attract demos (#showcase) never read the pad.
+const PADS = { on: false, prev: [], fire: false };
+function getPad() {
+  if (SHOWCASE) return null;
+  if (window.JSSPAD) return JSSPAD.pad();
+  const ps = navigator.getGamepads ? navigator.getGamepads() : []; for (const g of ps) if (g && g.connected) return g; return null;
+}
+function padOff() { if (!PADS.on) return; PADS.on = false; if (PADS.fire) { PADS.fire = false; AIM.down = false } document.documentElement.classList.remove('padxh') }
+addEventListener('pointermove', e => { if (e.isTrusted && Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0) > 2) padOff() });
+addEventListener('pointerdown', e => { if (e.isTrusted) padOff() }, true);
+addEventListener('keydown', e => { if (e.isTrusted) padOff() }, true);
+function stick(x, y) { const m = Math.hypot(x, y), dz = 0.15; if (m < dz) return [0, 0]; const n = Math.min(1, (m - dz) / (1 - dz)), v = 0.25 * n + 2 * n * n * n; return [x / m * v, y / m * v] }  // screen heights per second: fine near the centre, fast at full tilt
+function stepPad(rdt) {
+  const gp = getPad(); if (!gp) { padOff(); PADS.prev = []; return }
+  const held = gp.buttons.map(b => b.pressed || b.value > 0.5), edge = i => held[i] && !PADS.prev[i];
+  const a = gp.axes, l = stick(a[0] || 0, a[1] || 0), r = stick(a[2] || 0, a[3] || 0);
+  if (held.some(Boolean) || l[0] || l[1] || r[0] || r[1]) { if (!PADS.on) { PADS.on = true; document.documentElement.classList.add('padxh') } }
+  if (edge(9)) {   // Start: pause and resume (the kit leaves Start to us), or start from the title
+    if (G.state === 'play' && !G.bot) G.paused ? resume() : pause();
+    else if (G.state === 'title' && $('bPlay').style.display !== 'none') { unlock(); start() }
+  }
+  if (PADS.on && G.state === 'play' && !G.paused && !G.bot) {
+    const dt = Math.min(0.05, rdt), sp = innerHeight * dt;
+    if (l[0] || l[1] || r[0] || r[1]) { AIM.x = clamp(AIM.x + (l[0] + r[0]) * sp, 3, innerWidth - 4); AIM.y = clamp(AIM.y + (l[1] + r[1]) * sp, 3, innerHeight - 4); AIM.out = false }
+    const rt = !!(gp.buttons[7] && (gp.buttons[7].pressed || gp.buttons[7].value > 0.35));
+    if (rt && !PADS.fire) { unlock(); AIM.down = true; AIM.fresh = true } else if (!rt && PADS.fire) AIM.down = false;
+    PADS.fire = rt;
+    if (edge(2) || edge(4)) startReload();
+    if (edge(3) || edge(5)) throwNade();
+  } else if (G.state === 'cont' && edge(7)) doContinue();   // shoot to continue
+  else if (PADS.fire) { PADS.fire = false; AIM.down = false }
+  PADS.prev = held;
+}
+window.JSS_PAD = {
+  playing: () => G.state === 'play' && !G.paused,
+  start: () => {},   // stepPad() handles Start
+  anyA: () => { if (G.state === 'cont') doContinue() },
+  back: () => {
+    if ($('changes').classList.contains('on')) { $('changes').classList.remove('on'); return true }
+    if (G.state === 'play' && G.paused) { resume(); return true }
+    return true;   // the title, continue and end screens have nothing to go back to
+  }
+};
 
 // ---------- the view: a first-person camera on the rail, the gun in hand, a torch on the gun ----------
 const EYE = 1.62, VIEW = { x: 0, z: 0, tx: 0, tz: -1, lx: 0, ly: 1.4, lz: -10, bob: 0, kick: 0, fov: 60 };
@@ -401,7 +448,7 @@ function tick(rdt, doDraw = true) {
 function stepTitleCam() { const t = CLOCK.t * 0.05; VIEW.x = 2.8 + Math.sin(t) * 0.8; VIEW.z = 31; VIEW.tx = 0; VIEW.tz = -1;
   cam.position.set(VIEW.x, EYE + 0.4, VIEW.z); cam.lookAt(Math.sin(t * 0.7) * 4, 1.6, 0); cam.updateMatrixWorld(); CAM.x = VIEW.x; CAM.z = VIEW.z; VM.visible = false;
   const tch = W.torch; if (tch) tch.visible = false }
-function frame(now) { requestAnimationFrame(frame); if (G.manual) return; const raw = (now - last) / 1000; last = now; if (G.paused) return;
+function frame(now) { requestAnimationFrame(frame); if (G.manual) return; const raw = (now - last) / 1000; last = now; stepPad(raw); if (G.paused) return;
   const n = Math.min(4, Math.max(1, Math.ceil(raw / (1 / 30) - 0.01))), st = Math.min(raw, 4 / 30) / n; for (let i = 0; i < n; i++) tick(st, i === n - 1);
   if (G.state === 'play') { VM.visible = !SET.lg && !P.dead; perfT += raw; perfN++; if (perfT > 3) { if (perfT / perfN > 1 / 45) lowerRes(); perfT = perfN = 0 } } }
 

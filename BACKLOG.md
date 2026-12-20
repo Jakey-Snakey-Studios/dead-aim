@@ -1,6 +1,6 @@
 # Dead Aim Backlog
 
-Stage: Vertical Slice   Current version: 0.2.0
+Stage: Vertical Slice   Current version: 0.3.0
 
 ## P1 (Fix Now)
 
@@ -23,6 +23,7 @@ Stage: Vertical Slice   Current version: 0.2.0
 - [ ] Two-player co-op with a second gun (second cursor)
 
 ## Done
+- [x] Controller support (Jacob, Dec 20: "Confirm that all games have controller support and are fully mapped"): sticks aim, RT shoots, X/LB reload, Y/RB grenade, Start pause, every menu on the pad, crosshair forced on with the pad — 0.3.0. Needs a check with a real pad (aim speed curve feel)
 - [x] Arcade pass: lock-on rings, fair swipes, crowd cap, steady rail, rank, draw distance — 0.2.0
 - [x] Live and in the Showcase — 0.1.0
 - [x] On-rails slice: six stops, horde, Marauder, heavy guns, combo, continues — 0.1.0
