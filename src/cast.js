@@ -80,6 +80,8 @@ export function rig(t) {
   const root = new THREE.Group(); root.add(m);
   const c = { root, m, mx: Object.keys(t.clips).length ? new THREE.AnimationMixer(m) : null, acts: {}, cur: null, t };
   if (c.mx) for (const [n, clip] of Object.entries(t.clips)) c.acts[n] = c.mx.clipAction(clip);
+  /* 0.8.0 own materials per animated rig (rigs are pooled, so this runs once each), so a hit can flash one body white (Dead Man's Hand bodyFlash) */
+  if (c.mx) { c.mats = []; m.traverse(o => { if (!o.isMesh || !o.material) return; o.material = Array.isArray(o.material) ? o.material.map(x => x.clone()) : o.material.clone(); for (const x of [].concat(o.material)) if (x.emissive) c.mats.push(x) }) }
   return c;
 }
 export function play(c, name, { fade = 0.15, once = false, ts = 1 } = {}) {

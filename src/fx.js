@@ -194,6 +194,10 @@ export function sparks(x, y, z, n, col = [1, 0.75, 0.4], sp = 9) {
 export function hitFX(x, y, z, dx, dz, alien, big = false) {
   const c = alien ? [0.25, 0.9, 0.65] : [0.55, 0.05, 0.04];
   for (let i = 0; i < (big ? 9 : 4); i++) FX.puff.add({ x, y, z, vx: dx * rnd(1, 4) + rnd(-1, 1), vy: rnd(0.5, 2.5), vz: dz * rnd(1, 4) + rnd(-1, 1), life: rnd(0.25, 0.5), s0: rnd(0.25, 0.45), s1: rnd(0.6, 1), c, a0: 0.95, a1: 0, grav: 6, drag: 3 });
+  /* 0.8.0 Dead Man's Hand starburst: a hot 3-frame flash where the round lands, and a fan of spray streaks, so every hit pops */
+  FX.flashS.add({ x: x - dx * 0.15, y, z: z - dz * 0.15, life: 0.06, s0: big ? 0.8 : 0.5, s1: big ? 1.1 : 0.75, c: [1, 0.92, 0.8], a0: 1, a1: 0 });
+  for (let i = 0; i < (big ? 6 : 3); i++) { const sx = dx * rnd(0.5, 1.4) + rnd(-0.6, 0.6), sy = rnd(-0.2, 0.7), sz = dz * rnd(0.5, 1.4) + rnd(-0.6, 0.6), L = rnd(0.25, 0.55);
+    FX.lines.add({ A: [x, y, z], B: [x + sx * L, y + sy * L, z + sz * L], life: rnd(0.07, 0.12), w: 0.03, c, slide: true }) }
   if (Math.random() < (big ? 1 : 0.35)) (alien ? FX.ichor : FX.blood).add(x + dx * rnd(0.6, 1.6), z + dz * rnd(0.6, 1.6), rnd(0.6, big ? 1.8 : 1.1));
 }
 export function dust(x, z, dx = 0, dz = 0) {

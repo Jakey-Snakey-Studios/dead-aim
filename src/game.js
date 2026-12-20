@@ -6,12 +6,13 @@ import { loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, am
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, sparks, dust, muzzleLight } from './fx.js';
 import { LEVELS } from './levels.js';
 import { W, LV, useLevel, lightAll, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, freeOfBld, resetBarrels } from './world.js';
-import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, rifleGroup, prefitGroup, GUNS } from './actors.js';
+import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS } from './actors.js';
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde } from './horde.js';
 
-export const VERSION = '0.6.3';
+export const VERSION = '0.8.0';
 export const CHANGES = [
+  ['0.8.0 Tight Grip', 'Every hit reads: the zombie flashes white, jolts back and staggers, and a hot spark bursts where the round lands', 'Kills land harder with a longer hit-stop, and bodies clear away sooner', 'Less waiting: the camera snaps to each new threat, zombies show up faster at each stop and in quick groups of two or three', 'Faster reload (0.75 s) with a bit more kick, and the game holds a steady 60 fps on fast screens'],
   ['0.6.3 Sure Start', 'If the web host drops a game file while loading, the game now retries by itself instead of sitting on Loading forever, and after three tries it offers Tap To Retry'],
   ['0.6.2 Clean Hits', 'Shots now hit the body you see: the head counts where the head really is (hunched walkers, bodies getting up), and zombies climbing over sills and fences can be hit up top', 'No more waves stuck on zombies you cannot see: a close zombie just off the edge of the screen is pushed back into view, bodies getting up do it well inside the screen, and one out of sight for 4 seconds walks back in where you can see it', 'Roads, kerbs and walls no longer flicker in the distance: the gun is drawn in its own pass, so the world gets far better depth precision'],
   ['0.6.1 Blood Gothic', 'A look of its own: every screen and the HUD now use a carved horror serif in blood red, bone white and a cold green, with blood dripping off the title', 'Buttons are carved words that light up with a red glow when you aim at them', 'The rank after each level and at the end is a big carved letter'],
@@ -51,7 +52,7 @@ function routeAt(s, out) { s = clamp(s, 0, ROUTE_LEN); for (let i = 0; i < SEGL.
 
 // ---------- the guns: the rifle never runs dry (reload only); heavy guns come from crates and go when empty ----------
 const GUN = {
-  rifle: { name: 'Assault Rifle', mag: 30, cd: 0.085, dmg: 36, spread: 0.007, reload: 1.05, kick: 0.5, shake: 0 },
+  rifle: { name: 'Assault Rifle', mag: 30, cd: 0.085, dmg: 36, spread: 0.007, reload: 0.75, kick: 0.7, shake: 0 },
   shotgun: { name: 'Auto Shotgun', ammo: 36, cd: 0.24, dmg: 24, pellets: 9, spread: 0.055, kick: 1.6, shake: 0.06 },
   hmg: { name: '.50 Cal', ammo: 100, cd: 0.1, dmg: 110, pierce: 3, spread: 0.006, kick: 1.0, shake: 0.03 },
   mini: { name: 'Minigun', ammo: 500, cd: 0.04, dmg: 44, pierce: 1, spread: 0.018, kick: 0.35, shake: 0 }
@@ -239,7 +240,7 @@ function stepView(dt, rdt) {
   const st = G.stopNode, b = st && G.phase === 'stop' ? st.stop.beats[Math.max(0, G.beat)] : null;
   let tx, tz; const ty = 1.35;
   if (b) { tx = b.look[0]; tz = b.look[1] } else { tx = VIEW.x + VIEW.tx * 12; tz = VIEW.z + VIEW.tz * 12 }
-  const k = 1 - Math.exp(-rdt * (b ? 2.2 : 3.2)); VIEW.lx += (tx - VIEW.lx) * k; VIEW.ly += (ty - VIEW.ly) * k; VIEW.lz += (tz - VIEW.lz) * k;
+  const k = 1 - Math.exp(-rdt * (b ? 5 : 4.2));  /* 0.8.0 snappier turns to each beat, about 0.5 s like Virtua Cop 2 (was 2.2 / 3.2) */ VIEW.lx += (tx - VIEW.lx) * k; VIEW.ly += (ty - VIEW.ly) * k; VIEW.lz += (tz - VIEW.lz) * k;
   // shake (trauma squared), recoil kick, a walking bob while the rail moves
   CAM.trauma = Math.max(0, CAM.trauma - rdt * 1.6); const s = CAM.trauma * CAM.trauma, t = CLOCK.t * 31;
   const sx = s * 0.16 * (Math.sin(t * 1.3) + Math.sin(t * 2.9) * 0.5), sy = s * 0.12 * Math.cos(t * 1.7);
@@ -368,7 +369,7 @@ function stepNades(dt) { for (let i = NADES.length - 1; i >= 0; i--) { const n =
   n.m.position.set(n.ax + (n.tx - n.ax) * k, n.ay * (1 - k) + Math.sin(k * Math.PI) * 1.2, n.az + (n.tz - n.az) * k); n.m.rotation.x += dt * 12;
   if (k >= 1) { S.remove(n.m); NADES.splice(i, 1); clearScreen(n.tx, n.tz) } } }
 function clearScreen(x, z) {
-  explosion(x, z, 1.15); blast(x, z, 5, 260); shake(0.6); hitStop(0.08); flashScreen(); G.spT = 2.5;  /* a beat of quiet after the bomb */
+  explosion(x, z, 1.15); blast(x, z, 5, 260); shake(0.6); hitStop(0.08); flashScreen(); G.spT = 1.2;  /* a beat of quiet after the bomb */
   const hit = EN.filter(e => e.alive && Math.hypot(e.x - VIEW.x, e.z - VIEW.z) < 40 && inView(e.x, e.z, 1.04)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
   let booms = 0;
   hit.forEach((e, i) => later(Math.min(0.5, Math.hypot(e.x - x, e.z - z) * 0.022) + i * 0.004, () => { if (!e.alive) return;
@@ -434,7 +435,7 @@ function cullBehind() {  // zombies left far behind the rail are dropped quietly
   for (const e of EN) { if (!e.alive) continue; const dx = e.x - VIEW.x, dz = e.z - VIEW.z, d = Math.hypot(dx, dz); if (d > 13 && (dx * VIEW.tx + dz * VIEW.tz) < -4 || d > 46) { e.alive = false; e.dead = 6; e.c.root.visible = false } }
 }
 function startBeat(i) {
-  const b = G.stopNode.stop.beats[i]; G.beat = i; G.q = []; G.beatT = b.horde ? 2.2 : 1.1;
+  const b = G.stopNode.stop.beats[i]; G.beat = i; G.q = []; G.beatT = b.horde ? 1.4 : 0.45;  /* 0.8.0 less dead air at each beat (was 2.2 / 1.1 s) */
   for (const [t, n] of b.waves) for (let k = 0; k < n; k++) G.q.push(t); if (!b.horde) G.q.sort(() => Math.random() - 0.5);
   G.spFail = 0;
   if (!b.horde && !b.boss) for (let k = 0, n = i === 0 ? 2 : 1; k < n; k++) { const j = G.q.indexOf('walker'); if (j < 0) break; G.q.splice(j, 1); later(0.5 + k * 0.9, () => { if (G.state === 'play' && !riser(b)) G.q.push('walker') }) }
@@ -468,7 +469,7 @@ function stepDirector(dt) {
     G.speedK = Math.max(0, G.speedK - dt * 2);
     const b = G.stopNode.stop.beats[G.beat]; G.beatT -= dt;
     if (G.beatT <= 0 && G.q.length) { const cap = b.horde ? 150 : 8;
-      if (alive() < cap && (G.spT -= dt) <= 0) { const t = G.q.shift(), p = spawnPoint(b, G.spFail > 2.5 ? 'open' : ''); if (p) { spawn(t, p[0], p[1]); G.spFail = 0 } else { G.q.unshift(t); G.spFail += 0.3 } G.spT = t === 'horde' ? 0.05 : rnd(0.3, 0.75) } }
+      if (alive() < cap && (G.spT -= dt) <= 0) { const t = G.q.shift(), p = spawnPoint(b, G.spFail > 2.5 ? 'open' : ''); if (p) { spawn(t, p[0], p[1]); G.spFail = 0 } else { G.q.unshift(t); G.spFail += 0.3 } G.spT = t === 'horde' ? 0.05 : (G.spB = (G.spB || 0) - 1) > 0 ? rnd(0.12, 0.22) : (G.spB = 2 + (Math.random() < 0.4 ? 1 : 0), rnd(0.5, 0.85)) }  /* 0.8.0 sights come in bursts of 2-3 */ }
     /* 0.4.2 (Jacob: "it's frozen at the first round, no enemies or progression"): a stop clears only when no zombie is left near, so one stuck
        behind a car, a wall or the camera kept it waiting forever. One out of sight for 7 s walks back in from a fresh entry point; after two tries it is dropped */
     if ((G.wdT = (G.wdT || 0) - dt) <= 0) { G.wdT = 0.5;
@@ -614,7 +615,9 @@ function stepClimb() { const C = W.boxes; for (const e of EN) { if (!e.alive || 
 function stepTitleCam() { const t = CLOCK.t * 0.05; VIEW.x = 2.8 + Math.sin(t) * 0.8; VIEW.z = 31; VIEW.tx = 0; VIEW.tz = -1;
   cam.position.set(VIEW.x, EYE + 0.4, VIEW.z); cam.lookAt(Math.sin(t * 0.7) * 4, 1.6, 0); cam.updateMatrixWorld(); CAM.x = VIEW.x; CAM.z = VIEW.z; VM.visible = false;
   const tch = W.torch; if (tch) tch.visible = false }
-function frame(now) { requestAnimationFrame(frame); if (G.manual) return; const raw = (now - last) / 1000; last = now; stepPad(raw); if (G.paused) return;
+/* 0.8.0 a fixed-clock 60 fps cap (studio rule), so 120-165 Hz screens run the same game and the GPU is not pushed past 60 */
+let nextF = 0;
+function frame(now) { requestAnimationFrame(frame); if (G.manual) return; if (now < nextF - 2) return; nextF = Math.max(nextF + 1000 / 60, now - 1000 / 60); const raw = (now - last) / 1000; last = now; stepPad(raw); if (G.paused) return;
   const n = Math.min(4, Math.max(1, Math.ceil(raw / (1 / 30) - 0.01))), st = Math.min(raw, 4 / 30) / n; for (let i = 0; i < n; i++) tick(st, i === n - 1);
   if (G.state === 'play') { VM.visible = !SET.lg && !P.dead; perfT += raw; perfN++; if (perfT > 3) { if (perfT / perfN > 1 / 45) lowerRes(); perfT = perfN = 0 } } }
 
@@ -659,5 +662,6 @@ $('ver').textContent = 'v' + VERSION; applySet();
 })().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup · Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
 
 // ---------- test hook ----------
+setHeadQuery(() => G.lastHS);
 window.__da = { G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, bodyHit, headBone, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, giveHeavy, throwNade, startReload,
   manual(on) { G.manual = on }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight } };

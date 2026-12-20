@@ -1,5 +1,15 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.8.0 (Dec 20, 2026) Tight Grip
+Jacob: "look at the graphics additions and improvements made to dead man's gun. this game also still needs more work and is not feeling tight"
+- **Hit feedback, from the Dead Man's Hand overhaul.** Every hit now flashes the zombie white for 3 frames and jolts the whole body back (stacking, fading in about 0.3 s), with a short stagger. A hot flash and a fan of spray streaks pop where the round lands. Before, only about 1 hit in 3 showed any reaction.
+- **Kills.** The kill hit-stop is 0.06 s (was 0.035 s), the Dead Man's Hand value. Bodies sink from 2.4 s and are gone at 3.6 s (was 3.5 s and 5 s).
+- **Pacing, to the measured Virtua Cop 2 timings.** The camera turns to each beat in about half a second (look easing 5/s, was 2.2/s). The pause before a beat's first zombie is 0.45 s (was 1.1 s; horde 1.4 s, was 2.2 s). Zombies come in bursts of 2 or 3 instead of a steady trickle. The quiet after a grenade is 1.2 s (was 2.5 s).
+- **Gun.** Reload is 0.75 s (was 1.05 s) and rifle kick is a little stronger.
+- **60 fps cap.** A fixed-clock cap, so 120-165 Hz screens play the same game.
+- **Already shared with Dead Man's Hand:** the light stack (AgX, PMREM, sodium key), shader warm-up, vignette and light pools were in already.
+- **Checked** headless in Edge on the RTX 4060: a close-up hit test (flash, jolt, headshot kill) and a full bot run of every level with no continues and no console errors.
+
 ## 0.6.3 (Dec 20, 2026) Sure Start
 Jacob: "its not loading"
 - **Stuck on Loading.** GitHub Pages answered one game file (src/core.js) with a 503 server error for a moment. The browser then never ran the game, and the title screen sat on Loading with no message. The game now notices a dropped file and reloads itself, up to 3 times in 2 minutes. After that it shows Tap To Retry.
