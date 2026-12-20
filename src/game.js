@@ -9,8 +9,9 @@ import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, da
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde } from './horde.js';
 
-export const VERSION = '0.4.4';
+export const VERSION = '0.5.0';
 export const CHANGES = [
+  ['0.5.0 Big Booms', 'Cars now go up like they should: a few hits and one smokes white, a few more and it catches fire with black smoke, then it cooks off on its own (or sooner if you keep shooting)', 'The blast is much bigger: a white-hot flash, a fireball, a dust ring rolling down the street, embers, a second pop from the tank, and it throws zombies and sets off the cars beside it', 'The car is thrown into the air and spins, a wheel tears off and bounces down the street, and it lands as a blackened wreck that burns hard, then smoulders', 'Fixed walking through a fallen street lamp: lamps now always fall clear of your path'],
   ['0.4.4 Hidden Pointer', 'Mouse pointer hides once a controller or light gun is used; moving the mouse brings it back.'],
   ['0.4.3 Real Guns', 'New first-person guns with proper textures: a Scar-H rifle and an M134 minigun with its ammo belt, held like a standard FPS', 'A real muzzle flash right on the end of the barrel', 'Grenades are now screen-clearing bombs: toss one and every zombie on screen goes down', 'The controller now works the menus even when a lightgun receiver is also plugged in'],
   ['0.4.2 Real Entrances', 'Fixed a stop that could stall with no zombies left to shoot: one stuck out of sight now walks back in from a new spot', 'Zombies no longer appear out of nowhere: they step out from behind cars, barriers and walls, come in from past the edge of the screen or out of the haze, and at each stop a body or two lying in the street gets up'],
@@ -56,6 +57,7 @@ const ROUTE = [
   { p: [2.6, -22], stop: { name: 'The Marauder', beats: [
     { look: [1, -40], waves: [['walker', 6]], d: [12, 18], boss: true }] } }
 ];
+W.rail = ROUTE.map(n => n.p);  /* world.js keeps fallen lamps off the rail */
 const STOPS = ROUTE.map((n, i) => n.stop ? i : -1).filter(i => i >= 0);
 const SEGL = []; let ROUTE_LEN = 0;
 for (let i = 0; i < ROUTE.length; i++) { ROUTE[i].s = ROUTE_LEN; if (i < ROUTE.length - 1) { const a = ROUTE[i].p, b = ROUTE[i + 1].p, l = Math.hypot(b[0] - a[0], b[1] - a[1]); SEGL.push(l); ROUTE_LEN += l } }

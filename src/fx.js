@@ -170,7 +170,7 @@ export function initFX() {
 }
 export function stepFX(dt) {
   for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow']) FX[k].step(dt);
-  FX.lines.step(dt); FX.lasers.step(dt); FX.chunks.step(dt);
+  FX.lines.step(dt); FX.lasers.step(dt); FX.chunks.step(dt); stepWaves(dt);
   for (const l of LIGHTS) { const u = l.userData; if (l.intensity > 0) { u.t += dt; const k = Math.max(0, 1 - u.t / u.d); l.intensity = u.i0 * k * k; if (k <= 0) l.intensity = 0 } }
   { const u = MZ.userData; u.hot -= dt; u.lvl = u.hot > 0 ? Math.min(1, u.lvl + dt * 40) : Math.max(0, u.lvl - dt / 0.08); MZ.intensity = u.lvl * MZ_CAP * (0.88 + Math.random() * 0.12) }
 }
@@ -227,4 +227,21 @@ export function explosion(x, z, size = 1, { loud = true, debris = true } = {}) {
 // a telegraph ring on the ground (danger zone), drawn each frame while the threat winds up
 export function ring(x, z, r, k) { const c = new THREE.Color().setRGB(1, 0.18 + 0.3 * k, 0.1); FX.rings.add(x, z, r * 2, 0, 1, c) }
 export function laser(id, ax, ay, az, bx, by, bz, k) { return FX.lasers.add({ A: [ax, ay, az], B: [bx, by, bz], life: 0.034, w: 0.05 + k * 0.08, c: [1, 0.12, 0.08], a: 0.35 + 0.65 * k }) }
+/* 0.5.0: the car blast, after Scrap Dome's explode(): on top of explosion(), a white-hot core, a dust ring thrown flat along the street,
+   falling embers and an orange shockwave ring that races out over the ground (drawn into the shared ring decals: no new draw) */
+const WAVES = [];
+export function shockwave(x, z, r, d = 0.42) { WAVES.push({ x, z, r, d, t: 0 }) }
+function stepWaves(dt) { for (let i = WAVES.length - 1; i >= 0; i--) { const w = WAVES[i]; w.t += dt; const k = w.t / w.d; if (k >= 1) { WAVES.splice(i, 1); continue }
+  const e = 1 - (1 - k) * (1 - k); FX.rings.add(w.x, w.z, w.r * 2 * (0.15 + 0.85 * e), 0, 1, new THREE.Color().setRGB(1 - k * 0.5, 0.45 - k * 0.3, 0.12).multiplyScalar((1 - k) * 0.9)) } }
+export function carBlast(x, z, size = 1.6) {
+  explosion(x, z, size); hitStop(0.1);
+  FX.flashS.add({ x, y: 1.4, z, life: 0.16, s0: 6 * size, s1: 9 * size, c: [1, 0.95, 0.85], a0: 1, a1: 0 });
+  FX.glow.add({ x, y: 1.0, z, life: 0.7, s0: 11 * size, s1: 7 * size, c: [1, 0.42, 0.12], a0: 0.55, a1: 0 });
+  for (let i = 0; i < (TOUCH ? 10 : 16); i++) { const a = i / (TOUCH ? 10 : 16) * 6.28 + rnd(-0.15, 0.15), sp = rnd(7, 12) * size * 0.7;
+    FX.puff.add({ x: x + Math.cos(a) * 1.2, y: 0.35, z: z + Math.sin(a) * 1.2, vx: Math.cos(a) * sp, vy: rnd(0.2, 0.8), vz: Math.sin(a) * sp, life: rnd(0.8, 1.3), s0: 1.1, s1: 3.2, c: [0.5, 0.46, 0.42], a0: 0.65, a1: 0, drag: 2.6, fade: 0.1 }) }
+  for (let i = 0; i < (TOUCH ? 10 : 18); i++) { const a = rnd(0, 6.28), u = rnd(1, 6);
+    FX.lines.add({ p: [x + rnd(-0.6, 0.6), rnd(1, 2.5), z + rnd(-0.6, 0.6)], v: [Math.cos(a) * u, rnd(4, 10), Math.sin(a) * u], len: 0.12, grav: 7, life: rnd(1, 2.1), w: 0.06, c: [1, 0.55, 0.18] }) }
+  for (let i = 0; i < (TOUCH ? 4 : 7); i++) FX.smoke.add({ x: x + rnd(-0.8, 0.8), y: rnd(1.5, 3), z: z + rnd(-0.8, 0.8), vx: rnd(-0.4, 0.4), vy: rnd(1.6, 2.8), vz: rnd(-0.4, 0.4), life: rnd(3.5, 5), s0: 2.2, s1: 6.5, c: [0.16, 0.15, 0.15], a0: 0.5, a1: 0, drag: 0.6, vr: rnd(-.2, .2), fade: 0.2 });
+  shockwave(x, z, 7.5 * size / 1.6);
+}
 export const FXTIME = () => CLOCK.t;

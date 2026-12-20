@@ -1,5 +1,14 @@
 # Dead Aim Changelog
 
+## 0.5.0 (Dec 20, 2026) Big Booms
+Jacob: "I walked through a fallen lamp post on the street. We need to enhance the car explosions and the mechanics, it's too clunky and we do it so much better in our other games."
+- **Fallen lamps.** A lamp still falls away from the blast that dropped it, unless that would lay it across the rail. Then it takes the nearest heading that keeps the pole and its arm 2 m clear of every rail segment. Checked for all 20 lamps from 24 blast directions each: 37 of those 480 falls used to cross the rail, and now the closest any lamp lands is 2.17 m.
+- **Car stages, after Scrap Dome's parked cars.** Every hit jolts the car. At 70% health it smokes white. At 35% it catches fire with black smoke and cooks off by itself in about 4 s; shooting it makes that sooner. At zero a 0.3-0.45 s fuse flares the flames, then it blows. A neighbouring blast starts the same fuse, so cars chain.
+- **The blast.** The old explosion is kept and layered with a white-hot core flash, a wide glow, a ring of dust thrown flat along the street, falling embers, a black smoke column, a shockwave flash across the ground, a second smaller pop from the tank 0.42 s later, a warm screen flash, a 0.1 s hit-stop and heavier shake. The sound is the boom and sub, then glass, then the debris clatter. The blast reaches 7 m and deals 300 damage.
+- **The wreck.** The car is thrown up 5.5-7.5 m/s and spins, bounces once with dust and a crunch, and settles low and tilted. One real wheel from the car model tears off, bounces with a metal sound, lies flat, then sinks away after 12 s. Dark body panels fly out. The hulk is rebuilt from the model sooted, with no glass, and merged again, so it costs the same draws as before. It burns hard with embers for 20 s, then smoulders.
+- Draw calls are unchanged through the whole sequence (about 325 in the test view). Fire and smoke come from the existing pooled sheets, and the shockwave uses the shared ring decals.
+- Checked in headless Edge on the RTX 4060: lamp fall check, a car shot through smoke, fire, fuse, blast and wreck with screenshots, and a full bot run with no console errors.
+
 ## 0.4.4 (Dec 20, 2026) Hidden Pointer
 Mouse pointer hides once a controller or light gun is used; moving the mouse brings it back.
 

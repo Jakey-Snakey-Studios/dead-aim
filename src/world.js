@@ -2,10 +2,10 @@
 // collision is a list of rotated boxes plus a 1 m nav grid with a flow field toward the player.
 import { THREE, S, TOUCH, ARENA, rnd, clamp, PBR, tex, glowTex, load, opt, _v, _m4, CLOCK, shake, later } from './core.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FX, explosion, flash } from './fx.js';
+import { FX, explosion, flash, carBlast } from './fx.js';
 import { snd } from './audio.js';
 
-export const W = { boxes: [], cars: [], bars: [], fires: [], lamps: [], spawns: [], props: [], lampP: [], hydP: [], booms: [], dirty: true };
+export const W = { parts: [], boxes: [], cars: [], bars: [], fires: [], lamps: [], spawns: [], props: [], lampP: [], hydP: [], booms: [], dirty: true };
 const STATIC = new THREE.Group(); S.add(STATIC);
 const RW = 6, SW = 9, E = ARENA + 0.5;
 
@@ -224,14 +224,16 @@ export function stepWorld(dt, px, pz) {
   for (const f of W.fires) { f.t += dt; f.acc += dt;
     if (f.acc > (TOUCH ? 0.11 : 0.06)) { f.acc = 0; const d = Math.hypot(f.x - px, f.z - pz); if (d > 32) continue;
       FX.fire.add({ x: f.x + rnd(-.5, .5) * f.s, y: f.y, z: f.z + rnd(-.4, .4) * f.s, vy: rnd(1.2, 2.4), vx: rnd(-.2, .2), vz: rnd(-.2, .2), life: rnd(0.5, 0.8), s0: rnd(0.8, 1.2) * f.s, s1: 0.3, c: [1, 0.75, 0.45], a0: 0.9, a1: 0, vr: rnd(-1, 1) });
+      if (f.emb && Math.random() < 0.35) FX.lines.add({ p: [f.x + rnd(-1, 1), f.y + 0.5, f.z + rnd(-1, 1)], v: [rnd(-.6, .6), rnd(2, 4), rnd(-.6, .6)], len: 0.08, grav: -0.5, life: rnd(1, 1.8), w: 0.05, c: [1, 0.55, 0.2] });
       if (Math.random() < 0.4) FX.smoke.add({ x: f.x, y: f.y + 1, z: f.z, vy: rnd(1, 1.6), vx: rnd(.1, .5), vz: rnd(-.6, -.1), life: rnd(2.5, 3.5), s0: 1, s1: 3.5 * f.s, c: [0.78, 0.62, 0.5], a0: 0.28, a1: 0, fade: 0.2, vr: rnd(-.3, .3) }) } }
   const near = W.fires.slice().sort((a, b) => Math.hypot(a.x - px, a.z - pz) - Math.hypot(b.x - px, b.z - pz));
   W.fireL.forEach((l, i) => { const f = near[i]; if (!f) return; l.position.set(f.x, f.y + 1, f.z); l.intensity = (TOUCH ? 7 : 10) * f.s * (0.8 + 0.2 * Math.sin(f.t * 9) * Math.sin(f.t * 5.3)) });
   if (W.creepT) W.creepT.value += dt;
   if (W.beacons) { const ph = (CLOCK.t * 2.2) % 1, red = ph < 0.5, on = (ph % 0.5) < 0.32; if (on) for (const [bx2, bz2] of W.beacons) { if (Math.hypot(bx2 - px, bz2 - pz) > 34) continue; const c = red ? [1, 0.15, 0.1] : [0.2, 0.4, 1];
     FX.glow.add({ x: bx2, y: 2.1, z: bz2, life: 0.034, s0: 1.4, c, a0: 0.9, a1: 0.9 }); FX.glow.add({ x: bx2, y: 0.15, z: bz2, life: 0.034, s0: 7, c, a0: 0.22, a1: 0.22 }) } }
-  // burning cars keep burning
-  for (const c of W.cars) if (c.dead && c.fireT > 0) c.fireT -= dt;
+  // burning wrecks burn hard for a while, then settle to a smoulder
+  for (const f of W.fires) if (f.cool > 0) { f.cool -= dt; if (f.cool <= 0) { f.s = 0.5; f.emb = 0 } }
+  stepCars(dt, px, pz);
   stepBuildings(dt, px, pz);
 }
 
@@ -251,15 +253,64 @@ function fuel(K, ok) { if (!K.barrel) return; const red = new Map();
   for (const [x, z] of spots) {
     const o = place(K.barrel, x, 0, z, rnd(0, 6), 1, S); o.traverse(m => { if (m.isMesh) { if (!red.has(m.material)) { const c = m.material.clone(); c.color.setHex(0xb3301f); c.emissive && c.emissive.setHex(0x1a0400); red.set(m.material, c) } m.material = red.get(m.material) } });
     const b = { x, z, o, hp: 70, max: 70, boom: true, state: 0 }; b.box = boxOf(o, 0.02, 1.2, b); W.booms.push(b); W.props.push(b) } }
+/* 0.5.0 car mechanics, after Scrap Dome's parked cars and wreck(): every hit jolts the car; at 70% it smokes, at 35% it catches fire and the car cooks off by itself (about 4 s, faster if you keep shooting); at zero a short fuse flares the fire,
+   then the blast: fireball, white core, dust ring, shockwave, embers, the car thrown up and spun, a wheel torn off, panels flying,
+   a second pop from the tank, and a blackened wreck that burns hard for 20 s, then smoulders */
+const carFront = (c, k = 0.22) => [c.x + Math.cos(c.ry) * c.hx * k, c.z - Math.sin(c.ry) * c.hx * k];
 export function damageCar(c, dmg, hooks) {
-  if (c.dead) return; c.hp -= dmg;
-  if (c.hp < c.max * 0.4 && !c.smoking) { c.smoking = true; burn(c.o, 0.72); FX.scorch.add(c.x, c.z, 2.2); W.fires.push({ x: c.x, z: c.z, y: 1.3, t: 0, acc: 0, s: 0.45 }) }
+  if (c.dead || c.fuse) return; c.hp -= dmg; c.jolt = Math.min(0.09, (c.jolt || 0) + 0.025 + dmg * 0.0006); c.hooks = hooks;
+  if (c.hp < c.max * 0.7 && !c.stage) c.stage = 1;
+  if (c.hp < c.max * 0.35 && c.stage < 2) { c.stage = 2; burn(c.o, 0.72); const [fx, fz] = carFront(c); FX.scorch.add(fx, fz, 2);
+    W.fires.push(c.fire = { x: fx, z: fz, y: 1.05, t: 0, acc: 0, s: 0.75 }); snd('crumble', { vol: 0.3, x: c.x, z: c.z }) }
   if (c.hp > 0) return;
-  // burnt shell: blackened, glass gone, settled low on its rims and slightly tilted (no mesh deformation)
-  c.dead = true; c.o.traverse(m => { if (m.isMesh && m.material && (m.material.transparent || m.material.opacity < 1 || /glass|window/i.test(m.material.name))) m.visible = false });
-  c.o.traverse(m => { if (m.isMesh && m.material) { m.material = m.material.clone(); m.material.color.set(0x5c544c); m.material.roughness = 0.95; m.material.metalness = 0.2; if (m.material.emissive) m.material.emissive.setRGB(0, 0, 0) } }); c.o.position.y -= 0.12; c.o.rotation.z += rnd(-0.06, 0.06); c.o.rotation.x += rnd(-0.04, 0.04); FX.scorch.add(c.x, c.z, 3.2);
-  c.box.h = 0.95; explosion(c.x, c.z, 1.35); hooks.blast(c.x, c.z, 6.5, 240, c, true);
-  const f = W.fires.find(f => f.x === c.x && f.z === c.z); if (f) f.s = 1.2; else W.fires.push({ x: c.x, z: c.z, y: 1.3, t: 0, acc: 0, s: 1.2 });
+  c.fuse = rnd(0.3, 0.45); if (c.fire) c.fire.s = 0.95; else { const [fx, fz] = carFront(c); W.fires.push(c.fire = { x: fx, z: fz, y: 1.05, t: 0, acc: 0, s: 0.95 }) }
+}
+function boomCar(c) { const hooks = c.hooks; c.fuse = 0; c.jolt = 0; c.dead = true; c.stage = 3;
+  // the wreck: a fresh copy of the car, one wheel torn off, sooted, glass gone, then merged again (same draw count as before)
+  const w = c.o; for (const m of w.children.slice()) { w.remove(m); if (m.isMesh) m.geometry.dispose() }
+  const o = prep(c.kit.scene.clone(true), true); o.rotation.y = c.iry; w.add(o); o.updateMatrixWorld(true);
+  const wheels = []; o.traverse(m => { if (/^Wheel_[A-H]\d*(_1)?$/.test(m.name) && !wheels.some(q => q.getObjectById(m.id))) wheels.push(m) });
+  const tear = wheels.length ? [wheels[Math.floor(Math.random() * wheels.length)]] : [];
+  const soot = m => { if (!m.isMesh || !m.material) return; if (m.material.transparent || m.material.opacity < 1 || /glass|window|optics/i.test(m.name + m.material.name)) { m.visible = false; m.parent.remove(m); return }
+    m.material = m.material.clone(); m.material.color.lerp(new THREE.Color(0x1c1916), 0.82); m.material.roughness = 0.95; m.material.metalness = 0.15; if (m.material.emissive) m.material.emissive.setRGB(0, 0, 0); m.material.onBeforeCompile = () => {}; m.material.customProgramCacheKey = () => 'soot' };
+  const meshes = []; o.traverse(m => meshes.push(m)); meshes.forEach(soot);
+  w.updateMatrixWorld(true);
+  for (const wh of tear) { const p = new THREE.Vector3(); wh.getWorldPosition(p); const q = new THREE.Quaternion(); wh.getWorldQuaternion(q); const sc = new THREE.Vector3(); wh.getWorldScale(sc);
+    wh.parent.remove(wh); wh.position.copy(p); wh.quaternion.copy(q); wh.scale.copy(sc); wh.traverse(m => { if (m.isMesh) { m.castShadow = true; m.userData.dyn = true } }); S.add(wh);
+    const a = Math.atan2(p.z - c.z, p.x - c.x) + rnd(-0.5, 0.5), sp = rnd(4, 7); W.parts.push({ o: wh, vx: Math.cos(a) * sp, vy: rnd(7, 10), vz: Math.sin(a) * sp, wx: rnd(-14, 14), wz: rnd(-14, 14), t: 0, r: 0.35, land: 0 }) }
+  bake(w, 99);
+  // the hulk is thrown up and spun, then lands low on its rims with a slight tilt
+  c.vy = rnd(5.5, 7.5); c.wr = rnd(-2.2, 2.2); c.wp = rnd(-1.4, 1.4); c.y = 0; c.air = true;
+  c.box.h = 0.95; W.dirty = true;
+  const paint = (c.paint || new THREE.Color(0x5a5048)).clone().multiplyScalar(0.4), [fx, fz] = carFront(c);
+  carBlast(c.x, c.z, 1.6); FX.scorch.add(c.x, c.z, 4);
+  for (let i = 0; i < (TOUCH ? 5 : 9); i++) { const a = rnd(0, 6.28), sp = rnd(4, 10), big = i < 3;
+    FX.chunks.add({ x: c.x + rnd(-1, 1), y: rnd(0.8, 1.4), z: c.z + rnd(-0.6, 0.6), vx: Math.cos(a) * sp, vy: rnd(6, 12), vz: Math.sin(a) * sp, s: big ? [rnd(0.35, 0.55), 0.05, rnd(0.25, 0.4)] : [rnd(0.15, 0.3), rnd(0.05, 0.1), rnd(0.15, 0.3)], col: i % 3 === 2 ? METAL : paint, life: rnd(4, 6) }) }
+  snd('hitglass', { vol: 0.7, x: c.x, z: c.z }); later(0.22, () => snd('crumble', { vol: 0.8, x: c.x, z: c.z }));
+  later(0.42, () => { explosion(fx, fz, 0.85, { debris: false }); shake(0.3) });  /* the tank goes a beat later */
+  vig(); hooks && hooks.blast(c.x, c.z, 7, 300, c, true);
+  c.fire.s = 1.35; c.fire.emb = 1; c.fire.cool = 20; c.fire.x = c.x; c.fire.z = c.z; c.fire.y = 1.2;
+}
+/* a warm flash over the screen when a car goes up (the smart bomb's white flash, softer) */
+function vig() { const v = document.getElementById('vig'); if (!v) return; v.style.transition = 'none'; v.style.background = 'rgba(255,170,90,.38)'; v.style.opacity = '1';
+  requestAnimationFrame(() => requestAnimationFrame(() => { v.style.transition = 'background .45s ease-out, opacity .45s ease-out'; v.style.background = ''; v.style.opacity = '' })) }
+function stepCars(dt, px, pz) {
+  for (const c of W.cars) {
+    if (c.jolt > 0) { c.jolt = Math.max(0, c.jolt - dt * 0.5); c.o.rotation.z = Math.sin(CLOCK.t * 55) * c.jolt * (c.dead ? 0 : 1) + (c.rz || 0) }
+    if (c.fuse > 0) { c.fuse -= dt; if (Math.random() < 0.5) { const [fx, fz] = carFront(c); FX.fire.add({ x: fx + rnd(-.4, .4), y: 1, z: fz + rnd(-.4, .4), vy: rnd(3, 5), vx: rnd(-.5, .5), vz: rnd(-.5, .5), life: rnd(0.3, 0.5), s0: rnd(1, 1.6), s1: 0.4, c: [1, 0.8, 0.5], a0: 1, a1: 0 }) } if (c.fuse <= 0) boomCar(c); continue }
+    if (!c.dead && c.stage === 2) { c.hp -= dt * 22; if (c.hp <= 0) damageCar(c, 1, c.hooks) }
+    if (!c.dead && c.stage >= 1) { c.acc = (c.acc || 0) + dt; if (c.acc > (TOUCH ? 0.14 : 0.08)) { c.acc = 0; if (Math.hypot(c.x - px, c.z - pz) > 40) continue; const [fx, fz] = carFront(c, 0.3), dk = c.stage === 2;
+      (dk ? FX.smoke : FX.puff).add({ x: fx + rnd(-.3, .3), y: 1.1, z: fz + rnd(-.3, .3), vx: rnd(-.2, .3), vy: rnd(1, 1.8), vz: rnd(-.3, .2), life: rnd(2, 3), s0: 0.9, s1: dk ? 3.6 : 3.4, c: dk ? [0.2, 0.19, 0.18] : [0.72, 0.71, 0.69], a0: dk ? 0.6 : 0.5, a1: 0, fade: 0.06, vr: rnd(-.4, .4) }) } }
+    if (c.air) { c.vy -= 22 * dt; c.y += c.vy * dt; c.o.rotation.z += c.wr * dt; c.o.rotation.x += c.wp * dt;
+      if (c.y <= -0.12 && c.vy < 0) { if (c.vy < -4) { c.vy *= -0.25; c.wr *= 0.3; c.wp *= 0.3; dustCloud(c.x, c.z, 4, 1.4); snd('hitcar', { vol: 0.6, x: c.x, z: c.z }) } else { c.air = false; c.vy = 0; c.y = -0.12;
+        c.rz = clamp(c.o.rotation.z, -0.09, 0.09); c.o.rotation.z = c.rz; c.o.rotation.x = clamp(c.o.rotation.x, -0.06, 0.06) } }
+      c.o.position.y = Math.max(-0.12, c.y) }
+  }
+  for (let i = W.parts.length - 1; i >= 0; i--) { const p = W.parts[i], o = p.o; p.t += dt;
+    if (p.t > 12) { o.position.y -= dt * 0.4; if (p.t > 14) { S.remove(o); W.parts.splice(i, 1) } continue }
+    if (p.land) continue; p.vy -= 22 * dt; o.position.x += p.vx * dt; o.position.y += p.vy * dt; o.position.z += p.vz * dt; o.rotation.x += p.wx * dt; o.rotation.z += p.wz * dt;
+    if (o.position.y < p.r && p.vy < 0) { o.position.y = p.r; if (p.vy < -3) { p.vy *= -0.45; p.vx *= 0.6; p.vz *= 0.6; p.wx *= 0.5; p.wz *= 0.5; snd('hitmetal', { vol: 0.35, x: o.position.x, z: o.position.z, gap: 0.08 }) }
+      else { p.land = 1; o.position.y = 0.12; o.rotation.set(Math.PI / 2, rnd(0, 6), 0) } } }
 }
 // ---------- destruction, the XCOM 2 way: pre-made states swapped on damage, never runtime fracture ----------
 // Each piece: intact -> damaged -> destroyed. Cover degrades full -> half -> none and the nav grid updates.
@@ -304,10 +355,21 @@ function barrier(b) { b.hp = 220; b.max = 220; b.state = 0;
   W.props.push(b) }
 // street lamps topple in a blast (the light pool and head glow go out); one hit is enough
 function lamp(i, x, z, ry, hx, hz, top, px = x, pz = z) { const p = { x, z, hp: 1, max: 1, state: 0, i, ry, blastOnly: true, fall: 0, dir: 0 };
-  p.onState = () => { p.state = 2; p.fall = 0.001; p.dir = Math.atan2(p.x - (p.bx ?? p.x - 1), p.z - (p.bz ?? p.z)); p.box.on = false; W.dirty = true;
+  p.px = px; p.pz = pz; p.ax = hx - px; p.az = hz - pz;
+  p.onState = () => { p.state = 2; p.fall = 0.001; p.dir = fallDir(p, Math.atan2(p.x - (p.bx ?? p.x - 1), p.z - (p.bz ?? p.z))); p.box.on = false; W.dirty = true;
     LF.on[i] = false; later(0.05, () => bakeLamps([W.lampHeads[i * 3], W.lampHeads[i * 3 + 2]])); const hp = W.heads.geometry.attributes.position; hp.setY(i, -50); hp.needsUpdate = true;
     sparksAt(hx, top, hz); snd('crumble', { vol: 0.5, x, z }) };
   p.box = addBox(px, pz, 0.18, 0.18, 0, 4, p); W.props.push(p); W.lampP.push(p); return p } // 0.30.0: the box sits on the pole itself (it stands 0.75 m off the model's origin)
+/* 0.5.0 (Jacob walked through a fallen lamp): a lamp falls away from the blast unless that would lay it across the rail; then it takes
+   the nearest heading that keeps 2 m clear of every rail segment (W.rail, set by game.js). Checked along the pole and the arm at its end */
+const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz || 1, k = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l, 0, 1); return Math.hypot(x - a[0] - dx * k, z - a[1] - dz * k) };
+export function lampClear(p, dir) { const R = W.rail; if (!R) return 99; const sx = Math.sin(dir), sz = Math.cos(dir), along = p.ax * sx + p.az * sz, qx = p.ax - sx * along, qz = p.az - sz * along; let m = 99;
+  for (let t = 0; t <= 1.0001; t += 0.1) { const pts = [[p.px + sx * 6.4 * t, p.pz + sz * 6.4 * t], [p.px + sx * 6.4 + qx * t, p.pz + sz * 6.4 + qz * t]];
+    for (const [x, z] of pts) for (let i = 0; i < R.length - 1; i++) m = Math.min(m, segD(x, z, R[i], R[i + 1])) } return m }
+function fallDir(p, want) { let best = want, bm = -1;
+  for (let k = 0; k <= 12; k++) for (const sg of k ? [1, -1] : [1]) { const d = want + sg * k * Math.PI / 12, m = lampClear(p, d); if (m >= 2) return d; if (m > bm) { bm = m; best = d } }
+  return best }
+W.lampClear = lampClear; W.fallDir = fallDir; W.damageCar = (c, d) => damageCar(c, d, W.hooks);  /* test hooks */
 function sparksAt(x, y, z) { for (let i = 0; i < 14; i++) { const a = rnd(0, 6.28); FX.lines.add({ p: [x, y, z], v: [Math.cos(a) * rnd(1, 5), rnd(0, 4), Math.sin(a) * rnd(1, 5)], len: 0.2, grav: 14, life: rnd(0.4, 0.9), w: 0.05, c: [1, 0.8, 0.45] }) } }
 // 0.33.0: the white-painted barrier scans read as glowing blotches at night; squash their contrast toward weathered concrete
 function weather(m0) { const m = m0.clone(); m.normalMap = null; m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
@@ -438,7 +500,8 @@ export async function buildLevel() {
     if (b.max.z - b.min.z > b.max.x - b.min.x) { o.rotation.y = Math.PI / 2; o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o) }
     o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o); // real size (the pack is in metres) o.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
     const w = new THREE.Group(); w.add(o); w.position.set(x, 0, z); w.rotation.y = ry; (live ? S : STATIC).add(w); if (burnt) { burn(o, 0.07); o.traverse(m => { if (m.isMesh && /Glass|Optics/.test(m.name)) { m.material.transparent = false; m.material.opacity = 1; m.material.color.setRGB(0.02, 0.02, 0.02); m.material.metalness = 0; m.material.map = null } }); /* 0.34.0: sooted glass (the pack glass glowed lime under the fire) */ W.fires.push({ x, z, y: 1.4, t: rnd(0, 9), acc: 0, s: 1.1 }) }
-    const c = { o: w, x, z, hp: 260, max: 260, dead: burnt, car: true };
+    const c = { o: w, x, z, hp: 260, max: 260, dead: burnt, car: true, kit: g, iry: o.rotation.y, ry, hx: (b.max.x - b.min.x) / 2, stage: 0 };
+    o.traverse(m => { if (!c.paint && m.isMesh && /_Body_0$/i.test(m.name) && m.material.color) c.paint = m.material.color.clone().multiplyScalar(0.62) });
     c.box = addBox(x, z, (b.max.x - b.min.x) / 2 - 0.05, (b.max.z - b.min.z) / 2 - 0.05, ry, Math.min(1.6, b.max.y - b.min.y), live ? c : null); if (live) { bake(w, 99); W.cars.push(c); W.props.push(c) } return c };
   [[-3.5, -14, 1.5], [3, 15, 1.6], [-15, 2.5, 0.1], [17, -3, 0.05], [-26, 4, 0.12], [28, -4.2, 3.1], [4, -27, 1.62], [-3.6, 25, 1.5]].forEach(([x, z, ry], i) => carAt(carKits[i % carKits.length], x, z, ry, true));
   const bayM = new THREE.MeshStandardMaterial({ color: 0x8f897a, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 });
