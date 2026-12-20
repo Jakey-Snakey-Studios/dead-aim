@@ -1,5 +1,15 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.8.1 (Dec 20, 2026) The Subway Station
+Level 3, the first level built in Blender (Jacob: "Yes, use Blender"). Numbered past the rolled-back PC First pass (0.7.0) and Tight Grip (0.8.0).
+- **The station.** Hollis St Station: a ticket hall with a turnstile line and a token booth, stairs up to the street west, east and south, a 56 m platform with I-beam columns, steel ceiling beams, pipes, fluorescent fittings (every fourth one dead), tiled walls with a green band, water stains, a track pit with sleepers, rails and a covered third rail, and dark tunnels at both ends. A service passage leaves the west end and turns a corner, with a Jersey-barrier barricade and a police work light at its mouth.
+- **How it was built.** `tools/blender/subway_build.py` builds the whole shell and dressing in background Blender, then exports the model and `layout.json` (collision boxes, stairs, lamps) from the same numbers, so collision always matches what you see. Before export it checks every pair of faces for overlaps (the cause of the road flicker in 0.6.2) and every prop for floating: 0 and 0. Review stills from each stop were rendered and looked at, which caught a too-clean first pass (bare stairs, a plain booth, a brown ceiling, neon-thin lights) before it reached the game.
+- **The train.** An R142-type subway car from Sketchfab (yarankepang, CC BY; Jacob: "Yes, use Sketchfab"), downloaded through Jacob's Blender (imported, exported, deleted; his scene left as found) and prepared in background Blender by `tools/blender/r142_build.py`: the MTA logos painted out with the car's own steel, its "A" route bullet replaced by an original green H, the doors split into sliding leaves, a lit interior with seats and poles added behind them, and true-to-life size (18.6 m). `train_build.py` (a car modelled from scratch) stays as a fallback. Three cars roll in from the east tunnel with a recorded horn and brake screech, stop along the platform and open their doors, and the next waves come out of the doorways.
+- **Stairs.** Zombies now walk down stairways: new ramp boxes lift them step by step (`b.ramp`). Turnstiles, benches and crates are climbable.
+- **Entrances.** A beat can name where its zombies come from (`from`): the tops of the stairs, the train's doors, round the passage corner.
+- **Route.** The Turnstiles (3 beats), The Platform (2, the train arrives), The Open Doors (2), The Service Passage (a 70-strong horde).
+- Level 3 preloads after Level 2 while the title shows.
+
 ## 0.8.0 (Dec 20, 2026) Tight Grip
 Jacob: "look at the graphics additions and improvements made to dead man's gun. this game also still needs more work and is not feeling tight"
 - **Hit feedback, from the Dead Man's Hand overhaul.** Every hit now flashes the zombie white for 3 frames and jolts the whole body back (stacking, fading in about 0.3 s), with a short stagger. A hot flash and a fan of spray streaks pop where the round lands. Before, only about 1 hit in 3 showed any reaction.

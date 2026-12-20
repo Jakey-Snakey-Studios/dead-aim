@@ -95,6 +95,13 @@ Sketchfab models, all CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). 
 
 Poly Haven (CC0, https://polyhaven.com): bar_chair_round_01 (stool.glb), modern_ceiling_lamp_01 (pendant.glb), caged_hanging_light (tube.glb), worn_metal_rack (rack.glb), security_light (seclight.glb), modular_fire_escape (fireescape.glb), modular_metal_gutter (gutter.glb), rollershutter_door (shutter.glb), wooden_crate_01 (crate.glb), plastic_crate_01 (pcrate.glb); textures floor_tiles_06 (DinerFloor), long_white_tiles (KitchenTile), dirty_tiles (KitchenFloor), concrete_wall_001 (DinerWall).
 
+## The Subway Station (Level 3, 0.8.1)
+- Subway car: "New York City Subway car Type-R142" by yarankepang, CC BY 4.0, Sketchfab (https://sketchfab.com/3d-models/new-york-city-subway-car-type-r142-564c1e5ef96f4fd2b94142313c2921ea). Changed for this game: MTA logos painted out, the route bullet replaced with an original green H, doors split into sliding leaves, a lit interior added, scaled and re-lit (tools/blender/r142_build.py).
+- Built in Blender by Claude (tools/blender/subway_build.py): the station shell, turnstiles, token booth and signs are modelled there.
+- Poly Haven (CC0): textures long_white_tiles, concrete_floor_01, gravel_floor_02, green_metal_rust, rusty_metal_02, corrugated_iron_02; models Barrel_01, metal_trash_can, modular_street_seating, cardboard_box_01, industrial_pastic_container, industrial_wall_lamp, flood_lights, concrete_road_barrier.
+- ambientCG (CC0): Leaking003, Leaking005, Leaking007 water stain decals.
+- Sound: "train passing 155 horn engine" by FunWithSound (Freesound, CC0), with a screeching metal rub from Mechanical Wave's Torturing Metal (Sonniss GDC bundle) for the brakes.
+
 ## Fonts
 - Cinzel (SIL Open Font License, via Fontsource); licence in fonts/OFL-Cinzel.txt.
 - Title drips: "Leaking003" by ambientCG (CC0, https://ambientcg.com), cut to a mask (assets/ui/drip.webp).

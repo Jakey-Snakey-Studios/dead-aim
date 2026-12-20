@@ -2,8 +2,11 @@
 // a level with build() makes its own world (src/<level>.js) the first time it is played. New levels slot in here.
 // Route nodes: p = [x, z]. A node with a stop holds the fights (beats):
 // look: where the camera faces for the beat; waves: [type, count]; d: spawn distance band; crate: a heavy gun dropped in view;
-// horde: the set piece; boss: the level's boss
+// horde: the set piece; boss: the level's boss.
+// 0.8.1: from: the beat's entrances ([[x, z], ...] or a function), most of its zombies come from there (fromK, 0.75 by default);
+// wait: seconds before the first spawn; train: the train pulls in when the beat starts. A level may add beat(b), step(dt), reset()
 import { buildDiner } from './diner.js';
+import { buildSubway, TRAIN } from './subway.js';
 
 export const LEVELS = [
   { id: 'block', name: 'The Block', place: 'Hollis & 9th', time: 'Night', clear: 'Block Cleared',
@@ -50,5 +53,28 @@ export const LEVELS = [
         { look: [-30, -0.5], waves: [['walker', 8], ['runner', 4]], d: [8, 18] }] } },
       { p: [-21, -0.5], stop: { name: 'Dead End', beats: [
         { look: [-40, -0.5], waves: [['horde', 70]], d: [10, 18], horde: true, crate: 'mini' }] } }
+    ] },
+  /* Level 3: down the stairs into the ticket hall, through the turnstiles to the platform, a train pulls in full of them, then west
+     along the platform to the service passage. Zombies come down the street stairs, climb the turnstiles and benches, pour out of the
+     train's doors and come round the passage's corner. Entrances from the Blender layout (stairs tops: west 6,19; east 38,19) */
+  { id: 'subway', name: 'The Subway Station', full: 'The Subway Station', place: 'Hollis St Station', time: 'Night', clear: 'Station Cleared', build: buildSubway,
+    beat: b => { if (b.train) TRAIN.arrive() }, step: dt => TRAIN.step(dt), reset: () => TRAIN.reset(),
+    route: [
+      { p: [22, 24.2] },
+      { p: [22, 19.6], stop: { name: 'The Turnstiles', beats: [
+        { look: [8, 19], waves: [['walker', 6], ['runner', 1]], d: [5, 12], from: [[6.2, 19], [7.4, 18.2], [7.4, 19.8]] },
+        { look: [36, 19], waves: [['walker', 6], ['runner', 2]], d: [5, 12], from: [[37.8, 19], [36.6, 18.2], [36.6, 19.8]] },
+        { look: [21, 6], waves: [['walker', 7], ['runner', 2]], d: [6, 14], crate: 'shotgun' }] } },
+      { p: [22, 12.6] },
+      { p: [20, 6.6], stop: { name: 'The Platform', beats: [
+        { look: [-8, 7], waves: [['walker', 7], ['runner', 2]], d: [8, 16] },
+        { look: [13, -1.5], waves: [['walker', 9], ['runner', 3]], d: [4, 12], train: true, wait: 9.5, from: () => TRAIN.doorPts(), fromK: 0.9 }] } },
+      { p: [8, 7.8] },
+      { p: [-6, 7.8], stop: { name: 'The Open Doors', beats: [
+        { look: [-6, -1.5], waves: [['walker', 7], ['runner', 3]], d: [4, 12], from: () => TRAIN.doorPts(), fromK: 0.8, crate: 'hmg' },
+        { look: [-24, 7], waves: [['walker', 7], ['runner', 3]], d: [8, 16] }] } },
+      { p: [-14, 7.6], stop: { name: 'The Service Passage', beats: [
+        { look: [-34, 7], waves: [['horde', 70]], d: [10, 18], horde: true, crate: 'mini',
+          from: [[-35, 10.5], [-35, 13], [-35, 15.5], [-35, 18], [-35, 20.5], [-34, 22.5], [-31.5, 7]], fromK: 0.85 }] } }
     ] }
 ];
