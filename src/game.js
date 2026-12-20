@@ -5,12 +5,13 @@ import { THREE, $, S, R, cam, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw,
 import { loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, sparks, dust, muzzleLight } from './fx.js';
 import { W, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, freeOfBld, resetBarrels } from './world.js';
-import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rifleGroup, prefitGroup, GUNS } from './actors.js';
+import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, rifleGroup, prefitGroup, GUNS } from './actors.js';
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde } from './horde.js';
 
-export const VERSION = '0.4.1';
+export const VERSION = '0.4.2';
 export const CHANGES = [
+  ['0.4.2 Real Entrances', 'Fixed a stop that could stall with no zombies left to shoot: one stuck out of sight now walks back in from a new spot', 'Zombies no longer appear out of nowhere: they step out from behind cars, barriers and walls, come in from past the edge of the screen or out of the haze, and at each stop a body or two lying in the street gets up'],
   ['0.4.1 No Arms', 'The first-person arms are gone; the gun is back how it was, with its old reload dip'],
   ['0.4.0 Steady Hands', 'Your own arms in view: Jacob\'s forearms and hands, from his 3D avatar, hold every gun', 'The rifle lifts and rolls on a reload while your hand drops to the magazine', 'The gun torch no longer glares on your arm', 'Lightgun Mode still hides the gun and the arms'],
   ['0.3.1 Fewer Pickups', 'Heavy guns only come from the crate at each stop, never from kills, and a stray round can no longer swap the gun in your hand. The next crate waits until that gun is empty', 'Health and grenades drop far less: at most one every 14 seconds (15 after you take a heavy gun), one on the street at a time'],
@@ -360,18 +361,35 @@ let xhT = 0; function xh(c) { const el = $('xh'); el.classList.remove('hit', 'ki
 
 // ---------- the director: the rail moves, stops, and each stop runs its beats ----------
 const _r = {};
-function spawnPoint(b) {
-  const lx = b.look[0] - VIEW.x, lz = b.look[1] - VIEW.z, base = Math.atan2(lx, lz);
-  for (let i = 0; i < 40; i++) { const a = base + rnd(-0.62, 0.62) * (b.horde ? 0.6 : 1), d = rnd(b.d[0], b.d[1]), x = VIEW.x + Math.sin(a) * d, z = VIEW.z + Math.cos(a) * d;
-    if (Math.abs(x) > 38.5 || Math.abs(z) > 38.5 || blocked(x, z) || !freeOfBld(x, z, 0.8)) continue; return [x, z] }
-  return null;
+/* 0.4.2 (Jacob: "they spawn out of nowhere... make it more realistic"): the arcade entry rule. A zombie never appears in plain view:
+   it steps out from behind a car, wall or corner, walks in from past the edge of the screen, or out of the haze; and at the start
+   of a stop a body or two lying in the street gets up. mode 'rise' wants an open spot in view 7 to 13 m out; 'open' takes any spot. */
+const _sv = new THREE.Vector3();
+function inView(x, z, m = 1.06) { _sv.set(x, 1, z).project(cam); return _sv.z < 1 && Math.abs(_sv.x) < m && Math.abs(_sv.y) < 1.15 }
+function hidden(x, z) { const dx = x - cam.position.x, dz = z - cam.position.z, L = Math.hypot(dx, dz); return L > 1 && !!rayCover(cam.position.x, cam.position.z, dx / L, dz / L, L - 0.7, 1.45) }
+function spawnPoint(b, mode = '') {
+  const lx = b.look[0] - VIEW.x, lz = b.look[1] - VIEW.z, base = Math.atan2(lx, lz), R = mode === 'rise';
+  let best = null, bs = -1;
+  for (let i = 0; i < 48; i++) { const a = base + rnd(-1, 1) * (R ? 0.45 : b.horde ? 0.5 : 1.25), d = R ? rnd(7, 13) : rnd(b.d[0], b.d[1] + 6), x = VIEW.x + Math.sin(a) * d, z = VIEW.z + Math.cos(a) * d;
+    if (Math.abs(x) > 38.5 || Math.abs(z) > 38.5 || blocked(x, z) || !freeOfBld(x, z, 0.8)) continue;
+    const v = inView(x, z), h = v && hidden(x, z);
+    /* behind cover scores best, then past the screen edge, then deep in the haze (fog closes from 16 m) */
+    const s = R ? (v && !h ? 3 : 0) : h ? 3 : !v ? 2 : d > 26 ? 1 : 0;
+    if (s > bs) { bs = s; best = [x, z]; if (s === 3 && Math.random() < 0.5) break } }
+  if (best && !R) (G.sps || (G.sps = [0, 0, 0, 0]))[Math.max(0, bs)]++;  /* entry tally for tests: in the open, haze, off-screen, behind cover */
+  return best && (bs > 0 || mode === 'open') ? best : null;
 }
+/* a body gets up in the street: a dark pool under it first, then it climbs to its feet */
+function riser(b) { const p = spawnPoint(b, 'rise'); if (!p) return false; const e = spawn('walker', p[0], p[1]);
+  if (!rise(e, rnd(1.5, 2))) { e.alive = false; e.dead = 6; e.c.root.visible = false; return false } FX.blood.add(p[0], p[1], rnd(1, 1.4)); return true }
 function cullBehind() {  // zombies left far behind the rail are dropped quietly (no score)
   for (const e of EN) { if (!e.alive) continue; const dx = e.x - VIEW.x, dz = e.z - VIEW.z, d = Math.hypot(dx, dz); if (d > 13 && (dx * VIEW.tx + dz * VIEW.tz) < -4 || d > 46) { e.alive = false; e.dead = 6; e.c.root.visible = false } }
 }
 function startBeat(i) {
   const b = G.stopNode.stop.beats[i]; G.beat = i; G.q = []; G.beatT = b.horde ? 2.2 : 1.1;
   for (const [t, n] of b.waves) for (let k = 0; k < n; k++) G.q.push(t); if (!b.horde) G.q.sort(() => Math.random() - 0.5);
+  G.spFail = 0;
+  if (!b.horde && !b.boss) for (let k = 0, n = i === 0 ? 2 : 1; k < n; k++) { const j = G.q.indexOf('walker'); if (j < 0) break; G.q.splice(j, 1); later(0.5 + k * 0.9, () => { if (G.state === 'play' && !riser(b)) G.q.push('walker') }) }
   /* 0.2.1: the beat's crate waits until the heavy gun in hand is spent */
   const crate = () => { if (G.state === 'end' || G.state === 'title') return; if (GS.w !== 'rifle') return later(1, crate); const a = Math.atan2(b.look[0] - VIEW.x, b.look[1] - VIEW.z) + rnd(-0.3, 0.3); dropGun(VIEW.x + Math.sin(a) * 7.5, VIEW.z + Math.cos(a) * 7.5, b.crate) }; if (b.crate) later(0.6, crate);
   if (b.boss) later(1.2, () => { const p = spawnPoint({ look: b.look, d: [16, 20] }) || [b.look[0], b.look[1] + 18]; const e = spawn('boss', p[0], p[1]); e.hp = e.max = 2800; G.boss = e; $('boss').classList.add('on'); music('boss'); banner('The Marauder', 'Aim For The Head'); shake(0.4) });
@@ -401,7 +419,14 @@ function stepDirector(dt) {
     G.speedK = Math.max(0, G.speedK - dt * 2);
     const b = G.stopNode.stop.beats[G.beat]; G.beatT -= dt;
     if (G.beatT <= 0 && G.q.length) { const cap = b.horde ? 150 : 8;
-      if (alive() < cap && (G.spT -= dt) <= 0) { const t = G.q.shift(), p = spawnPoint(b); if (p) spawn(t, p[0], p[1]); else G.q.unshift(t); G.spT = t === 'horde' ? 0.05 : rnd(0.3, 0.75) } }
+      if (alive() < cap && (G.spT -= dt) <= 0) { const t = G.q.shift(), p = spawnPoint(b, G.spFail > 2.5 ? 'open' : ''); if (p) { spawn(t, p[0], p[1]); G.spFail = 0 } else { G.q.unshift(t); G.spFail += 0.3 } G.spT = t === 'horde' ? 0.05 : rnd(0.3, 0.75) } }
+    /* 0.4.2 (Jacob: "it's frozen at the first round, no enemies or progression"): a stop clears only when no zombie is left near, so one stuck
+       behind a car, a wall or the camera kept it waiting forever. One out of sight for 7 s walks back in from a fresh entry point; after two tries it is dropped */
+    if ((G.wdT = (G.wdT || 0) - dt) <= 0) { G.wdT = 0.5;
+      for (const e of EN) { if (!e.alive || e.type === 'boss' || e.state === 'rise') continue;
+        if (inView(e.x, e.z, 1) && !hidden(e.x, e.z)) { e.lost = 0; continue }
+        if ((e.lost = (e.lost || 0) + 0.5) < 7) continue; e.lost = 0; e.re = (e.re || 0) + 1;
+        const p = e.re <= 2 && spawnPoint(b); if (p) { e.x = p[0]; e.z = p[1]; e.vx = e.vz = 0; e.c.root.position.set(e.x, e.fly || 0, e.z) } else { e.alive = false; e.dead = 6; e.c.root.visible = false } } }
     if (G.beatT <= 0 && !G.q.length && nearAlive() === 0 && !G.boss) {
       if (G.beat + 1 < G.stopNode.stop.beats.length) startBeat(G.beat + 1);
       else { const bonus = 1000 * (G.stop + 1) + (G.stopTaken === 0 ? 2000 : 0); addScore(bonus); banner(G.stopTaken === 0 ? 'Flawless' : 'Clear', '+' + bonus.toLocaleString()); snd('radio', { vol: 0.5 });

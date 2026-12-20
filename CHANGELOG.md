@@ -1,5 +1,13 @@
 # Dead Aim Changelog
 
+## 0.4.2 (Dec 20, 2026) Real Entrances
+Jacob: "it's frozen at the first round, no enemies or progression... It's an enemy spawn issue for sure. they also spawn out of nowhere. Can we enhance the enemy spawn process to make it more realistic"
+- **The stall.** A stop clears only when no zombie is left nearby, so one stuck out of sight (behind a car or wall, or left behind the camera from an ambush on the way in) held the stop forever with nothing to shoot. Now a zombie out of sight for 7 s walks back in from a fresh entry point, and after two tries it is dropped.
+- **Entrances (the arcade rule: never appear in plain view).** Each spawn tries 48 spots and keeps the best: behind a car, barrier or wall the camera can't see past, then past the edge of the screen, then deep in the haze. In a bot run of 218 entries: 140 behind cover, 23 from off-screen, 54 out of the haze (mostly the horde), 1 in the open.
+- **Bodies get up.** At each stop one or two zombies start as bodies lying in the street (a dark pool under them) and climb to their feet over about 1.7 s (their death animation played backwards). They can be shot while rising.
+- **No dead ends.** If no good spot turns up for a while, the next zombie takes any free spot, so a wave can't stall.
+- Checked in headless Edge on the RTX 4060: full bot run through all six stops, no console errors.
+
 ## 0.4.1 (Dec 20, 2026) No Arms
 Jacob: the arms are busted, take them out.
 - **Arms removed.** The first-person arms no longer load or draw. The gun is back in its old spot with its old reload dip, and the heavy guns sit where they did before 0.4.0. The arms code and `assets/fp/jacob_arms.glb` stay in the repo, unused.

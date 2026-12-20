@@ -378,6 +378,10 @@ function getRig(key) { const p = POOL[key] || (POOL[key] = []); const c = p.pop(
 function freeRig(key, c) { if (c.horde) return; S.remove(c.root); c.root.rotation.set(0, 0, 0); c.root.position.y = 0; (POOL[key] || (POOL[key] = [])).push(c) }
 export function warmPools(n) { for (const [k, cnt] of Object.entries(n)) { if (!TPL[k]) continue; for (let i = 0; i < cnt; i++) { const c = newRig(k); c.root.position.set(i * 2 - 20, 0, -12); S.add(c.root); (POOL[k] || (POOL[k] = [])).push(c) } } }
 export function unwarm() { for (const p of Object.values(POOL)) for (const c of p) S.remove(c.root) }
+/* Dead Aim 0.4.2: start a fresh zombie lying down, so it climbs to its feet over dur seconds */
+export function rise(e, dur = 1.7) { const c = e.c, a = c.acts && c.acts.die; if (!c.mx || !a) return false;
+  c.mx.stopAllAction(); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.enabled = true; a.setEffectiveWeight(1);
+  const L = a.getClip().duration; a.timeScale = -L / dur; a.time = L; a.play(); c.cur = a; e.state = 'rise'; e.rise = dur; e.face = Math.atan2(P.x - e.x, P.z - e.z); return true }
 export function spawn(type, x, z) {
   type = ZONLY[type] || type;
   const D = DEF[type], key = D.tpl[(Math.random() * D.tpl.length) | 0], c = D.horde ? { root: new THREE.Object3D(), m: null, mx: null, acts: {}, cur: null, horde: true } : getRig(key);
@@ -461,6 +465,9 @@ export function stepEnemies(dt, sdt) {
       if (e.dead > 5) { freeRig(e.key, c); EN.splice(i, 1) } continue }
     const D = e.D, dx = P.x - e.x, dz = P.z - e.z, dist = Math.hypot(dx, dz) || 0.01, ux = dx / dist, uz = dz / dist;
     e.t += sdt; e.cool -= sdt; e.flinch -= sdt;
+    /* Dead Aim 0.4.2: a body in the street getting up (its death clip played backwards); it can be shot, but does not move or swipe */
+    if (e.state === 'rise') { if (c.mx) c.mx.update(sdt); c.root.position.set(e.x, 0, e.z); c.root.rotation.y = e.face;
+      if ((e.rise -= sdt) <= 0) { e.state = 'move'; e.cool = 0.7; if (c.mx) play(c, 'walk', { fade: 0.3 }) } continue }
     // voices (0.17.0): each type has its own, spaced out and capped so a horde murmurs instead of droning; the boss stomps
     e.vox = (e.vox ?? Math.random() * 6) - sdt;
     if (e.vox <= 0 && dist < 26) { e.vox = 4 + Math.random() * 6; const v = { walker: 'zmoan', horde: Math.random() < 0.3 ? 'rshriek' : 'zmoan', runner: 'rshriek', trooper: 'agrowl', drone: 'dalert' }[e.type]; if (v) snd(v, { vol: 0.42, x: e.x, z: e.z, gap: 0.5, max: 2, rate: e.key === 'cop' ? 0.9 : 1 }) }
