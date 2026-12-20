@@ -9,8 +9,9 @@ import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, da
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde } from './horde.js';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.4.1';
 export const CHANGES = [
+  ['0.4.1 No Arms', 'The first-person arms are gone; the gun is back how it was, with its old reload dip'],
   ['0.4.0 Steady Hands', 'Your own arms in view: Jacob\'s forearms and hands, from his 3D avatar, hold every gun', 'The rifle lifts and rolls on a reload while your hand drops to the magazine', 'The gun torch no longer glares on your arm', 'Lightgun Mode still hides the gun and the arms'],
   ['0.3.1 Fewer Pickups', 'Heavy guns only come from the crate at each stop, never from kills, and a stray round can no longer swap the gun in your hand. The next crate waits until that gun is empty', 'Health and grenades drop far less: at most one every 14 seconds (15 after you take a heavy gun), one on the street at a time'],
   ['0.3.0 Controller Support', 'Play on an Xbox or PlayStation controller: either stick moves the crosshair (gentle near the middle, fast at full tilt), RT shoots, X or LB reloads, Y or RB throws a grenade, Start pauses', 'Every menu works on the pad: A picks, B goes back. RT or A continues', 'The crosshair always shows while you use the controller, even in Lightgun Mode. The lightgun and mouse work exactly as before'],
@@ -161,7 +162,7 @@ function buildVM() {
   const fill = new THREE.PointLight(0xffd2a0, 1.1, 2.2, 2); fill.position.set(0.25, 0.35, 0.25); VM.add(fill);
   vmFlash = new THREE.Sprite(new THREE.SpriteMaterial({ map: FLASHT, color: 0xffd090, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false }));
   vmFlash.renderOrder = 9; vmFlash.visible = false; vmFlash.userData.t = 0; VM.add(vmFlash);
-  VM.visible = !SET.lg; attachArms();
+  VM.visible = !SET.lg;  /* 0.4.1: first-person arms taken out (Jacob: busted); the code below stays unused */
 }
 // ---------- first-person arms (0.4.0): Jacob's own forearms, hands and T-shirt sleeves, cut from his avatar by
 // Game Assets/Models/People/Jacob Character/Tools/fp_arms.py. The GLB is in the rifle's frame: right fist at the origin,
@@ -234,8 +235,8 @@ function stepView(dt, rdt) {
   _q.setFromUnitVectors(FWD, _p); VM.quaternion.slerp(_q, 1 - Math.exp(-rdt * 18));
   vmSwap = Math.max(0, vmSwap - rdt);
   const rl = GS.rel > 0 ? Math.sin(Math.min(1, 1 - GS.rel / GUN.rifle.reload) * Math.PI) : 0;
-  VM.position.set(VMP[0] - rl * 0.05 + bx * 0.4, VMP[1] - vmSwap * 0.9 + rl * 0.08 + by * 0.4, VMP[2] + VIEW.kick * 0.05);
-  VMH.rotation.x = rl * 0.6; VMH.rotation.z = rl * 0.2; stepArms();  // reload: lift the gun and roll it about the barrel so the magazine well faces you
+  VM.position.set(VMP[0] + bx * 0.4, VMP[1] - vmSwap * 0.9 - rl * 0.14 + by * 0.4, VMP[2] + VIEW.kick * 0.05);
+  VMH.rotation.z = rl * 0.7; VMH.rotation.x = -rl * 0.5;
   if (vmFlash.visible && (vmFlash.userData.t -= rdt) <= 0) vmFlash.visible = false;
   // the torch rides the gun and lights where you aim
   const tch = W.torch; if (tch) { tch.position.set(cam.position.x, cam.position.y - 0.25, cam.position.z).addScaledVector(_d, 0.75);  /* starts past the hands: from under the eye it blew the forearms out white */ tch.target.position.copy(cam.position).addScaledVector(_d, 18); tch.target.updateMatrixWorld(); tch.visible = !P.dead }
@@ -523,7 +524,7 @@ $('ver').textContent = 'v' + VERSION; applySet();
      Like the old boards, nothing past the haze is drawn at all (looking down Hollis Street cost 17 ms a frame before) */
   S.fog = new THREE.Fog(S.fog.color.getHex(), 16, 62);
   initFX(); lights();
-  await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde(), loadArmsGLB()]);
+  await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde()]);
   unifyWorld(S); bakeLamps(); bakeLamps([0, 0]);
   { let n = 0; S.traverse(o => { if (o.isMesh && /aircon/i.test(o.name + (o.parent ? o.parent.name : ''))) { o.visible = false; n++ } }); console.log('roof units hidden', n) }  // built for the top-down camera; never seen from the street
   R.shadowMap.autoUpdate = false;  // the moon's shadows redraw every other frame (half the shadow cost; nothing moves far in 33 ms)

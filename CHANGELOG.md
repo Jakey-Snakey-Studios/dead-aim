@@ -1,5 +1,9 @@
 # Dead Aim Changelog
 
+## 0.4.1 (Dec 20, 2026) No Arms
+Jacob: the arms are busted, take them out.
+- **Arms removed.** The first-person arms no longer load or draw. The gun is back in its old spot with its old reload dip, and the heavy guns sit where they did before 0.4.0. The arms code and `assets/fp/jacob_arms.glb` stay in the repo, unused.
+
 ## 0.4.0 (Dec 20, 2026) Steady Hands
 Jacob: make it look like a standard FPS with arms and a weapon, using his own avatar's hands and arms; hide them in Lightgun Mode.
 - **His arms.** First-person forearms, hands and T-shirt sleeves cut from `jacob_magic.glb` (4.5K triangles, one 1K WebP colour map baked on the RTX onto fresh UVs, meshopt; 210 KB in `assets/fp/`). Built from the v5 avatar by `Tools/fp_arms.py` in the Jacob Character folder, in background Blender.
