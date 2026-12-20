@@ -201,6 +201,8 @@ function bake(root, chunk = 40) {
 // Art direction (night): world mid-dark (asphalt and brick 15-35% value), the cast lighter with rim light, danger brightest.
 // Sodium-amber key from the street lamps, cold blue sky fill, alien green owns every alien threat.
 export const PAL = { key: 0xb4c6e6, fill: 0x4d6a9c, ground: 0x15130f, fog: 0x0a1018, danger: 0x5dffa0, zed: 0xff4a2a, hero: 0x9fe8ff, player: [1, 0.86, 0.58] };
+/* 0.6.2 every light also lights layer 1 (the held gun's own pass) */
+export const lightAll = () => S.traverse(o => { if (o.isLight) o.layers.enableAll() });
 export function lights() {
   W.hemi = new THREE.HemisphereLight(PAL.fill, PAL.ground, 0.56); S.add(W.hemi);
   const moon = new THREE.DirectionalLight(PAL.key, 0.8); moon.position.set(-14, 30, 10);
@@ -441,10 +443,12 @@ export async function buildLevel() {
   const curbM = PBR('Concrete046', [1, 1], { col: 0x86827b, rough: 0.75 }); grime(curbM, { key: 'curb', dirt: 0.3, ws: true });
   const gutM = PBR('Concrete046', [1, 1], { col: 0x5e5b56, rough: 0.6 }); grime(gutM, { key: 'gutter', dirt: 0.6, ws: true, wet: true, joints: 1.5 }); gutM.polygonOffset = true; gutM.polygonOffsetFactor = -2;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const L = E - RW;
-    for (const along of ['x', 'z']) { const g = new THREE.BoxGeometry(along === 'x' ? L : SW - RW, 0.14, along === 'x' ? SW - RW : L);
-      const m = new THREE.Mesh(g, walk); if (along === 'x') m.position.set(sx * (RW + L / 2), 0.07, sz * (RW + (SW - RW) / 2)); else m.position.set(sx * (RW + (SW - RW) / 2), 0.07, sz * (RW + L / 2)); STATIC.add(m);
-      const c = new THREE.Mesh(new THREE.BoxGeometry(along === 'x' ? L : 0.3, 0.16, along === 'x' ? 0.3 : L), curbM); if (along === 'x') c.position.set(sx * (RW + L / 2), 0.08, sz * (RW + 0.15)); else c.position.set(sx * (RW + 0.15), 0.08, sz * (RW + L / 2)); STATIC.add(c);
-      const gt = new THREE.Mesh(new THREE.PlaneGeometry(along === 'x' ? L : 0.5, along === 'x' ? 0.5 : L), gutM); gt.rotation.x = -Math.PI / 2; if (along === 'x') gt.position.set(sx * (RW + L / 2), 0.016, sz * (RW - 0.25)); else gt.position.set(sx * (RW - 0.25), 0.016, sz * (RW + L / 2)); gt.receiveShadow = true; STATIC.add(gt) } }
+    /* 0.6.2: the slab starts behind the kerb (it used to share the kerb's road face, which flickered at eye level) */
+    for (const along of ['x', 'z']) { const WW = SW - RW - 0.3, g = new THREE.BoxGeometry(along === 'x' ? L : WW, 0.14, along === 'x' ? WW : L - 0.3);
+      const m = new THREE.Mesh(g, walk); if (along === 'x') m.position.set(sx * (RW + L / 2), 0.07, sz * (RW + 0.3 + WW / 2)); else m.position.set(sx * (RW + 0.3 + WW / 2), 0.07, sz * (RW + 0.3 + (L - 0.3) / 2)); STATIC.add(m);
+      /* 0.6.2: the z-arm kerb starts where the x-arm kerb ends (the two overlapped in the corner and flickered) */
+      const c = new THREE.Mesh(new THREE.BoxGeometry(along === 'x' ? L : 0.3, 0.16, along === 'x' ? 0.3 : L - 0.3), curbM); if (along === 'x') c.position.set(sx * (RW + L / 2), 0.08, sz * (RW + 0.15)); else c.position.set(sx * (RW + 0.15), 0.08, sz * (RW + 0.3 + (L - 0.3) / 2)); STATIC.add(c);
+      const gt = new THREE.Mesh(new THREE.PlaneGeometry(along === 'x' ? L : 0.5, along === 'x' ? 0.5 : L), gutM); gt.rotation.x = -Math.PI / 2; if (along === 'x') gt.position.set(sx * (RW + L / 2), 0.03, sz * (RW - 0.25)); else gt.position.set(sx * (RW - 0.25), 0.03, sz * (RW + L / 2));  /* 0.6.2: 3 cm up (was 0.4 cm over the road: it flickered) */ gt.receiveShadow = true; STATIC.add(gt) } }
 
   // lots: the SW parking lot is asphalt, the NE checkpoint a concrete slab (the corners used to be the same brown dirt)
   { const lotA = PBR('Asphalt031', [1, 1], { rough: 0.7, col: 0x6c6e74 }); grime(lotA, { wet: true, key: 'lotA', ws: true, dirt: 0.25 }); lotA.polygonOffset = true; lotA.polygonOffsetFactor = -1;

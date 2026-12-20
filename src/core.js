@@ -30,7 +30,16 @@ R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; // one shadow
 export const S = new THREE.Scene();
 S.background = new THREE.Color(0x070b12); S.fog = new THREE.FogExp2(0x070b12, 0.0065); // 0.30.0: darker night, lit by the street lights
 export const cam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 1, 200);
-export const draw = () => R.render(S, cam);
+/* 0.6.2 two passes, the standard FPS way: the world with a 25 cm near plane (the old 4 cm one cost so much depth precision that
+   kerbs, road paint and walls flickered against each other from about 20 m out), then the held gun and arms (layer 1) over it with
+   their own 2 cm near plane on a cleared depth buffer */
+export const VMR = { root: null, near: 0.02 };
+export const draw = () => { const v = VMR.root; cam.layers.set(0); if (!v || !v.visible) return R.render(S, cam);
+  R.render(S, cam);
+  v.traverse(o => o.layers.set(1)); const n = cam.near, ac = R.autoClear, su = R.shadowMap.needsUpdate, bg = S.background;
+  cam.near = VMR.near; cam.updateProjectionMatrix(); cam.layers.set(1); R.autoClear = false; R.shadowMap.needsUpdate = false; S.background = null;
+  R.clearDepth(); R.render(S, cam);
+  S.background = bg; R.autoClear = ac; R.shadowMap.needsUpdate = su; cam.near = n; cam.updateProjectionMatrix(); cam.layers.set(0) };
 export function fitView() {
   R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight;
   // keep about 34 m of street across the short axis whatever the screen shape

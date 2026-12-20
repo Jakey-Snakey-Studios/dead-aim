@@ -1,17 +1,18 @@
 // Dead Aim: an on-rails zombie lightgun shooter on Major Invasion's night block (Hollis & 9th).
 // The camera rides a set route and stops for fights; you aim at the cursor (a lightgun is a mouse) and shoot.
 // Built on Major Invasion's world, zombies, horde, effects and sound; this file is the rail, the gun and the arcade layer.
-import { THREE, $, S, R, cam, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes } from './core.js';
+import { VMR, THREE, $, S, R, cam, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes } from './core.js';
 import { loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, sparks, dust, muzzleLight } from './fx.js';
 import { LEVELS } from './levels.js';
-import { W, LV, useLevel, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, freeOfBld, resetBarrels } from './world.js';
+import { W, LV, useLevel, lightAll, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, freeOfBld, resetBarrels } from './world.js';
 import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, rifleGroup, prefitGroup, GUNS } from './actors.js';
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde } from './horde.js';
 
-export const VERSION = '0.6.1';
+export const VERSION = '0.6.2';
 export const CHANGES = [
+  ['0.6.2 Clean Hits', 'Shots now hit the body you see: the head counts where the head really is (hunched walkers, bodies getting up), and zombies climbing over sills and fences can be hit up top', 'No more waves stuck on zombies you cannot see: a close zombie just off the edge of the screen is pushed back into view, bodies getting up do it well inside the screen, and one out of sight for 4 seconds walks back in where you can see it', 'Roads, kerbs and walls no longer flicker in the distance: the gun is drawn in its own pass, so the world gets far better depth precision'],
   ['0.6.1 Blood Gothic', 'A look of its own: every screen and the HUD now use a carved horror serif in blood red, bone white and a cold green, with blood dripping off the title', 'Buttons are carved words that light up with a red glow when you aim at them', 'The rank after each level and at the end is a big carved letter'],
   ['0.6.0 Rosie\'s Diner', 'Level 2: Rosie\'s Diner And The Back Alley. Fight through the dining room and the kitchen, then out the back door into a tight alley', 'Zombies climb in over the window sills and the serving hatch, come through the doors, and climb over the yard fences and a dumpster; the alley ends at a tall fence the horde comes over', 'Level select on the title screen, and a tally after each level (kills, headshots, accuracy, damage, rank) before the ride to the next', 'Your score carries on from level to level; health tops back up at the start of each'],
   ['0.5.1 Nobody Leaves Hollis Street', 'Dead Aim has a new name: Nobody Leaves Hollis Street', 'The Marauder now always walks in where you can see him, and comes back into view if he wanders out of sight (the last stop could stall)'],
@@ -132,7 +133,7 @@ window.JSS_PAD = {
 
 // ---------- the view: a first-person camera on the rail, the gun in hand, a torch on the gun ----------
 const EYE = 1.62, VIEW = { x: 0, z: 0, tx: 0, tz: -1, lx: 0, ly: 1.4, lz: -10, bob: 0, kick: 0, fov: 60 };
-function fitFPS() { cam.near = 0.04; cam.far = 66; const a = innerWidth / innerHeight; cam.fov = clamp(56 * (1.78 / Math.max(1.2, a)) ** 0.45, 50, 72); VIEW.fov = cam.fov; cam.updateProjectionMatrix() }
+function fitFPS() { cam.near = 0.25; cam.far = 66; const a = innerWidth / innerHeight; cam.fov = clamp(56 * (1.78 / Math.max(1.2, a)) ** 0.45, 50, 72); VIEW.fov = cam.fov; cam.updateProjectionMatrix() }
 addEventListener('resize', fitFPS); fitFPS();
 const VMP = [0.14, -0.15, -0.2];  // where the held gun sits in front of the eye: close and low, so only the hands and a little forearm show
 const VM = new THREE.Group(), VMH = new THREE.Group(), VMG = {}; let vmSwap = 0, vmFlash = null;
@@ -173,7 +174,7 @@ function fpGroup(scene, grip = 0.3, roll = 0) {
   return { g: g2, tip };
 }
 function buildVM() {
-  S.add(cam); cam.add(VM); VM.add(VMH); VMH.rotation.order = 'YXZ'; VMH.rotation.y = Math.PI / 2;  // the guns are built barrel-along +X; this turns them to face -Z
+  S.add(cam); cam.add(VM); VMR.root = VM; VM.add(VMH); VMH.rotation.order = 'YXZ'; VMH.rotation.y = Math.PI / 2;  // the guns are built barrel-along +X; this turns them to face -Z
   const add = (k, o, len) => { if (!o) return; const g = o.g; g.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; m.renderOrder = 5 } });
     const b = new THREE.Box3().setFromObject(g), L = b.max.x - b.min.x; if (L > 0) g.scale.multiplyScalar(len / L); g.visible = k === 'rifle'; VMH.add(g);
     VMG[k] = { g, tip: o.tip } };
@@ -266,13 +267,23 @@ function muzzleWorld(out) { const v = VMG[GS.w]; if (!v || !VM.visible) return o
 
 // ---------- shooting: hitscan from the camera through the cursor; generous bodies, a light aim assist ----------
 const _o = new THREE.Vector3(), _dir = new THREE.Vector3(), _mz = new THREE.Vector3(), _sp = new THREE.Vector3();
+/* 0.6.2 hit zones follow the body you see: the body cylinder starts at the feet's real height (a zombie climbing a sill or fence is
+   lifted up to 2 m) and reaches the head bone; the head is a sphere on the head bone itself (hunched walkers, lunges, bodies getting up) */
+const _hv = new THREE.Vector3();
+function headBone(e) { const c = e.c; if (!c) return null; if (c.hb === undefined) { let hd = null; if (c.m) c.m.traverse(o => { if (!hd && o.isBone && /(^|rig|:)Head$/.test(o.name)) hd = o }); c.hb = hd } return c.hb }
 function bodyHit(e, o, d) {
-  if (!e.alive) return null; const r = e.r * 1.45 + 0.16, h = e.type === 'boss' ? 3.2 : 1.78;
-  const hx = d.x, hz = d.z, a = hx * hx + hz * hz; if (a < 1e-8) return null;
-  const rx = e.x - o.x, rz = e.z - o.z, t = (rx * hx + rz * hz) / a; if (t < 0.3) return null;
-  const cx = o.x + hx * t - e.x, cz = o.z + hz * t - e.z, dd = Math.hypot(cx, cz); if (dd > r) return null;
-  const tin = t - Math.sqrt(Math.max(0, r * r - dd * dd) / a), y = o.y + d.y * t; if (y < 0.05 || y > h + 0.12) return null;
-  return { e, t: Math.max(0.3, tin), y, head: y > h * 0.8 };
+  if (!e.alive) return null; const boss = e.type === 'boss', r = e.r * 1.45 + 0.16, y0 = e.c && e.c.root ? e.c.root.position.y || 0 : 0, hb = boss ? null : headBone(e);
+  let hy = y0 + (boss ? 3.2 : 1.78) * 0.9; if (hb) { hb.getWorldPosition(_hv); hy = _hv.y }
+  const top = hb ? hy + 0.22 : y0 + (boss ? 3.2 : 1.3);
+  let best = null;
+  if (hb) { const dl = d.lengthSq(), th = ((_hv.x - o.x) * d.x + (_hv.y - o.y) * d.y + (_hv.z - o.z) * d.z) / dl;
+    if (th > 0.3) { const qx = o.x + d.x * th - _hv.x, qy = o.y + d.y * th - (_hv.y + 0.05), qz = o.z + d.z * th - _hv.z; if (qx * qx + qy * qy + qz * qz < 0.26 * 0.26) best = { e, t: th, y: o.y + d.y * th, head: true } } }
+  const hx = d.x, hz = d.z, a = hx * hx + hz * hz; if (a < 1e-8) return best;
+  const rx = e.x - o.x, rz = e.z - o.z, t = (rx * hx + rz * hz) / a; if (t < 0.3) return best;
+  const cx = o.x + hx * t - e.x, cz = o.z + hz * t - e.z, dd = Math.hypot(cx, cz); if (dd > r) return best;
+  const tin = t - Math.sqrt(Math.max(0, r * r - dd * dd) / a), y = o.y + d.y * t; if (y < y0 + 0.05 || y > top + 0.12) return best;
+  const body = { e, t: Math.max(0.3, tin), y, head: hb ? false : y > y0 + (top - y0) * 0.8 };
+  return best && best.t <= body.t + 0.4 ? best : body;
 }
 function assist(sx, sy) {  // the nearest chest on screen within a small ring of the cursor (bigger in Lightgun Mode)
   const R2 = (SET.lg ? 58 : 38) ** 2; let best = null, bd = R2;
@@ -408,7 +419,7 @@ function spawnPoint(b, mode = '') {
   let best = null, bs = -1;
   for (let i = 0; i < 48; i++) { const a = base + rnd(-1, 1) * (R || B ? 0.45 : b.horde ? 0.5 : 1.25), d = R ? rnd(7, 13) : rnd(b.d[0], b.d[1] + 6), x = VIEW.x + Math.sin(a) * d, z = VIEW.z + Math.cos(a) * d;
     if (Math.abs(x) > 38.5 || Math.abs(z) > 38.5 || blocked(x, z) || !freeOfBld(x, z, 0.8)) continue;
-    const v = inView(x, z), h = v && hidden(x, z);
+    const v = inView(x, z, R || B ? 0.8 : 1.06), h = v && hidden(x, z);  /* 0.6.2: risers and the boss well inside the screen, never at its edge */
     /* behind cover scores best, then past the screen edge, then deep in the haze (fog closes from 16 m) */
     const s = R || B ? (v && !h ? 3 : 0) : h ? 3 : !v ? 2 : d > 26 ? 1 : 0;
     if (s > bs) { bs = s; best = [x, z]; if (s === 3 && Math.random() < 0.5) break } }
@@ -437,9 +448,10 @@ function startStop(ni) {
   banner(G.stopNode.stop.name, 'Stop ' + (G.stop + 1)); post(G.stopNode.stop.name); startBeat(0);
 }
 // fair fights: a zombie that works round beside or behind the camera slides back round to the front (you can't shoot what you can't see)
-function frontOnly(dt) { const fx = cam.matrixWorld.elements[8] * -1, fz = cam.matrixWorld.elements[10] * -1, fl = Math.hypot(fx, fz) || 1, ux = fx / fl, uz = fz / fl;
-  for (const e of EN) { if (!e.alive || e.type === 'boss') continue; const dx = e.x - VIEW.x, dz = e.z - VIEW.z, d = Math.hypot(dx, dz); if (d > 4.5 || d < 0.01) continue;
-    const dot = (dx * ux + dz * uz) / d; if (dot > 0.62) continue;
+/* 0.6.2: the edge is the screen's real half-width (a close zombie between 45 and 52 degrees off-centre used to stay off-screen, swiping), out to 6 m */
+function frontOnly(dt) { const fx = cam.matrixWorld.elements[8] * -1, fz = cam.matrixWorld.elements[10] * -1, fl = Math.hypot(fx, fz) || 1, ux = fx / fl, uz = fz / fl, edgeDot = Math.cos(Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect) * 0.82);
+  for (const e of EN) { if (!e.alive || e.type === 'boss') continue; const dx = e.x - VIEW.x, dz = e.z - VIEW.z, d = Math.hypot(dx, dz); if (d > 6 || d < 0.01) continue;
+    const dot = (dx * ux + dz * uz) / d; if (dot > edgeDot) continue;
     const a = Math.atan2(dx, dz), want = Math.atan2(ux, uz); let da = want - a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
     const na = a + Math.sign(da) * Math.min(Math.abs(da), dt * 3.2), r = Math.max(d, 2.2); e.x = VIEW.x + Math.sin(na) * r; e.z = VIEW.z + Math.cos(na) * r } }
 function nearAlive() { let n = 0; for (const e of EN) if (e.alive && Math.hypot(e.x - VIEW.x, e.z - VIEW.z) < 48) n++; return n }
@@ -460,11 +472,17 @@ function stepDirector(dt) {
        behind a car, a wall or the camera kept it waiting forever. One out of sight for 7 s walks back in from a fresh entry point; after two tries it is dropped */
     if ((G.wdT = (G.wdT || 0) - dt) <= 0) { G.wdT = 0.5;
       for (const e of EN) { if (!e.alive || e.state === 'rise') continue;
-        if (inView(e.x, e.z, 1) && !hidden(e.x, e.z)) { e.lost = 0; continue }
-        if ((e.lost = (e.lost || 0) + 0.5) < 7) continue; e.lost = 0; e.re = (e.re || 0) + 1;
+        /* 0.6.2: seen means well inside the screen (one hugging the edge counted as seen and held a wave), and moving: one stuck on
+           a barrier corner for 4 s while still away from you counts as lost too */
+        const far = Math.hypot(e.x - VIEW.x, e.z - VIEW.z) > 3, moved = Math.hypot(e.x - (e.wx ?? 1e9), e.z - (e.wz ?? 1e9)) > 0.4;
+        if (moved || !far) { e.wx = e.x; e.wz = e.z; e.stuck = 0 } else e.stuck = (e.stuck || 0) + 0.5;
+        if (inView(e.x, e.z, 0.85) && !hidden(e.x, e.z) && (e.stuck || 0) < 4) { e.lost = 0; continue }
+        if (e.stuck >= 4) { e.lost = 4; e.stuck = 0 }
+        if ((e.lost = (e.lost || 0) + 0.5) < 4) continue; e.lost = 0; e.re = (e.re || 0) + 1;  /* 0.6.2: 4 s out of sight (was 7) */
         /* 0.5.1: the boss is never dropped; out of sight 7 s, he walks back into plain view */
         if (e.type === 'boss') { const q = spawnPoint({ look: b.look, d: [14, 18] }, 'boss'); if (q) { e.x = q[0]; e.z = q[1]; e.vx = e.vz = 0; e.c.root.position.set(e.x, 0, e.z) } continue }
-        const p = e.re <= 2 && spawnPoint(b); if (p) { e.x = p[0]; e.z = p[1]; e.vx = e.vz = 0; e.c.root.position.set(e.x, e.fly || 0, e.z) } else { e.alive = false; e.dead = 6; e.c.root.visible = false } } }
+        /* 0.6.2: it walks back in where you can see it (it used to re-enter from cover or off-screen, and could get lost again) */
+        const p = e.re <= 3 && spawnPoint({ look: b.look, d: [Math.max(5, b.d[0]), b.d[1]] }, 'boss'); if (p) { e.x = p[0]; e.z = p[1]; e.vx = e.vz = 0; e.c.root.position.set(e.x, e.fly || 0, e.z) } else { e.alive = false; e.dead = 6; e.c.root.visible = false } } }
     if (G.beatT <= 0 && !G.q.length && nearAlive() === 0 && !G.boss) {
       if (G.beat + 1 < G.stopNode.stop.beats.length) startBeat(G.beat + 1);
       else { const bonus = 1000 * (G.stop + 1) + (G.stopTaken === 0 ? 2000 : 0); addScore(bonus); banner(G.stopTaken === 0 ? 'Flawless' : 'Clear', '+' + bonus.toLocaleString()); snd('radio', { vol: 0.5 });
@@ -551,7 +569,8 @@ function stepXH(dt) { const el = $('xh'); el.style.transform = `translate(${AIM.
 
 // ---------- the showcase bot: aims at the nearest zombie on screen and holds the trigger ----------
 function stepBot(dt) {
-  let best = null, bd = 1e9; for (const e of EN) { if (!e.alive) continue; _sp.set(e.x, e.type === 'boss' ? 2.4 : 1.45, e.z).project(cam); if (_sp.z > 1 || Math.abs(_sp.x) > 0.95 || Math.abs(_sp.y) > 0.95) continue; const d = Math.hypot(e.x - VIEW.x, e.z - VIEW.z); if (d < bd) { bd = d; best = _sp.clone() } }
+  let best = null, bd = 1e9; for (const e of EN) { if (!e.alive) continue; if (G.botHuman && hidden(e.x, e.z)) continue;  /* test bot that plays like a person: only what it can see */
+    _sp.set(e.x, (e.type === 'boss' ? 2.4 : 1.45) + (e.c && e.c.root ? e.c.root.position.y || 0 : 0), e.z).project(cam); if (_sp.z > 1 || Math.abs(_sp.x) > 0.95 || Math.abs(_sp.y) > 0.95) continue; const d = Math.hypot(e.x - VIEW.x, e.z - VIEW.z); if (d < bd) { bd = d; best = _sp.clone() } }
   for (const p of PICK) if (p.kind === 'gun' && p.t < p.life) { _sp.set(p.x, 0.6, p.z).project(cam); if (_sp.z < 1 && Math.abs(_sp.x) < 0.9 && Math.abs(_sp.y) < 0.9) { best = _sp.clone(); break } }
   if (!best) { G.botFire = false; AIM.x += (innerWidth / 2 - AIM.x) * dt * 2; AIM.y += (innerHeight * 0.55 - AIM.y) * dt * 2; return }
   const tx = (best.x + 1) / 2 * innerWidth, ty = (1 - best.y) / 2 * innerHeight, k = 1 - Math.exp(-dt * 9); AIM.x += (tx - AIM.x) * k; AIM.y += (ty - AIM.y) * k;
@@ -623,7 +642,7 @@ $('ver').textContent = 'v' + VERSION; applySet();
   S.fog = new THREE.Fog(S.fog.color.getHex(), 16, 62);
   initFX(); lights();
   await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde(), loadFP()]);
-  unifyWorld(S); bakeLamps(); bakeLamps([0, 0]);
+  unifyWorld(S); bakeLamps(); bakeLamps([0, 0]); lightAll();
   { let n = 0; S.traverse(o => { if (o.isMesh && /aircon/i.test(o.name + (o.parent ? o.parent.name : ''))) { o.visible = false; n++ } }); console.log('roof units hidden', n) }  // built for the top-down camera; never seen from the street
   R.shadowMap.autoUpdate = false;  // the moon's shadows redraw every other frame (half the shadow cost; nothing moves far in 33 ms)
   makePlayer(); W.P = P; W.EN = EN; P.c.root.visible = false; buildVM();
@@ -639,5 +658,5 @@ $('ver').textContent = 'v' + VERSION; applySet();
 })().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup · Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
 
 // ---------- test hook ----------
-window.__da = { G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, giveHeavy, throwNade, startReload,
+window.__da = { G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, bodyHit, headBone, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, giveHeavy, throwNade, startReload,
   manual(on) { G.manual = on }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight } };

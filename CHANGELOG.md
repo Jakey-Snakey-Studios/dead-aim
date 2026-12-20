@@ -1,5 +1,13 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.6.2 (Dec 20, 2026) Clean Hits
+Jacob: "stopped on first wave again. zombies came up off screen from the left again. fix hitboxes and why am i seeing texture collisions on the roads and buildings?"
+- **The stall.** Reproduced with a new automatic test: a bot that only shoots zombies it can actually see. A runner got stuck on a Jersey barrier corner at the left edge of the screen. The game counted it as "on screen", so it never moved it and the wave never ended (60 s stuck in one of three runs). Zombies at the screen edge, or ones that stop moving, now count as lost after 4 s (was 7 s) and walk back in from in front of you. Three full Level 1 runs now finish with no wait over 16 s. Level 2 passes too.
+- **Off-screen spawns.** Zombies rising from the ground now only rise well inside the screen, and close zombies are moved back in front using the real screen edge, so wide screens and phones are covered.
+- **Hit zones.** They now follow each zombie's animated head bone instead of a fixed upright cylinder. The head is a ball on the head bone, and the body runs from the feet to just under the head, including while a zombie climbs a fence or rises from the ground. Checked automatically: every shot at a head scored a head hit (650 of 650) and every shot 55 cm above a head missed.
+- **Flickering roads and buildings.** Two causes. The gutter strip sat 4 mm over the road, the sidewalk and kerb shared faces, and the kerb corners overlapped; all are now separated. And the camera's near plane was 4 cm, which wastes depth precision, so it is now 25 cm. The gun is drawn in its own pass, so it still never clips into walls. A new flicker scan counted shimmering pixels on Level 1 dropping from 80,317 to 21,176. Most of what is left is crosswalk paint and far edges.
+- **New QA tools** in `tools/qa`: a stall hunter, a flicker scan, a probe that names the mesh under any pixel, and a hit check. They run before every ship from now on.
+
 ## 0.6.1 (Dec 20, 2026) Blood Gothic
 Jacob: "you are recycling menu colours and fonts why". The menus used the studio's shared Teko and Chakra Petch and the same red as Scrap Dome, Crumple Zone and Wreck Rally. Three original directions were mocked up (Case File, Neon Rosie's, Blood Gothic) and Jacob picked Blood Gothic.
 - **Type.** Cinzel, a carved Roman serif, now on every screen and the HUD. No other studio game uses it. Teko and Chakra Petch are removed from this game.
