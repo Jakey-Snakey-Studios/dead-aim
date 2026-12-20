@@ -1,5 +1,7 @@
 # Nobody Leaves Hollis Street Backlog
 
+Target device (Jacob, Dec 20, 2026): **PC first.** Build, tune and sign off on the RTX laptop in a desktop browser (1920x1080, mouse and keyboard, controller where the game has one, 60 fps cap). The iPad mini is no longer the target or the release gate: keep touch play working where it exists, but never trade PC quality for it. Only Scrap Dome stays iPad mini first.
+
 Stage: Vertical Slice   Current version: 0.4.1
 
 ## P1 (Fix Now)
