@@ -1,5 +1,14 @@
 # Dead Aim Changelog
 
+## 0.4.0 (Dec 20, 2026) Steady Hands
+Jacob: make it look like a standard FPS with arms and a weapon, using his own avatar's hands and arms; hide them in Lightgun Mode.
+- **His arms.** First-person forearms, hands and T-shirt sleeves cut from `jacob_magic.glb` (4.5K triangles, one 1K WebP colour map baked on the RTX onto fresh UVs, meshopt; 210 KB in `assets/fp/`). Built from the v5 avatar by `Tools/fp_arms.py` in the Jacob Character folder, in background Blender.
+- **The hold.** The Pro Rifle Pack's idle-aim sets the shoulders and elbows; both arms are then solved with two-bone IK so the right fist wraps the pistol grip and the left wraps the handguard. The scan's hands are open with no finger bones, so the build curls the fingers and turns the thumb in to make fists. His body sits low behind the camera, the way FPS arms are framed: only the hands and a little forearm show, rising from the bottom right, never an arm across the screen (Jacob's call).
+- **Reload.** The Pro Rifle Pack has no reload clip, so the reload is keyed by hand (left hand down to the magazine, away, back, seat it), in step with the reload timer. The rifle lifts and rolls about its barrel; with the low framing the hand works below the screen edge.
+- **Every gun.** One arm pose for all guns: the shotgun, .50 cal and minigun slide so their grips sit in the right fist, and a small live IK moves the left hand onto each one's forend.
+- **View.** The gun torch starts past the hands (from under the eye it washed the forearm out white). Lightgun Mode hides the gun and arms as before.
+- **Checked** in headless Edge on the RTX 4060 (muted, 1280x720): no console errors; rifle, reload, shotgun and .50 cal screenshots; Lightgun Mode hides the arms.
+
 ## 0.3.1 (Dec 20, 2026) Fewer Pickups
 Jacob: "powerups need to drop a lot less frequently here. there has to be a cooldown especially when a weapon is picked up. There is no time to actually use it before other powerups override it."
 - **Heavy guns from crates only.** Kills no longer drop heavy guns (one came every 28 kills, so the minigun horde carpeted the street). Each stop's crate is the only source.

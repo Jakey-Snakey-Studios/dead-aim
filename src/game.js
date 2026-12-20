@@ -1,7 +1,7 @@
 // Dead Aim: an on-rails zombie lightgun shooter on Major Invasion's night block (Hollis & 9th).
 // The camera rides a set route and stops for fights; you aim at the cursor (a lightgun is a mouse) and shoot.
 // Built on Major Invasion's world, zombies, horde, effects and sound; this file is the rail, the gun and the arcade layer.
-import { THREE, $, S, R, cam, SHOWCASE, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes } from './core.js';
+import { THREE, $, S, R, cam, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes } from './core.js';
 import { loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, sparks, dust, muzzleLight } from './fx.js';
 import { W, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, freeOfBld, resetBarrels } from './world.js';
@@ -9,8 +9,9 @@ import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, da
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde } from './horde.js';
 
-export const VERSION = '0.3.1';
+export const VERSION = '0.4.0';
 export const CHANGES = [
+  ['0.4.0 Steady Hands', 'Your own arms in view: Jacob\'s forearms and hands, from his 3D avatar, hold every gun', 'The rifle lifts and rolls on a reload while your hand drops to the magazine', 'The gun torch no longer glares on your arm', 'Lightgun Mode still hides the gun and the arms'],
   ['0.3.1 Fewer Pickups', 'Heavy guns only come from the crate at each stop, never from kills, and a stray round can no longer swap the gun in your hand. The next crate waits until that gun is empty', 'Health and grenades drop far less: at most one every 14 seconds (15 after you take a heavy gun), one on the street at a time'],
   ['0.3.0 Controller Support', 'Play on an Xbox or PlayStation controller: either stick moves the crosshair (gentle near the middle, fast at full tilt), RT shoots, X or LB reloads, Y or RB throws a grenade, Start pauses', 'Every menu works on the pad: A picks, B goes back. RT or A continues', 'The crosshair always shows while you use the controller, even in Lightgun Mode. The lightgun and mouse work exactly as before'],
   ['0.2.0 Arcade Pass', 'A red lock-on ring closes on any zombie about to swipe you; shoot it to stagger the swipe. Swipes now warn for 0.7 to 0.9 s and only two wind up at once', 'At most eight zombies at once (the horde stays a horde), the camera moves at a steady speed between stops, and your own guns no longer shake the view', 'Getting hit breaks your combo; a rank (S to D) at the end', 'Faster: a night haze closes at 62 m and nothing past it is drawn, rooftop clutter the street never sees is gone, and the moon shadows redraw every other frame (about 40% fewer draw calls)'],
@@ -65,7 +66,7 @@ const GUN = {
   mini: { name: 'Minigun', ammo: 500, cd: 0.04, dmg: 44, pierce: 1, spread: 0.018, kick: 0.35, shake: 0 }
 };
 const GS = { w: 'rifle', mag: 30, ammo: 0, cd: 0, rel: 0 };
-function setGun(w) { GS.w = w; P.wpn = w; GS.cd = 0.2; GS.rel = 0; if (w === 'rifle') GS.mag = GUN.rifle.mag; else GS.ammo = GUN[w].ammo; for (const [k, v] of Object.entries(VMG)) v.g.visible = k === w; vmSwap = 0.35; hudAmmo() }
+function setGun(w) { GS.w = w; P.wpn = w; GS.cd = 0.2; GS.rel = 0; if (w === 'rifle') GS.mag = GUN.rifle.mag; else GS.ammo = GUN[w].ammo; for (const [k, v] of Object.entries(VMG)) v.g.visible = k === w; vmSwap = 0.35; fitArms(); hudAmmo() }
 function giveHeavy(w) { if (!GUN[w]) return; setGun(w); snd('rack', { vol: 0.9 }); banner(GUN[w].name, GUN[w].ammo + ' Rounds') }
 
 // ---------- input: the cursor IS the aim (mouse, lightgun or touch). Off-screen shots reload ----------
@@ -144,22 +145,69 @@ window.JSS_PAD = {
 const EYE = 1.62, VIEW = { x: 0, z: 0, tx: 0, tz: -1, lx: 0, ly: 1.4, lz: -10, bob: 0, kick: 0, fov: 60 };
 function fitFPS() { cam.near = 0.04; cam.far = 66; const a = innerWidth / innerHeight; cam.fov = clamp(56 * (1.78 / Math.max(1.2, a)) ** 0.45, 50, 72); VIEW.fov = cam.fov; cam.updateProjectionMatrix() }
 addEventListener('resize', fitFPS); fitFPS();
+const VMP = [0.17, -0.165, -0.2];  // where the held gun sits in front of the eye: close and low, so only the hands and a little forearm show
 const VM = new THREE.Group(), VMH = new THREE.Group(), VMG = {}; let vmSwap = 0, vmFlash = null;
 const FLASHT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   r.addColorStop(0, 'rgba(255,255,240,1)'); r.addColorStop(0.25, 'rgba(255,200,120,.85)'); r.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = r; g.beginPath();
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, rr = i % 2 ? 12 : 31; g.lineTo(32 + Math.cos(a) * rr, 32 + Math.sin(a) * rr) } g.fill(); return new THREE.CanvasTexture(c) })();
 function buildVM() {
-  S.add(cam); cam.add(VM); VM.add(VMH); VMH.rotation.y = Math.PI / 2;  // the guns are built barrel-along +X; this turns them to face -Z
+  S.add(cam); cam.add(VM); VM.add(VMH); VMH.rotation.order = 'YXZ'; VMH.rotation.y = Math.PI / 2;  // the guns are built barrel-along +X; this turns them to face -Z
   const add = (k, o, len) => { if (!o) return; const g = o.g; g.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; m.renderOrder = 5 } });
-    const b = new THREE.Box3().setFromObject(g), L = b.max.x - b.min.x; if (L > 0) g.scale.multiplyScalar(len / L); g.visible = k === 'rifle'; VMH.add(g); VMG[k] = { g, tip: o.tip } };
+    const b = new THREE.Box3().setFromObject(g), L = b.max.x - b.min.x; if (L > 0) g.scale.multiplyScalar(len / L); g.visible = k === 'rifle'; VMH.add(g);
+    VMG[k] = { g, tip: o.tip } };
   add('rifle', rifleGroup(), 0.64);
   for (const k of ['shotgun', 'hmg', 'mini']) if (GUNS[k]) add(k, prefitGroup(k), 0.6);
   // a warm fill that only reaches the gun (2 m): the night street leaves a held gun black
   const fill = new THREE.PointLight(0xffd2a0, 1.1, 2.2, 2); fill.position.set(0.25, 0.35, 0.25); VM.add(fill);
   vmFlash = new THREE.Sprite(new THREE.SpriteMaterial({ map: FLASHT, color: 0xffd090, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false }));
   vmFlash.renderOrder = 9; vmFlash.visible = false; vmFlash.userData.t = 0; VM.add(vmFlash);
-  VM.visible = !SET.lg;
+  VM.visible = !SET.lg; attachArms();
 }
+// ---------- first-person arms (0.4.0): Jacob's own forearms, hands and T-shirt sleeves, cut from his avatar by
+// Game Assets/Models/People/Jacob Character/Tools/fp_arms.py. The GLB is in the rifle's frame: right fist at the origin,
+// left fist on the handguard, +X the barrel; his head sits at this camera, so the shoulders stay behind the eye.
+// Clips: Aim (held) and Reload (left hand to the magazine, out, in, seat it), scrubbed by GS.rel so it fits any reload time.
+// One arms transform for every gun (the rifle's: right fist on the pistol grip at VMH (-0.17, -0.045), 0.253 scale; the body is
+// baked so its head sits at this camera). Each heavy gun is shifted so its own grip lands in that fist, and the left hand is
+// nudged onto its handguard by a small two-bone IK. grip/fore: measured from the models, VMH units, before the shift.
+const ARMS = { root: null, mix: null, aim: null, rel: null, dur: 1, tone: 0.72, at: [-0.168, -0.052, 0], scale: 0.253, span: [0.32, 0.12],
+  grip: { rifle: [-0.17, -0.045], shotgun: [-0.16, -0.02], hmg: [-0.02, -0.03], mini: [-0.02, -0.03] },
+  fore: { shotgun: [0.19, 0.026], hmg: [0.26, 0.05], mini: [0.26, 0.05] }, reach: {}, bones: null };
+let ARMS_G = null; const loadArmsGLB = () => opt('assets/fp/jacob_arms.glb').then(g => { ARMS_G = g });  // loaded with the boot assets
+function attachArms() {
+  // heavy guns: slide each so its grip sits where the rifle's does, and work out how far the left hand must move
+  const RG = ARMS.grip.rifle;
+  for (const k in VMG) { const gp = ARMS.grip[k], f = ARMS.fore[k]; if (k === 'rifle' || !gp) continue; const dx = RG[0] - gp[0], dy = RG[1] - gp[1];
+    VMG[k].g.position.x += dx; VMG[k].g.position.y += dy;
+    if (f) ARMS.reach[k] = [f[0] + dx - (RG[0] + ARMS.span[0]), f[1] + dy - (RG[1] + ARMS.span[1])] }
+  const g = ARMS_G; if (!g) return; const r = g.scene;
+  r.traverse(m => { if (m.isMesh) { m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.renderOrder = 5; m.material.color.setScalar(ARMS.tone) } });  // the gun's fill light sits right by the forearms
+  ARMS.root = new THREE.Group(); ARMS.root.add(r); VMH.add(ARMS.root); ARMS.root.position.fromArray(ARMS.at); ARMS.root.scale.setScalar(ARMS.scale);
+  ARMS.mix = new THREE.AnimationMixer(r); const clip = n => g.animations.find(a => a.name === n), bone = n => r.getObjectByName(n);
+  ARMS.bones = { arm: bone('LeftArm'), fore: bone('LeftForeArm'), hand: bone('LeftHand') };
+  ARMS.aim = ARMS.mix.clipAction(clip('Aim')); ARMS.rel = ARMS.mix.clipAction(clip('Reload')); ARMS.dur = clip('Reload').duration;
+  for (const a of [ARMS.aim, ARMS.rel]) { a.play(); a.paused = true } stepArms() }
+function fitArms() {}  // (kept for setGun: the arms no longer change per gun)
+const _ia = new THREE.Vector3(), _ib = new THREE.Vector3(), _ic = new THREE.Vector3(), _it = new THREE.Vector3(), _iu = new THREE.Vector3(), _iq = new THREE.Quaternion(), _iq2 = new THREE.Quaternion(), _ih = new THREE.Quaternion();
+function setWorldQ(o, q) { o.parent.getWorldQuaternion(_iq2); o.quaternion.copy(_iq2.invert().multiply(q)); o.updateMatrixWorld(true) }
+function leftReach(d) {  // move the left wrist by d (VMH units) with two-bone IK; the hand keeps its world rotation
+  const B = ARMS.bones; if (!B || !B.arm || !B.fore || !B.hand) return; VM.updateMatrixWorld(true);
+  const S = B.arm.getWorldPosition(_ia), E = B.fore.getWorldPosition(_ib), W = B.hand.getWorldPosition(_ic); B.hand.getWorldQuaternion(_ih);
+  const T = VMH.localToWorld(VMH.worldToLocal(_it.copy(W)).add(_iu.set(d[0], d[1], 0)));
+  const la = E.distanceTo(S), lb = W.distanceTo(E), dl = Math.min(T.distanceTo(S), (la + lb) * 0.999), dn = _iu.subVectors(T, S).normalize();
+  const x = (la * la - lb * lb + dl * dl) / (2 * dl), y = Math.sqrt(Math.max(0, la * la - x * x));
+  const pole = _it.subVectors(E, S); pole.addScaledVector(dn, -pole.dot(dn)).normalize();
+  const En = pole.multiplyScalar(y).addScaledVector(dn, x).add(S), An = dn.multiplyScalar(dl).add(S);
+  _iq.setFromUnitVectors(E.clone().sub(S).normalize(), En.clone().sub(S).normalize()); B.arm.getWorldQuaternion(_iq2); setWorldQ(B.arm, _iq.multiply(_iq2));
+  const W1 = B.hand.getWorldPosition(new THREE.Vector3()), E1 = B.fore.getWorldPosition(new THREE.Vector3());
+  _iq.setFromUnitVectors(W1.sub(E1).normalize(), An.clone().sub(E1).normalize()); B.fore.getWorldQuaternion(_iq2); setWorldQ(B.fore, _iq.multiply(_iq2));
+  setWorldQ(B.hand, _ih) }
+function stepArms() { if (!ARMS.mix) return; const p = GS.rel > 0 && GS.w === 'rifle' ? clamp(1 - GS.rel / GUN.rifle.reload, 0, 1) : -1;
+  ARMS.rel.time = Math.max(0, p) * ARMS.dur; ARMS.rel.setEffectiveWeight(p >= 0 ? 1 : 0); ARMS.aim.setEffectiveWeight(p >= 0 ? 0 : 1);
+  // the mixer only rewrites a bone when its clip value changes, so put back the clip pose the IK bent last frame
+  const B = ARMS.bones, sv = ARMS.saved; if (sv) for (const k in sv) B[k].quaternion.copy(sv[k]);
+  ARMS.mix.update(0); const d = ARMS.reach[GS.w];
+  if (d && B.arm) { const s2 = ARMS.saved || (ARMS.saved = { arm: new THREE.Quaternion(), fore: new THREE.Quaternion(), hand: new THREE.Quaternion() }); for (const k in s2) s2[k].copy(B[k].quaternion); leftReach(d) } else ARMS.saved = null }
 const _ndc = new THREE.Vector2(), RC = new THREE.Raycaster(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), FWD = new THREE.Vector3(0, 0, -1);
 function aimDir(sx, sy, out) { _ndc.set(sx / innerWidth * 2 - 1, -(sy / innerHeight) * 2 + 1); RC.setFromCamera(_ndc, cam); return out.copy(RC.ray.direction) }
 function stepView(dt, rdt) {
@@ -186,11 +234,11 @@ function stepView(dt, rdt) {
   _q.setFromUnitVectors(FWD, _p); VM.quaternion.slerp(_q, 1 - Math.exp(-rdt * 18));
   vmSwap = Math.max(0, vmSwap - rdt);
   const rl = GS.rel > 0 ? Math.sin(Math.min(1, 1 - GS.rel / GUN.rifle.reload) * Math.PI) : 0;
-  VM.position.set(0.17 + bx * 0.4, -0.165 - vmSwap * 0.9 - rl * 0.14 + by * 0.4, -0.2 + VIEW.kick * 0.05);
-  VMH.rotation.z = rl * 0.7; VMH.rotation.x = -rl * 0.5;
+  VM.position.set(VMP[0] - rl * 0.05 + bx * 0.4, VMP[1] - vmSwap * 0.9 + rl * 0.08 + by * 0.4, VMP[2] + VIEW.kick * 0.05);
+  VMH.rotation.x = rl * 0.6; VMH.rotation.z = rl * 0.2; stepArms();  // reload: lift the gun and roll it about the barrel so the magazine well faces you
   if (vmFlash.visible && (vmFlash.userData.t -= rdt) <= 0) vmFlash.visible = false;
   // the torch rides the gun and lights where you aim
-  const tch = W.torch; if (tch) { tch.position.set(cam.position.x, cam.position.y - 0.25, cam.position.z); tch.target.position.copy(cam.position).addScaledVector(_d, 18); tch.target.updateMatrixWorld(); tch.visible = !P.dead }
+  const tch = W.torch; if (tch) { tch.position.set(cam.position.x, cam.position.y - 0.25, cam.position.z).addScaledVector(_d, 0.75);  /* starts past the hands: from under the eye it blew the forearms out white */ tch.target.position.copy(cam.position).addScaledVector(_d, 18); tch.target.updateMatrixWorld(); tch.visible = !P.dead }
 }
 function muzzleWorld(out) { const v = VMG[GS.w]; if (!v || !VM.visible) return out.copy(cam.position).addScaledVector(_d, 0.6).setY(cam.position.y - 0.2); v.tip.updateMatrixWorld(true); return v.tip.getWorldPosition(out) }
 
@@ -475,7 +523,7 @@ $('ver').textContent = 'v' + VERSION; applySet();
      Like the old boards, nothing past the haze is drawn at all (looking down Hollis Street cost 17 ms a frame before) */
   S.fog = new THREE.Fog(S.fog.color.getHex(), 16, 62);
   initFX(); lights();
-  await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde()]);
+  await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde(), loadArmsGLB()]);
   unifyWorld(S); bakeLamps(); bakeLamps([0, 0]);
   { let n = 0; S.traverse(o => { if (o.isMesh && /aircon/i.test(o.name + (o.parent ? o.parent.name : ''))) { o.visible = false; n++ } }); console.log('roof units hidden', n) }  // built for the top-down camera; never seen from the street
   R.shadowMap.autoUpdate = false;  // the moon's shadows redraw every other frame (half the shadow cost; nothing moves far in 33 ms)
@@ -491,5 +539,5 @@ $('ver').textContent = 'v' + VERSION; applySet();
 })().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup · Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
 
 // ---------- test hook ----------
-window.__da = { G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, ROUTE, PICK, start, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, giveHeavy, throwNade, startReload,
+window.__da = { G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, ROUTE, PICK, start, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, giveHeavy, throwNade, startReload,
   manual(on) { G.manual = on }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight } };
