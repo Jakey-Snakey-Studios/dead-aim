@@ -1,5 +1,15 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.6.1 (Dec 20, 2026) Blood Gothic
+Jacob: "you are recycling menu colours and fonts why". The menus used the studio's shared Teko and Chakra Petch and the same red as Scrap Dome, Crumple Zone and Wreck Rally. Three original directions were mocked up (Case File, Neon Rosie's, Blood Gothic) and Jacob picked Blood Gothic.
+- **Type.** Cinzel, a carved Roman serif, now on every screen and the HUD. No other studio game uses it. Teko and Chakra Petch are removed from this game.
+- **Colour.** Blood red (a dark-to-black gradient on the big words), bone white for figures, a cold green for the small print, and a deep red vignette with film grain behind the menus.
+- **Title.** "Nobody Leaves" in spaced capitals over a blood-red "Hollis Street", with real drips under it (the ambientCG Leaking003 decal, CC0, as a mask).
+- **Buttons.** They are now carved words instead of boxes. When aimed at (mouse, light gun or controller focus) they light white with a blood glow and red rules either side. Start always shows its rules.
+- **Tally and end screens.** The rank is a big carved letter beside the stats, with red rules above and below. On phones it sits on one line under the heading.
+- **The rest.** Stop banners, the level title card, continue, pause, What's New, score pops and the HUD figures all follow.
+- Checked in headless Edge at 1280x720 and phone landscape (844x390): every screen screenshotted (title, What's New, banner, HUD, pause, continue, tally, level card, end). No console errors.
+
 ## 0.6.0 (Dec 20, 2026) Rosie's Diner
 Jacob: "we need more levels". The plan he chose: every level is a part of Hollis Street through the same night, building to a dawn escape (The Block, Rosie's Diner And The Back Alley, The Subway Station, The Parking Garage Roof, The Last Stand At The Barricade At Dawn). This update adds the level system and Level 2. The target feel is Resident Evil 2: Arcade and the newest House of the Dead (see DESIGN.md).
 - **Levels.** Each level's rail, stops and beats live in `src/levels.js`, and from Level 2 on its world lives in its own builder (`src/diner.js`). A level is a root group plus its own world state (collision boxes, lamps, fires). Switching levels swaps that state and rebakes the lamp map. Level 1 plays exactly as before.

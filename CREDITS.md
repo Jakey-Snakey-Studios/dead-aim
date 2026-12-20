@@ -96,6 +96,7 @@ Sketchfab models, all CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). 
 Poly Haven (CC0, https://polyhaven.com): bar_chair_round_01 (stool.glb), modern_ceiling_lamp_01 (pendant.glb), caged_hanging_light (tube.glb), worn_metal_rack (rack.glb), security_light (seclight.glb), modular_fire_escape (fireescape.glb), modular_metal_gutter (gutter.glb), rollershutter_door (shutter.glb), wooden_crate_01 (crate.glb), plastic_crate_01 (pcrate.glb); textures floor_tiles_06 (DinerFloor), long_white_tiles (KitchenTile), dirty_tiles (KitchenFloor), concrete_wall_001 (DinerWall).
 
 ## Fonts
-- Teko and Chakra Petch (SIL Open Font License, via Fontsource); licences in fonts/.
+- Cinzel (SIL Open Font License, via Fontsource); licence in fonts/OFL-Cinzel.txt.
+- Title drips: "Leaking003" by ambientCG (CC0, https://ambientcg.com), cut to a mask (assets/ui/drip.webp).
 
 Dead Aim reuses Major Invasion's world, characters, effects and sounds; the credits above came with them.

@@ -10,8 +10,9 @@ import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, da
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde } from './horde.js';
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.6.1';
 export const CHANGES = [
+  ['0.6.1 Blood Gothic', 'A look of its own: every screen and the HUD now use a carved horror serif in blood red, bone white and a cold green, with blood dripping off the title', 'Buttons are carved words that light up with a red glow when you aim at them', 'The rank after each level and at the end is a big carved letter'],
   ['0.6.0 Rosie\'s Diner', 'Level 2: Rosie\'s Diner And The Back Alley. Fight through the dining room and the kitchen, then out the back door into a tight alley', 'Zombies climb in over the window sills and the serving hatch, come through the doors, and climb over the yard fences and a dumpster; the alley ends at a tall fence the horde comes over', 'Level select on the title screen, and a tally after each level (kills, headshots, accuracy, damage, rank) before the ride to the next', 'Your score carries on from level to level; health tops back up at the start of each'],
   ['0.5.1 Nobody Leaves Hollis Street', 'Dead Aim has a new name: Nobody Leaves Hollis Street', 'The Marauder now always walks in where you can see him, and comes back into view if he wanders out of sight (the last stop could stall)'],
   ['0.5.0 Big Booms', 'Cars now go up like they should: a few hits and one smokes white, a few more and it catches fire with black smoke, then it cooks off on its own (or sooner if you keep shooting)', 'The blast is much bigger: a white-hot flash, a fireball, a dust ring rolling down the street, embers, a second pop from the tank, and it throws zombies and sets off the cars beside it', 'The car is thrown into the air and spins, a wheel tears off and bounces down the street, and it lands as a blackened wreck that burns hard, then smoulders', 'Fixed walking through a fallen street lamp: lamps now always fall clear of your path'],
@@ -505,7 +506,7 @@ function endScreen(won) {
   G.state = 'end'; document.body.classList.remove('play'); $('hud').classList.remove('on'); $('cont').classList.remove('on'); AIM.down = false; ambience(false); music(null);
   const acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0, secs = Math.round(CLOCK.t - G.t0);
   const grade = rankOf(acc, G.kills ? G.hs / G.kills : 0, G.taken, G.conts, won);
-  $('eH').textContent = won ? LVL.clear : 'Game Over'; $('eT').textContent = 'Rank ' + grade + ' · Final Score ' + G.score.toLocaleString();
+  $('eH').textContent = won ? LVL.clear : 'Game Over'; $('eT').textContent = 'Final Score ' + G.score.toLocaleString(); $('eR').innerHTML = '<small>Rank</small>' + grade;
   $('eS').innerHTML = [['Kills', G.kills], ['Headshots', G.hs], ['Accuracy', acc + '%'], ['Best Combo', 'X' + G.maxMult], ['Continues', G.conts], ['Time', Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0')]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   $('end').classList.add('on'); post(won ? LVL.clear : 'Game Over'); if (G.bot && SHOWCASE) later(5, start);
   try { const b = +localStorage.getItem('da_best') || 0; if (G.score > b) localStorage.setItem('da_best', G.score) } catch (e) {}
@@ -516,8 +517,8 @@ const rankOf = (acc, hsr, taken, conts, won) => { const gp = acc * 0.5 + hsr * 1
 function tally() {
   G.state = 'tally'; document.body.classList.remove('play'); $('hud').classList.remove('on'); AIM.down = false; music(null); ambience(false);
   const a = G.lv0, kills = G.kills - a.kills, hs = G.hs - a.hs, shots = G.shots - a.shots, hits = G.hits - a.hits, acc = shots ? Math.round(hits / shots * 100) : 0, secs = Math.round(CLOCK.t - a.t);
-  $('tH').textContent = LVL.clear; $('tT').textContent = 'Rank ' + rankOf(acc, kills ? hs / kills : 0, G.taken - a.taken, G.conts - a.conts, true) + ' · Level Score ' + (G.score - a.score).toLocaleString();
-  $('tS').innerHTML = [['Kills', kills], ['Headshots', hs], ['Accuracy', acc + '%'], ['Damage Taken', Math.round(G.taken - a.taken)], ['Total Score', G.score.toLocaleString()], ['Time', Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0')]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  $('tH').textContent = LVL.clear; $('tT').textContent = 'Level ' + (G.lv + 1) + ' · ' + LVL.name; $('tR').innerHTML = '<small>Rank</small>' + rankOf(acc, kills ? hs / kills : 0, G.taken - a.taken, G.conts - a.conts, true);
+  $('tS').innerHTML = [['Kills', kills], ['Headshots', hs], ['Accuracy', acc + '%'], ['Damage', Math.round(G.taken - a.taken)], ['Level Score', (G.score - a.score).toLocaleString()], ['Time', Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0')]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   const N = LEVELS[G.lv + 1]; $('tN').textContent = 'Next · Level ' + (G.lv + 2) + ' · ' + (N.full || N.name);
   $('tally').classList.add('on'); post(LVL.clear); G.tallyT = G.bot ? 2.5 : 15; snd('radio', { vol: 0.5 });
 }
@@ -638,5 +639,5 @@ $('ver').textContent = 'v' + VERSION; applySet();
 })().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup · Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
 
 // ---------- test hook ----------
-window.__da = { G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, giveHeavy, throwNade, startReload,
+window.__da = { G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, giveHeavy, throwNade, startReload,
   manual(on) { G.manual = on }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight } };
