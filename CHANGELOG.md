@@ -1,5 +1,8 @@
 # Dead Aim Changelog
 
+## 0.4.4 (Dec 20, 2026) Hidden Pointer
+Mouse pointer hides once a controller or light gun is used; moving the mouse brings it back.
+
 ## 0.4.3 (Dec 20, 2026) Real Guns
 Jacob: "I could not select anything with the controller on the menu. The gun muzzle flash is bad and not aligned to the end of the barrel. The textures for the guns need to be better" and "change the grenade mechanic to just toss out a grenade and clear out the screen"
 - **Guns.** First-person models made for an FPS viewmodel, with their normal maps kept (the loader strips normal maps from world models; first-person guns now keep them): the Scar-H for the rifle and the M134 minigun with its ammo belt, both from Sketchfab (CC BY, see CREDITS.md), pulled through Blender. Their rigs only assemble the gun while an animation plays, so each was posed on its first frame and baked in background Blender; hands, rigs and clips removed (recoil stays in code), textures 1024 px (rifle 27.5K triangles / 1.2 MB, minigun 32K / 1.8 MB). Each gun is lined up by its own axes in code (barrel forward, muzzle found as the thin end), and held at lower right with the stock behind the eye, as in a standard FPS. The shotgun and .50 cal are unchanged.

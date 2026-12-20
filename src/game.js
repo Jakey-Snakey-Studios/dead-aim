@@ -9,8 +9,9 @@ import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, da
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde } from './horde.js';
 
-export const VERSION = '0.4.3';
+export const VERSION = '0.4.4';
 export const CHANGES = [
+  ['0.4.4 Hidden Pointer', 'Mouse pointer hides once a controller or light gun is used; moving the mouse brings it back.'],
   ['0.4.3 Real Guns', 'New first-person guns with proper textures: a Scar-H rifle and an M134 minigun with its ammo belt, held like a standard FPS', 'A real muzzle flash right on the end of the barrel', 'Grenades are now screen-clearing bombs: toss one and every zombie on screen goes down', 'The controller now works the menus even when a lightgun receiver is also plugged in'],
   ['0.4.2 Real Entrances', 'Fixed a stop that could stall with no zombies left to shoot: one stuck out of sight now walks back in from a new spot', 'Zombies no longer appear out of nowhere: they step out from behind cars, barriers and walls, come in from past the edge of the screen or out of the haze, and at each stop a body or two lying in the street gets up'],
   ['0.4.1 No Arms', 'The first-person arms are gone; the gun is back how it was, with its old reload dip'],
