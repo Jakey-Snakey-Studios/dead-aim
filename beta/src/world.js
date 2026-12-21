@@ -204,18 +204,23 @@ function kitFaceMats(g) { if (KF) return KF; const lit = [], seen = new Set(); l
 function kitPiece(g, name, x, y, z, ry, gp, litM) { const o = piece(g, name, x, y, z, ry, gp); if (!o) return null;
   const drop = []; o.traverse(m => { if (!m.isMesh) return; const n = m.material.name; if (n === 'MI_Glass') drop.push(m); else if (litM && n === 'MI_FakeInterior') m.material = litM });
   for (const m of drop) m.parent.remove(m); return o }
-function kitFace(g, gp, sx, sz, ux, uz, ry, nx, nz, len, floors, k0, red) { const F = kitFaceMats(g), n = Math.floor(len / 2), off = (len - n * 2) / 2;
+function kitFace(g, gp, sx, sz, ux, uz, ry, nx, nz, len, floors, k0, red) { const F = kitFaceMats(g), n = Math.floor(len / 2), off = (len - n * 2) / 2, fz = kitFront(g);
   const S1 = red ? { shop: 'Metal_FirstFloor_Window', wall: 'Metal_FirstFloor_Wall', win: ['Brick_Window_Trim_Single', 'Brick_Window_Trim_Single', 'Brick_Window_Square_Single'], top: 'Cornice_Trim_Center' }
     : { shop: 'Trim_FirstFloor_Window001', wall: 'Trim_FirstFloor_Wall', win: ['Brick_Window_Square_Single', 'Brick_Window_Trim_Single', 'Brick_Window_Square_Single'], top: 'Cornice_Brick_Center' };
   for (let i = 0; i < n; i++) { const a = off + i * 2 + 1, x = sx + ux * a, z = sz + uz * a, h = (i * 7 + k0 * 13) % 11;
     const door = i % 6 === 3, breakable = !door && i % 3 === 1, g0 = breakable ? new THREE.Group() : gp; if (breakable) { S.add(g0); W.fronts.push(g0) }
     if (door) { kitPiece(g, 'DoorFrame_Trim', x, 0, z, ry, gp); kitPiece(g, 'Door_2', x + ux * 0.5, 0, z + uz * 0.5, ry, gp); kitPiece(g, 'Door_2', x + ux * 0.5, 0, z + uz * 0.5, ry + Math.PI, gp) }
     else kitPiece(g, h === 5 ? S1.wall : S1.shop, x, 0, z, ry, g0, h % 4 === 1 ? F.lit[0] : null);
+    if (!door && !breakable && (h === 5 || h === 8)) shutter(gp, x + nx * fz, z + nz * fz, ry, (i + k0) % 2);
     if (breakable) storefront(g0, x - nx * 0.4, z - nz * 0.4, ry, nx, nz);
     kitPiece(g, 'Brick_Ornament_Horizontal', x, 3, z, ry, gp);
     for (let f = 1; f <= floors; f++) { const k = (i + f * 2 + k0) % 3, lit = (i * 5 + f * 3 + k0 * 7) % 5 === 0;
       kitPiece(g, (i + f + k0) % 9 === 4 ? 'Brick_Plain_3' : S1.win[k], x, f * 3, z, ry, gp, lit ? F.lit[(i + f) % 2] : null) }
-    kitPiece(g, S1.top, x, floors * 3 + 3, z, ry, gp) } }
+    kitPiece(g, S1.top, x, floors * 3 + 3, z, ry, gp) }
+  if (DR) { const ae = off + 2 * (2 + (k0 * 5) % Math.max(1, n - 5)) + 1; fireEscape(gp, sx + ux * ae + nx * fz, sz + uz * ae + nz * fz, ry, 1, floors, true);
+    for (const a of [0.15, len - 0.15]) downpipe(gp, sx + ux * a + nx * fz, sz + uz * a + nz * fz, ry, floors * 3 + 3) } }
+let KFZ = null; /* how far the kit's wall modules stand out from their origin (their street face) */
+function kitFront(g) { if (KFZ !== null) return KFZ; const s = g.scene.getObjectByName('Brick_Window_Square_Single'); if (!s) return KFZ = 0; const o = s.clone(true); o.position.set(0, 0, 0); o.updateMatrixWorld(true); return KFZ = new THREE.Box3().setFromObject(o).max.z }
 /* 0.11.0 the streets beyond the block, desktop only: the kit's three finished buildings (5 to 9 storeys) line every arm from the
    block's edge into the haze, fronts on the sidewalk, so looking down a street shows a city instead of black boxes and sky.
    Outside the play area (spawns stay inside 38.5 m), so nothing walks into them; they cast no shadow (outside the moon's box). */
@@ -229,7 +234,32 @@ function canyon(g, gf) { if (!g) return; const F = gf ? kitFaceMats(gf) : { lit:
       const ca = (ax ? (b.min.x + b.max.x) : (b.min.z + b.max.z)) / 2, face = ax ? (sv > 0 ? b.min.z : b.max.z) : (sv > 0 ? b.min.x : b.max.x);
       const uc = u + wAlong / 2, front = sv * (SW + 0.4);
       if (ax) o.position.set(ax * uc - ca, 0, front - face); else o.position.set(front - face, 0, az * uc - ca);
-      o.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = true } }); STATIC.add(o); u += wAlong + 0.6 } } }
+      o.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = true } }); STATIC.add(o);
+      const at = s => ax ? [ax * s, front] : [front, az * s], hb = b.max.y;
+      if (DR && q % 3 === 1 && u < 62) { const [X, Z] = at(uc + wAlong * 0.18 * (q % 2 ? 1 : -1)); fireEscape(STATIC, X, Z, ry, 1, Math.min(6, Math.floor((hb - 3.5) / 3)), false) }
+      if (DR && u < 70) { const [X, Z] = at(u + 0.2); downpipe(STATIC, X, Z, ry, hb - 0.6) }
+      u += wAlong + 0.6 } } }
+/* 0.12.0 street dressing (Poly Haven CC0: modular fire escape, metal gutter, roll-shutter door; assets/kit/downtown_dress.glb).
+   The fire escape ships as a spread-out kit, so it is stacked here: a platform and railing at every floor (3 m), stairs between
+   (squashed from 4 m to the kit's 3 m storey, mirrored each floor for the zigzag), a drop ladder off the lowest platform.
+   Each piece sits in a wrapper so the packer's own node transform is kept; its box gives the wall side (min z) and the base (min y). */
+let DR = null;
+function dressPrep(g) { if (!g) return null; const P = {}; g.scene.updateMatrixWorld(true);
+  for (const o of [...g.scene.children]) { if (!o.name) continue; P[o.name.replace(/^modular_(fire_escape|metal_gutter)_/, '')] = { o, b: new THREE.Box3().setFromObject(o) } }
+  return DR = P }
+/* place piece k: along the wall by ox (box centre), base at height oy, wall side oz out from the plane through (X, Z) */
+function dp(k, gp, X, Z, ry, ox, oy, oz, sx = 1, sy = 1, cast = false) { const p = DR && DR[k]; if (!p) return null; const b = p.b, w = new THREE.Group(), ux = Math.cos(ry), uz = -Math.sin(ry), nx = Math.sin(ry), nz = Math.cos(ry);
+  w.add(p.o.clone(true)); w.scale.set(sx, sy, 1); w.rotation.y = ry;
+  const lx = ox - (b.min.x + b.max.x) / 2 * sx, ly = oy - b.min.y * sy, lz = oz - b.min.z;
+  w.position.set(X + ux * lx + nx * lz, ly, Z + uz * lx + nz * lz); prep(w, cast); gp.add(w); return w }
+function fireEscape(gp, X, Z, ry, f0, f1, cast) { if (!DR || !DR.platform_middle) return; const ph = DR.platform_middle.b.max.y - DR.platform_middle.b.min.y, sh = 3 / (DR.stairs.b.max.y - DR.stairs.b.min.y);
+  for (let f = f0; f <= f1; f++) { const y = f * 3 + 0.05;
+    dp('platform_middle', gp, X, Z, ry, 0, y - ph, 0, 1, 1, cast); dp('railing_middle', gp, X, Z, ry, 0, y, 0, 1, 1, cast);
+    if (f < f1) dp('stairs', gp, X, Z, ry, (f % 2 ? 0.55 : -0.55), y, 0.02, f % 2 ? -1 : 1, sh, cast) }
+  const lb = DR.ladder_bottom; if (lb) dp('ladder_bottom', gp, X, Z, ry, 2.05, f0 * 3 - 1.6, 1.2, 1, 1, cast) }
+function downpipe(gp, X, Z, ry, top) { if (!DR || !DR.section) return; const sb = DR.section.b, h = sb.max.y - sb.min.y;
+  dp('section', gp, X, Z, ry, 0, 0.35, 0.04, 1, (top - 0.35) / h); dp('outlet', gp, X, Z, ry, 0, 0, 0.02) }
+function shutter(gp, X, Z, ry, graf) { dp(graf ? 'rollershutter_door_graffiti' : 'rollershutter_door', gp, X, Z, ry, 0, 0, 0, 1.65, 1.08) }
 function grime(m, { cracks = null, wet = false, key = 'g', dirt = 0.45, ws = false, joints = 0, wsk = 1, jt = 0.3 } = {}) {
   m.onBeforeCompile = sh => { sh.uniforms.tNoise = { value: NOISE }; if (cracks) sh.uniforms.tCr = { value: cracks };
     sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vGW;\nvoid main() {').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGW=(modelMatrix*vec4(transformed,1.0)).xyz;');
@@ -471,7 +501,7 @@ export async function buildLevel() {
   await Promise.all([...Object.entries(KN).map(([k, n]) => load(O(n)).then(g => K[k] = g)),
     // 0.27.0: the alien drop ship and the sci-fi tanks are gone; real city wrecks from the Fleet library (CC BY 4.0, optimized to 512 px WebP + Draco)
     ...[['bus', 'v_bus'], ['armored', 'v_armored'], ['ambulance', 'v_ambulance'], ['police', 'v_police']].map(([k, n]) => opt(X(n)).then(g => K[k] = g)),
-    opt('assets/kit/barrier.glb').then(g => K.sand = g), opt('assets/kit/downtown_street.glb', DESK).then(g => K.street = kitPrep(g)), opt('assets/kit/downtown_facade.glb', DESK).then(g => K.dtf = kitPrep(g)), DESK ? opt('assets/kit/downtown_bldg.glb', true).then(g => K.dtb = kitPrep(g)) : null, opt('assets/kit/hydrant.glb').then(g => K.hyd = g),
+    opt('assets/kit/barrier.glb').then(g => K.sand = g), opt('assets/kit/downtown_street.glb', DESK).then(g => K.street = kitPrep(g)), opt('assets/kit/downtown_facade.glb', DESK).then(g => K.dtf = kitPrep(g)), DESK ? opt('assets/kit/downtown_bldg.glb', true).then(g => K.dtb = kitPrep(g)) : null, DESK ? opt('assets/kit/downtown_dress.glb', true).then(dressPrep) : null, opt('assets/kit/hydrant.glb').then(g => K.hyd = g),
     // the shared Meshy street kit (real-world size, base on the ground): lights, furniture, parked cars (0.14.0)
     ...['streetlight', 'bench', 'busshelter', 'trashbin', 'cone', 'barrel'].map(n => load('assets/kit/' + n + '.glb').then(g => K[n] = g)),
     // 0.18.0: Poly Haven street clutter (CC0), slimmed to a few hundred triangles and 256 px textures (assets/ph)

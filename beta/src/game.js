@@ -10,8 +10,9 @@ import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, da
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 
-export const VERSION = '0.12.1';
+export const VERSION = '0.12.2';
 export const CHANGES = [
+  ['0.12.2 Fire Escapes', 'Iron fire escapes climb the brick fronts around the block and down the streets, with stairs zigzagging floor to floor and a drop ladder', 'Drainpipes run down the building corners', 'Some closed shops have their roll-down shutters pulled, a few tagged with graffiti'],
   ['0.12.1 Arm\'s Length', 'Horde Night waves now come on from 9 to 22 m instead of 16 to 34 m, so the fight is up close', 'Zombies no longer crowd into the camera and get sliced open: nothing on foot comes nearer than 1.2 m', 'A tighter muzzle flash on every gun', 'A shot horde zombie flashes warm for a moment instead of turning white'],
   ['0.12.0 Close Horde', 'The horde zombies near you are now the full street zombies all the way up to the front row, with real shadows, a white flash and a jolt when you hit them', 'Headshots land on the head you see, even mid-lunge or falling, and a street of 500 stays smooth'],
   ['0.11.0 Downtown', 'Tall brick buildings now line every street past the block, with lit windows and rooms behind the glass, so looking down a street shows a city', 'The buildings around the block are rebuilt in brick with shopfronts, moulded bands, trimmed windows and cornices', 'The storefronts you can blow open still work'],
