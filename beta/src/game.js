@@ -1,7 +1,7 @@
 // Dead Aim: an on-rails zombie lightgun shooter on Major Invasion's night block (Hollis & 9th).
 // The camera rides a set route and stops for fights; you aim at the cursor (a lightgun is a mouse) and shoot.
 // Built on Major Invasion's world, zombies, horde, effects and sound; this file is the rail, the gun and the arcade layer.
-import { VMR, THREE, $, S, R, cam, DESK, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes } from './core.js';
+import { VMR, THREE, $, S, R, cam, DESK, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, LOWGFX } from './core.js';
 import { loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, sparks, dust, muzzleLight } from './fx.js';
 import { LEVELS } from './levels.js';
@@ -10,7 +10,7 @@ import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, da
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 
-export const VERSION = '0.12.2';
+export const VERSION = '0.12.3';
 export const CHANGES = [
   ['0.12.2 Fire Escapes', 'Iron fire escapes climb the brick fronts around the block and down the streets, with stairs zigzagging floor to floor and a drop ladder', 'Drainpipes run down the building corners', 'Some closed shops have their roll-down shutters pulled, a few tagged with graffiti'],
   ['0.12.1 Arm\'s Length', 'Horde Night waves now come on from 9 to 22 m instead of 16 to 34 m, so the fight is up close', 'Zombies no longer crowd into the camera and get sliced open: nothing on foot comes nearer than 1.2 m', 'A tighter muzzle flash on every gun', 'A shot horde zombie flashes warm for a moment instead of turning white'],
@@ -647,6 +647,9 @@ function applySet() { document.documentElement.classList.toggle('lg', SET.lg); d
   try { localStorage.setItem('da_lg', SET.lg ? '1' : '0'); localStorage.setItem('da_xh', SET.xh ? '1' : '0') } catch (e) {} }
 $('bLG').onclick = () => { SET.lg = !SET.lg; SET.xh = !SET.lg; applySet() };
 $('bXH').onclick = () => { SET.xh = !SET.xh; applySet() };
+/* 0.12.3 Low Graphics: model textures are sized when they load, so switching saves the choice and reloads */
+$('bGFX').textContent = 'Graphics: ' + (LOWGFX ? 'Low' : 'High');
+$('bGFX').onclick = () => { try { localStorage.setItem('da_gfx', LOWGFX ? 'high' : 'low') } catch (e) {} location.reload() };
 $('bPlay').onclick = () => { unlock(); start(0) };
 $('bAgain').onclick = () => start(G.runFrom || 0);
 $('lvRow').innerHTML = LEVELS.map((L, i) => `<button class="btn g" data-lv="${i}">${L.mode ? L.name : 'Level ' + (i + 1) + ' · ' + L.name}</button>`).join('');

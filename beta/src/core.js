@@ -76,7 +76,24 @@ function dequant(g, keepN) { g.scene.traverse(o => { if (o.material) for (const 
   if (!o.geometry) return; for (const n of FLOATIFY) { const a = o.geometry.attributes[n]; if (!a || a.array instanceof Float32Array) continue;
   const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * a.itemSize + k] = a.getComponent(i, k);
   o.geometry.setAttribute(n, new THREE.BufferAttribute(f, a.itemSize)) } }); return g }
-export function load(p, keepN = false) { LOAD.req++; prog(); return retry(q => GL.loadAsync(q), p).then(g => { LOAD.done++; prog(); return dequant(g, keepN) }, e => { LOAD.done++; prog(); throw e }) }
+/* 0.12.3 Low Graphics (Jacob, Dec 20, 2026: "low graphics mode to play on iPhone and iPad"; "it won't play on my iPhone").
+   The models' own textures (street kit, cast, props) are 1024-2048 px; on the touch tier they came to about 760 MB of
+   GPU memory at Level 1 (about 1.2 GB with geometry and the JS heap), past what iPhone Safari allows a tab. Low Graphics
+   shrinks every model texture to 512 px on iPads and 256 px on phones before it reaches the GPU.
+   On by default on touch devices; ?gfx=low|high or the title menu's Graphics button (saved as da_gfx) overrides. */
+let GFXQ = Q.get('gfx'); try { GFXQ = GFXQ || localStorage.getItem('da_gfx') } catch (e) {}
+export const LOWGFX = GFXQ ? GFXQ === 'low' : TOUCH;
+const TEXCAP = PHONE ? 256 : 512;  /* phones 256 px (no visible change at an iPhone's draw size), iPads 512 */
+function shrink(g) {
+  if (!LOWGFX) return g; const done = new Map();
+  g.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (!t || !t.isTexture || t.isDataTexture || !t.image) continue;
+    const im = t.image, w = im.width || 0, h = im.height || 0; if (Math.max(w, h) <= TEXCAP) continue;
+    let c = done.get(im); if (!c) { const s = TEXCAP / Math.max(w, h); c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); done.set(im, c) }
+    t.image = c; t.needsUpdate = true } });
+  for (const im of done.keys()) if (im.close) im.close();  /* free the full-size decoded bitmaps now */
+  return g }
+export function load(p, keepN = false) { LOAD.req++; prog(); return retry(q => GL.loadAsync(q), p).then(g => { LOAD.done++; prog(); return shrink(dequant(g, keepN)) }, e => { LOAD.done++; prog(); throw e }) }
 export const opt = (p, keepN) => load(p, keepN).catch(e => { console.warn('optional asset skipped', p, e); return null });
 export function tex(n, rep = [1, 1], srgb = false) {
   LOAD.req++;
