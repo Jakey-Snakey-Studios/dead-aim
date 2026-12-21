@@ -109,3 +109,12 @@ Poly Haven (CC0, https://polyhaven.com): bar_chair_round_01 (stool.glb), modern_
 - Title drips: "Leaking003" by ambientCG (CC0, https://ambientcg.com), cut to a mask (assets/ui/drip.webp).
 
 Dead Aim reuses Major Invasion's world, characters, effects and sounds; the credits above came with them.
+
+## Wet Streets Style Frame (0.13.0, test page, PC High)
+- Night sky: Poly Haven "Donkin Reserve" HDRI (CC0), https://polyhaven.com/a/donkin_reserve. Cut above the horizon, retouched, graded and stored as a small WebP (assets/street/sky_donkin_reserve.webp).
+- Checkpoint props: Poly Haven "Old Tyre", "Flood Lights", "Portable Generator", "Wooden Crate 01" (CC0), textures cut to 512 px (assets/street).
+- Police car and taxi: "Generic civil service vehicles pack" by Comrade1280 (Sketchfab, CC BY 4.0): https://sketchfab.com/3d-models/generic-civil-service-vehicles-pack-8ff2a13f30914932a70c7950cfa58465. Only the police sedan and taxi kept, textures cut to 512 px (assets/street/police_taxi.glb).
+- Asphalt grain: ambientCG Asphalt031 normal and roughness (CC0), packed into assets/tex/Asphalt031_nr.webp.
+- Wall relief: ambientCG Bricks105, PaintedPlaster013 and Concrete046 normal maps (CC0), assets/tex/*_n.webp.
+- Bullet hole: made in-house from an ambientCG Concrete042C photo (CC0), assets/street/bullet_hole.webp. The instanced decal idea follows mohsenheydari/three-fps BulletDecals (MIT); no code was copied.
+

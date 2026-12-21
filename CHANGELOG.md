@@ -1,5 +1,21 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.13.0 (Dec 21, 2026) Wet Streets (Style Frame, Test Page Only)
+Jacob asked for Hollis Street's world assets to be upgraded, one block first for his approval, then cars and buildings too. This is that block: Stop 1 to Stop 2 of Level 1, on PC High only. It goes street-wide only after he signs it off. Built on 0.12.3 (three.js r187, Low Graphics).
+- **Sky.** Poly Haven "Donkin Reserve" (CC0, 2026) cut above the horizon, painted clear of its monument, graded cold, with a low city glow; it fades into the fog at the skyline.
+- **Wet street.** More puddles on the road, nearly mirror-smooth and darker; ambientCG Asphalt031 grain and normals on the asphalt; the lamp map's flat "wet sheen" is turned down so puddles don't read as pale sheets.
+- **Reflections.** A reflection probe of the street itself, captured once at load, on the block's own materials: puddles, paint and glass mirror this street. (A borrowed street HDRI was tried first: it showed as bright flat blobs in the puddles.)
+- **Lamp highlights.** Every street lamp is also a small sphere light for glossy surfaces only, so wet asphalt and car paint carry long sodium streaks; the lamp map dims them where its light is blocked.
+- **Light cones.** Each lamp throws a soft, slowly drifting cone of light through the haze (one instanced draw). A shot-out lamp loses its cone and its highlight.
+- **Lamp poles** are dark painted steel instead of flat white.
+- **Cars.** The parked passenger cars get clear-coated paint, dark glass and rubber tyres. A patrol car sits at the checkpoint with its light bar still turning (red and blue lights that land in the puddles), and a taxi is abandoned against the far kerb (Comrade1280's Generic Civil Service Vehicles, CC BY 4.0).
+- **Checkpoint.** A Poly Haven work light on its generator throws a cold white beam across Hollis, with crates and tyres (all CC0).
+- **Buildings.** The brick, plaster and concrete scans get their ambientCG normal maps (relief under the lamps), and every wall darkens toward the street like real contact shadow.
+- **Bullet holes.** Rounds that end in the street, in cover or in a building front leave a chipped hole made from an ambientCG concrete photo (160 kept). A round that clears low cover now carries on to the wall behind it instead of flying through the building.
+- **Unchanged:** Low Graphics, phones and tablets (`HIFX` is off there; Level 1 phone textures measured 158 MB before and after). `?sf=0` turns the look off on PC to compare.
+- **Measured** (headless Edge, RTX 4060, 1920x1080, muted): Stop 1 drew in 6.7 ms before and 7.9 ms after (60 fps budget 16.7 ms); about 17 MB more textures; hit check 263 of 263 head rays scored head, none above. No page errors.
+- **Not in this frame:** KTX2 textures (no encoder on this laptop; nothing new loads on phones), N8AO ambient occlusion and godrays (the light cones stand in for shafts), recorded night ambience, and the Kenney Road Block and Quaternius Zombie Apocalypse kits (their sites need a person to click Download).
+
 ## 0.9.0 (Dec 20, 2026) Horde Night
 Jacob liked Major Invasion's Horde Night "better in the FPS format", so it comes to Hollis Street as an on-rails mode (his Option 2). Only the horde idea comes over: no Major Invasion mechanics until Jacob says which ones he doesn't like. The code reached live early, inside 0.8.2 and the 0.8.1 stamp (a shared working copy); this entry is the release.
 - **The mode.** Horde Night is its own button on the title screen, not a story level. Ride in to Hollis & 9th, get 10 s to get ready with a shotgun crate in the street, then hold the crossroads through six waves. Each wave comes down one street (north, east, west, back up Hollis, north, east) and grows: 60, 90, 120 plus runners, 150, 190, 240. Heavy gun crates come between waves. It ends on the score ("Night Survived"), and continues work as in the levels.

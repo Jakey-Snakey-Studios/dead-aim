@@ -1,9 +1,10 @@
 // The level: Hollis & 9th, a night crossroads. Static props are merged per material at load (bake);
 // collision is a list of rotated boxes plus a 1 m nav grid with a flow field toward the player.
-import { THREE, S, TOUCH, DESK, ARENA, rnd, clamp, PBR, tex, glowTex, load, opt, _v, _m4, CLOCK, shake, later } from './core.js';
+import { THREE, S, TOUCH, DESK, HIFX, ARENA, rnd, clamp, PBR, tex, glowTex, load, opt, _v, _m4, CLOCK, shake, later } from './core.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FX, explosion, flash, carBlast } from './fx.js';
 import { snd } from './audio.js';
+import { streetLook, stepLook } from './look.js';
 
 export const W = { parts: [], boxes: [], cars: [], bars: [], fires: [], lamps: [], spawns: [], props: [], lampP: [], hydP: [], booms: [], dirty: true };
 const STATIC = new THREE.Group(); S.add(STATIC);
@@ -122,9 +123,26 @@ vec3 lnW=inverseTransformDirection(normal,viewMatrix);
 lf*=(0.3+0.7*clamp(lnW.y*0.5+0.5,0.0,1.0))*clamp(1.0-(vLampW.y-4.5)/3.5,0.0,1.0);
 reflectedLight.indirectDiffuse+=diffuseColor.rgb*lf;
 #ifdef STANDARD
-float lwet=pow(1.0-roughnessFactor,6.0);reflectedLight.indirectSpecular+=lf*lwet*max(lnW.y,0.0)*1.2;
+float lwet=pow(1.0-roughnessFactor,6.0);reflectedLight.indirectSpecular+=lf*lwet*max(lnW.y,0.0)*${HIFX ? '0.1' : '1.2'};
 #endif
 }
+` }
+/* 0.13.0 style frame (PC High only): the street lamps also shine as highlights. Each lamp is a small sphere light (radius
+   widens the highlight, Karis' trick), so wet puddles and car paint show the long sodium streaks of a rainy street, and the
+   lamp field above dims them where its light is blocked. One shared uniform array (like lampTex) holds every head. */
+export const LSP = { N: 24, v: [] }; for (let i = 0; i < LSP.N; i++) LSP.v.push(new THREE.Vector4(0, -99, 0, 0));
+if (HIFX) { const u = { value: LSP.v }; for (const k of ['standard', 'physical']) if (THREE.ShaderLib[k]) THREE.ShaderLib[k].uniforms.lampSp = u;
+  const C = THREE.ShaderChunk; C.lights_pars_begin = 'uniform vec4 lampSp[' + LSP.N + '];\n' + C.lights_pars_begin;
+  C.lights_fragment_end += `
+#ifdef STANDARD
+{vec3 lnS=inverseTransformDirection(normal,viewMatrix),Vw=normalize(cameraPosition-vLampW);
+float wao=mix(1.0,0.42+0.58*smoothstep(0.0,1.6,vLampW.y),(1.0-abs(lnS.y))*step(vLampW.y,1.6));reflectedLight.directDiffuse*=wao;reflectedLight.indirectDiffuse*=wao;float ra=max(roughnessFactor,0.03);ra*=ra;vec3 acc=vec3(0.0);
+for(int i=0;i<${LSP.N};i++){vec4 L=lampSp[i];if(L.w<=0.0)continue;vec3 Ld=L.xyz-vLampW;float d2=max(dot(Ld,Ld),0.25);vec3 l=Ld*inversesqrt(d2);vec3 h=normalize(l+Vw);
+float nl=max(dot(lnS,l),0.0),nh=max(dot(lnS,h),0.0),a2=min(1.0,ra+0.05*inversesqrt(d2));float en=ra/a2;a2*=a2;float dd=nh*nh*(a2-1.0)+1.0;
+float F=0.04+0.96*pow(1.0-max(dot(h,Vw),0.0),5.0);acc+=L.w*(a2/(3.14159*dd*dd))*en*en*F*nl/d2*smoothstep(900.0,100.0,d2);}
+vec3 lfo=texture2D(lampTex[0],(vLampW.xz+${(-LF.X0).toFixed(1)})/${LF.S.toFixed(1)}).rgb;
+reflectedLight.directSpecular+=acc*vec3(1.0,0.62,0.3)*smoothstep(0.02,0.16,dot(lfo,vec3(0.333)))*smoothstep(0.55,0.12,roughnessFactor);}
+#endif
 ` }
 const SODIUM = [1.0, 0.62, 0.3];
 // the bake: a heightfield of every solid box, then each texel adds the lamps it can see (a short march toward each head).
@@ -171,8 +189,8 @@ gl_FragColor=vec4(vec3(0.04,0.055,0.08)+l*0.045,smoothstep(0.4,0.8,n)*0.08*e);}`
 function streetKit(g) {
   const seen = new Set();
   g.scene.traverse(o => { if (!o.isMesh) return; for (const m of [].concat(o.material)) { if (seen.has(m)) continue; seen.add(m); m.side = THREE.FrontSide; m.vertexColors = false;  /* the kit's COLOR_0 is a shader mask, not paint (it tinted the curbs red) */
-    if (m.name === 'MI_Asphalt') { m.color.setHex(0x8a8e96); m.roughness = 1; grime(m, { cracks: tex('AsphaltDamage001_c', [1, 1], true), wet: true, key: 'kroad', dirt: 0.2 }) }
-    else if (m.name === 'MI_Trim_MetalConcrete') { m.color.setHex(0x8c8984); grime(m, { key: 'ktrim', dirt: 0.5, wet: true }) }
+    if (m.name === 'MI_Asphalt') { m.color.setHex(0x8a8e96); m.roughness = 1; grime(m, { cracks: tex('AsphaltDamage001_c', [1, 1], true), wet: true, key: 'kroad', dirt: 0.2, ...(HIFX ? { wr: 0.14, wd: 0.5, pc: 0.57, dn: tex('Asphalt031_nr'), da: tex('Asphalt031_c', [1, 1], true) } : {}) }); if (HIFX) { m.roughness = 0.62; m.userData.envK = 0.3 } }
+    else if (m.name === 'MI_Trim_MetalConcrete') { m.color.setHex(0x8c8984); grime(m, { key: 'ktrim', dirt: 0.5, wet: true, ...(HIFX ? { wr: 0.12, wd: 0.35 } : {}) }) }
     else if (m.name === 'MI_StreetDecals') { m.color.setHex(0xb0aca2); m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2 }
     else if (m.name === 'MI_Ornaments') m.color.setHex(0x9a9690) } });
   const Y = 0.165, A0 = 12.333, put = (n, x, z, ry) => piece(g, n, x, Y, z, ry, STATIC);
@@ -260,12 +278,12 @@ function fireEscape(gp, X, Z, ry, f0, f1, cast) { if (!DR || !DR.platform_middle
 function downpipe(gp, X, Z, ry, top) { if (!DR || !DR.section) return; const sb = DR.section.b, h = sb.max.y - sb.min.y;
   dp('section', gp, X, Z, ry, 0, 0.35, 0.04, 1, (top - 0.35) / h); dp('outlet', gp, X, Z, ry, 0, 0, 0.02) }
 function shutter(gp, X, Z, ry, graf) { dp(graf ? 'rollershutter_door_graffiti' : 'rollershutter_door', gp, X, Z, ry, 0, 0, 0, 1.65, 1.08) }
-function grime(m, { cracks = null, wet = false, key = 'g', dirt = 0.45, ws = false, joints = 0, wsk = 1, jt = 0.3 } = {}) {
-  m.onBeforeCompile = sh => { sh.uniforms.tNoise = { value: NOISE }; if (cracks) sh.uniforms.tCr = { value: cracks };
+function grime(m, { dn = null, da = null, pc = 0.64, wr = 0.32, wd = 0, cracks = null, wet = false, key = 'g', dirt = 0.45, ws = false, joints = 0, wsk = 1, jt = 0.3 } = {}) {
+  m.onBeforeCompile = sh => { if (dn) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{vec2 dxy=(gDN.xy*2.0-1.0)*0.85*(1.0-pW);normal=normalize(normal+(viewMatrix*vec4(dxy.x,0.0,-dxy.y,0.0)).xyz);}'); sh.uniforms.tNoise = { value: NOISE }; if (cracks) sh.uniforms.tCr = { value: cracks }; if (dn) { sh.uniforms.tDN = { value: dn }; sh.uniforms.tDA = { value: da } }
     sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vGW;\nvoid main() {').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGW=(modelMatrix*vec4(transformed,1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vGW;' + (cracks ? 'uniform sampler2D tCr;' : '') + GN + '\nvoid main() {')
-      .replace('#include <map_fragment>', (ws ? '{vec4 tA=texture2D(map,vGW.xz*' + (0.21 * wsk).toFixed(3) + '),tB2=texture2D(map,vGW.xz*' + (0.053 * wsk).toFixed(3) + '+0.37);diffuseColor*=mix(tA,tB2,0.5);}' : '#include <map_fragment>') + '\nfloat gD=gf(vGW.xz*0.17),gC=gf(vGW.xz*0.05+31.0),gW=gf(vGW.xz*0.07+57.0),pW=smoothstep(0.64,0.7,gW*0.45+gf(vGW.xz*0.31+19.0)*0.55);' + (cracks ? 'diffuseColor.rgb*=mix(1.0,clamp(texture2D(tCr,vGW.xz*0.12).r*1.6,0.55,1.0),smoothstep(0.58,0.78,gC)*0.7);' : '') + 'diffuseColor.rgb*=1.0-smoothstep(0.35,0.85,gD)*' + dirt.toFixed(2) + ';' + (joints ? `{vec2 jp=vGW.xz/${joints.toFixed(2)},jf=abs(fract(jp)-0.5)*2.0;float jn=max(smoothstep(${(1 - 0.12 / joints).toFixed(4)},${(1 - 0.025 / joints).toFixed(4)},jf.x),smoothstep(${(1 - 0.12 / joints).toFixed(4)},${(1 - 0.025 / joints).toFixed(4)},jf.y));float jh=fract(sin(dot(floor(jp),vec2(12.9898,78.233)))*43758.5453);diffuseColor.rgb*=(${(1 - jt * 0.67).toFixed(3)}+${jt.toFixed(3)}*jh)*(1.0-jn*0.5);}` : '') + (wet ? 'diffuseColor.rgb*=mix(vec3(1.0),vec3(0.55,0.58,0.64),pW);' : ''))
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (wet ? 'roughnessFactor=mix(roughnessFactor,0.32,pW);' : '')) };
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vGW;' + (cracks ? 'uniform sampler2D tCr;' : '') + (dn ? 'uniform sampler2D tDN,tDA;' : '') + GN + '\nvoid main() {')
+      .replace('#include <map_fragment>', (ws ? '{vec4 tA=texture2D(map,vGW.xz*' + (0.21 * wsk).toFixed(3) + '),tB2=texture2D(map,vGW.xz*' + (0.053 * wsk).toFixed(3) + '+0.37);diffuseColor*=mix(tA,tB2,0.5);}' : '#include <map_fragment>') + '\nfloat gD=gf(vGW.xz*0.17),gC=gf(vGW.xz*0.05+31.0),gW=gf(vGW.xz*0.07+57.0),pW=smoothstep(' + pc.toFixed(2) + ',' + (pc + 0.06).toFixed(2) + ',gW*0.45+gf(vGW.xz*0.31+19.0)*0.55);' + (cracks ? 'diffuseColor.rgb*=mix(1.0,clamp(texture2D(tCr,vGW.xz*0.12).r*1.6,0.55,1.0),smoothstep(0.58,0.78,gC)*0.7);' : '') + 'diffuseColor.rgb*=1.0-smoothstep(0.35,0.85,gD)*' + dirt.toFixed(2) + ';' + (wd ? 'diffuseColor.rgb*=1.0-pW*' + wd.toFixed(2) + ';' : '') + (dn ? 'vec3 gDN=texture2D(tDN,vGW.xz*0.22).xyz;diffuseColor.rgb*=mix(1.0,texture2D(tDA,vGW.xz*0.22).g*2.1,0.55*(1.0-pW));' : '') + (joints ? `{vec2 jp=vGW.xz/${joints.toFixed(2)},jf=abs(fract(jp)-0.5)*2.0;float jn=max(smoothstep(${(1 - 0.12 / joints).toFixed(4)},${(1 - 0.025 / joints).toFixed(4)},jf.x),smoothstep(${(1 - 0.12 / joints).toFixed(4)},${(1 - 0.025 / joints).toFixed(4)},jf.y));float jh=fract(sin(dot(floor(jp),vec2(12.9898,78.233)))*43758.5453);diffuseColor.rgb*=(${(1 - jt * 0.67).toFixed(3)}+${jt.toFixed(3)}*jh)*(1.0-jn*0.5);}` : '') + (wet ? 'diffuseColor.rgb*=mix(vec3(1.0),vec3(0.55,0.58,0.64),pW);' : ''))
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (dn ? 'roughnessFactor*=mix(0.7,1.3,gDN.b);' : '') + (wet ? 'roughnessFactor=mix(roughnessFactor,' + wr.toFixed(2) + ',pW);' : '')) };
   m.customProgramCacheKey = () => 'grime_' + key;
 }
 // 0.31.0 road paint: worn and chipped in world space (no two stripes wear alike), never a flat slab
@@ -313,7 +331,7 @@ export function lights() {
 }
 export function aimTorch(px, pz, ax, az, on) { const t = W.torch; if (!t) return; const l = Math.hypot(ax, az) || 1;
   t.intensity = on ? 44 : 0; if (W.heroL) W.heroL.position.set(px, 3.2, pz); t.position.set(px + ax / l * 0.5, 2.1, pz + az / l * 0.5); t.target.position.set(px + ax / l * 7, 0, pz + az / l * 7) }
-export function stepWorld(dt, px, pz) {
+export function stepWorld(dt, px, pz) { stepLook(dt);
   if (W.moon) { W.moon.position.set(px - 14, 30, pz + 10); W.moon.target.position.set(px, 0, pz) }
   if (W.mistT) W.mistT.value += dt;
   // fires: flames and smoke rising, flicker, nearest ones lit
@@ -685,6 +703,7 @@ export async function buildLevel() {
   buildBuildings(K); extras(K); clutter(K); dressing();
   bake(STATIC); for (const g of W.fronts) bake(g, 99);
   const L1 = new THREE.Group(); L1.name = 'level-block'; for (const o of S.children.slice()) if (!pre.has(o)) L1.add(o); L1.add(STATIC); S.add(L1);
+  if (HIFX) await streetLook(W, L1);
   regLevel('block', L1, null, { hemi: W.hemi ? W.hemi.intensity : 0.56, moon: W.moon ? W.moon.intensity : 0.8, fog: S.fog.color.getHex(), lamp: null }); LV.cur = 'block';
   return K;
 }
@@ -898,7 +917,7 @@ export function buildBuildings(K) {
   const signM = new THREE.MeshBasicMaterial({ map: signAtlasLive(), toneMapped: false }), signs = [];
   BLD.forEach((b, bi) => {
     const W2 = b.w * BAY, D2 = b.d * BAY, cx = b.x0 + W2 / 2, cz = b.z0 + D2 / 2;
-    const mat = PBR(b.tex, [1, 1], { rough: 0.9, col: 0xffffff }); mat.vertexColors = true; mat.normalMap = null;
+    const mat = PBR(b.tex, [1, 1], { rough: 0.9, col: 0xffffff }); mat.vertexColors = true; if (!HIFX) mat.normalMap = null;
     // 0.32.0: the plaster scan is orange paint peeling off grey render; keep its grain but let each building's own paint colour show,
     // with the bare patches a soft grey instead of a camouflage pattern
     if (b.tex === 'PaintedPlaster013') { mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',

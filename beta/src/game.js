@@ -9,9 +9,11 @@ import { W, LV, useLevel, lightAll, buildLevel, lights, bakeLamps, stepWorld, fl
 import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS } from './actors.js';
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
+import { finishLook, bulletHole } from './look.js';
 
-export const VERSION = '0.12.3';
+export const VERSION = '0.13.0';
 export const CHANGES = [
+  ['0.13.0 Wet Streets (Style Frame, PC High)', 'Stop 1 to Stop 2 of Hollis Street rebuilt as a style frame: a cloudy night sky over the rooftops, a wet street with puddles that mirror the lamps, cars and light bars', 'Every street lamp throws a soft cone of light through the haze and a sodium streak across wet surfaces', 'Parked cars get clear-coated paint and dark glass; a patrol car with its light bar still turning and an abandoned taxi', 'An overrun checkpoint: a work light on its generator, crates and tyres', 'Brick and plaster walls get real surface relief; walls darken where they meet the street', 'Rounds leave bullet holes in the street, cover and building fronts, and no longer fly through a building after clearing low cover', 'PC High only: Low Graphics, phones and tablets are unchanged'],
   ['0.12.2 Fire Escapes', 'Iron fire escapes climb the brick fronts around the block and down the streets, with stairs zigzagging floor to floor and a drop ladder', 'Drainpipes run down the building corners', 'Some closed shops have their roll-down shutters pulled, a few tagged with graffiti'],
   ['0.12.1 Arm\'s Length', 'Horde Night waves now come on from 9 to 22 m instead of 16 to 34 m, so the fight is up close', 'Zombies no longer crowd into the camera and get sliced open: nothing on foot comes nearer than 1.2 m', 'A tighter muzzle flash on every gun', 'A shot horde zombie flashes warm for a moment instead of turning white'],
   ['0.12.0 Close Horde', 'The horde zombies near you are now the full street zombies all the way up to the front row, with real shadows, a white flash and a jolt when you hit them', 'Headshots land on the head you see, even mid-lunge or falling, and a street of 500 stays smooth'],
@@ -330,7 +332,10 @@ function scan(o, d, g, tracerOn) {
   const hits = []; for (const e of EN) { const h = bodyHit(e, o, d); if (h) hits.push(h) } hits.sort((a, b) => a.t - b.t);
   // what stops the round: cover, cars, barrels and walls (2D boxes with a height), else the street
   let stopT = 80, prop = null; const hl = Math.hypot(d.x, d.z);
-  if (hl > 1e-4) { const c = rayCover(o.x, o.z, d.x / hl, d.z / hl, 80, 0.05); if (c) { const tp = c.t / hl, yy = o.y + d.y * tp; if (yy <= c.box.h + 0.05) { stopT = tp; prop = c.box } } }
+  /* 0.13.0: a round that clears low cover (a bench, a barrier) carries on to the wall behind it; it used to fly through the building */
+  if (hl > 1e-4) { const ux = d.x / hl, uz = d.z / hl; let s0 = 0;
+    for (let k = 0; k < 4 && s0 < 80; k++) { const c = rayCover(o.x + ux * s0, o.z + uz * s0, ux, uz, 80 - s0, 0.05); if (!c) break; const s = s0 + c.t, tp = s / hl, yy = o.y + d.y * tp;
+      if (yy <= c.box.h + 0.05) { stopT = tp; prop = c.box; break } s0 = s + 2 * Math.max(c.box.hx, c.box.hz) + 0.05 } }
   if (d.y < 0) { const tg = -o.y / d.y; if (tg < stopT) { stopT = tg; prop = null } }
   // pickups lying on the street: shoot them to take them
   for (const p of PICK) { const tp = (p.x - o.x) * d.x + (0.55 - o.y) * d.y + (p.z - o.z) * d.z; if (tp < 0.5 || tp > stopT + 0.5 || p.t > p.life || (p.kind === 'gun' && GS.w !== 'rifle')) continue;  /* 0.2.1: a heavy gun in hand is never swapped by a stray round */
@@ -343,9 +348,9 @@ function scan(o, d, g, tracerOn) {
     if (h.head && !boss) sparks(o.x + d.x * h.t, h.y, o.z + d.z * h.t, 3, [0.5, 0.05, 0.03], 4) }
   if (left > 0 && stopT < 80) {  // the round reached a surface
     const x = o.x + d.x * stopT, y = o.y + d.y * stopT, z = o.z + d.z * stopT; endT = stopT;
-    if (prop && prop.obj) { hurtProp(prop.obj, g.dmg * 0.8, false, { blast }); sparks(x, y, z, 4, [1, 0.8, 0.45], 6); impact('car', x, z) }
-    else if (prop) { sparks(x, y, z, 3, [0.9, 0.85, 0.7], 5); dust(x, z, -d.x, -d.z); impact('stone', x, z) }
-    else { dust(x, z, -d.x, -d.z); if (Math.random() < 0.4) impact('stone', x, z) }
+    if (prop && prop.obj) { hurtProp(prop.obj, g.dmg * 0.8, false, { blast }); sparks(x, y, z, 4, [1, 0.8, 0.45], 6); impact('car', x, z); if (prop.h > 2.5) bulletHole(W, x, y, z, d.x, d.y, d.z) }  /* tall = a building front, never a car or barrel that moves */
+    else if (prop) { sparks(x, y, z, 3, [0.9, 0.85, 0.7], 5); dust(x, z, -d.x, -d.z); impact('stone', x, z); bulletHole(W, x, y, z, d.x, d.y, d.z) }
+    else { dust(x, z, -d.x, -d.z); if (Math.random() < 0.4) impact('stone', x, z); bulletHole(W, x, y, z, d.x, d.y, d.z) }
   }
   if (tracerOn && Math.random() < 0.55) { const t = Math.min(endT, 60); FX.lines.add({ A: [_mz.x, _mz.y, _mz.z], B: [o.x + d.x * t, o.y + d.y * t, o.z + d.z * t], life: 0.04, w: 0.035, c: [1, 0.85, 0.55], slide: true }) }
   return hitAny;
@@ -671,7 +676,7 @@ $('ver').textContent = 'v' + VERSION; applySet();
   initFX(); lights();
   await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde(), loadFP()]);
   bakeNear();  /* 0.12.0 the near horde bakes from the street zombies, so after the cast is in */
-  unifyWorld(S); bakeLamps(); bakeLamps([0, 0]); lightAll();
+  unifyWorld(S); bakeLamps(); bakeLamps([0, 0]); lightAll(); finishLook();
   { let n = 0; S.traverse(o => { if (o.isMesh && /aircon/i.test(o.name + (o.parent ? o.parent.name : ''))) { o.visible = false; n++ } }); console.log('roof units hidden', n) }  // built for the top-down camera; never seen from the street
   R.shadowMap.autoUpdate = false;  // the moon's shadows redraw every other frame (half the shadow cost; nothing moves far in 33 ms)
   makePlayer(); W.P = P; W.EN = EN; P.c.root.visible = false; buildVM();

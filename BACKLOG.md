@@ -9,6 +9,9 @@ Stage: Vertical Slice   Current version: 0.9.0
 ## P1 (Fix Now)
 
 ## P2 (Jacob Asked)
+- [ ] World upgrade (Jacob, Dec 21, 2026): style frame of Stop 1 to Stop 2 on the test page as 0.13.0 Wet Streets; roll out street-wide and to the other levels once Jacob approves it — Dec 21, 2026
+- [ ] Shot collision: some buildings (the street-edge kit fronts, the laundromat kiosk, the distant canyon buildings) have no shot box, so rounds pass through them and leave no hole — Dec 21, 2026
+- [ ] World upgrade, still open: KTX2 textures, N8AO ambient occlusion, recorded night ambience, Kenney Road Block Kit 2.0 and Quaternius Zombie Apocalypse Kit (need a person to download) — Dec 21, 2026
 - [ ] X-Gunner lightgun check when it arrives: button map (trigger, reload, side buttons), off-screen reload, calibration screen — Dec 20, 2026
 - [ ] Arcade feel: easier and more action (tune after Jacob's first play) — Dec 20, 2026
 

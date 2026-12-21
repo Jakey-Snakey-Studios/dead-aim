@@ -83,6 +83,8 @@ function dequant(g, keepN) { g.scene.traverse(o => { if (o.material) for (const 
    On by default on touch devices; ?gfx=low|high or the title menu's Graphics button (saved as da_gfx) overrides. */
 let GFXQ = Q.get('gfx'); try { GFXQ = GFXQ || localStorage.getItem('da_gfx') } catch (e) {}
 export const LOWGFX = GFXQ ? GFXQ === 'low' : TOUCH;
+/* 0.13.0 style frame: the street look (sky, wet-street reflections, lamp highlights and light cones) on PC High only; ?sf=0 turns it off to compare */
+export const HIFX = DESK && !LOWGFX && Q.get('sf') !== '0';
 const TEXCAP = PHONE ? 256 : 512;  /* phones 256 px (no visible change at an iPhone's draw size), iPads 512 */
 function shrink(g) {
   if (!LOWGFX) return g; const done = new Map();
@@ -101,7 +103,9 @@ export function tex(n, rep = [1, 1], srgb = false) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = TOUCH ? 2 : R.capabilities.getMaxAnisotropy(); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 export function fxTex(p) { const t = TL.load(p); t.colorSpace = THREE.SRGBColorSpace; return t }
-export const PBR = (n, rep, o = {}) => new THREE.MeshStandardMaterial({ map: tex(n + '_c', rep, true), normalMap: null /* no normal maps on any device: they don't read from this camera and cost fill rate */, roughness: o.rough ?? 0.9, metalness: o.metal ?? 0, color: o.col ?? 0xffffff });
+/* 0.13.0: PC High gives the building and pavement scans their ambientCG normal maps (brick relief, plaster cracks under the lamps) */
+const NMAP = new Set(['Bricks105', 'PaintedPlaster013', 'Concrete046']);
+export const PBR = (n, rep, o = {}) => new THREE.MeshStandardMaterial({ map: tex(n + '_c', rep, true), normalMap: HIFX && NMAP.has(n) ? tex(n + '_n', rep, false) : null /* no normal maps on any device: they don't read from this camera and cost fill rate */, roughness: o.rough ?? 0.9, metalness: o.metal ?? 0, color: o.col ?? 0xffffff });
 export const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.3, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c) })();
 
