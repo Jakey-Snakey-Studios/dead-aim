@@ -10,8 +10,9 @@ import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, da
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 
-export const VERSION = '0.12.0';
+export const VERSION = '0.12.1';
 export const CHANGES = [
+  ['0.12.1 Arm\'s Length', 'Horde Night waves now come on from 9 to 22 m instead of 16 to 34 m, so the fight is up close', 'Zombies no longer crowd into the camera and get sliced open: nothing on foot comes nearer than 1.2 m', 'A tighter muzzle flash on every gun', 'A shot horde zombie flashes warm for a moment instead of turning white'],
   ['0.12.0 Close Horde', 'The horde zombies near you are now the full street zombies all the way up to the front row, with real shadows, a white flash and a jolt when you hit them', 'Headshots land on the head you see, even mid-lunge or falling, and a street of 500 stays smooth'],
   ['0.11.0 Downtown', 'Tall brick buildings now line every street past the block, with lit windows and rooms behind the glass, so looking down a street shows a city', 'The buildings around the block are rebuilt in brick with shopfronts, moulded bands, trimmed windows and cornices', 'The storefronts you can blow open still work'],
   ['0.10.0 Real Streets', 'Hollis & 9th is paved with modelled streets: raised curbs with gutters, rounded corners, crosswalks, manholes and storm drains, in place of the flat painted roads', 'Wet, cracked asphalt and worn lane paint to match the night'],
@@ -317,7 +318,7 @@ function fire() {
   if (any) { G.hits++; G.chain++; G.chainT = 2.6; xh('hit') }
   // feel: the recorded shot, flash, light, kick, shake
   if (GS.w === 'rifle') gunshot(false); else heavyShot(GS.w);
-  if (VM.visible) { vmFlash.visible = true; vmFlash.userData.t = 0.045; vmFlash.material.rotation = rnd(0, 6.28); { const f = (Math.random() * 16) | 0; FLASHT.offset.set((f % 4) * 0.25, 0.75 - ((f / 4) | 0) * 0.25) } vmFlash.scale.setScalar(GS.w === 'shotgun' ? 0.42 : GS.w === 'mini' ? 0.2 : 0.26);
+  if (VM.visible) { vmFlash.visible = true; vmFlash.userData.t = 0.045; vmFlash.material.rotation = rnd(0, 6.28); { const f = (Math.random() * 16) | 0; FLASHT.offset.set((f % 4) * 0.25, 0.75 - ((f / 4) | 0) * 0.25) } vmFlash.scale.setScalar((GS.w === 'shotgun' ? 0.24 : GS.w === 'mini' ? 0.12 : 0.15) * rnd(0.85, 1.1));  /* 0.12.1 (Jacob, Review 1: "doesn't look right"): the flash star was a quarter of the screen; now a tight burst on the muzzle */
     const v = VMG[GS.w]; if (v) { v.tip.updateMatrixWorld(true); vmFlash.position.copy(VM.worldToLocal(v.tip.getWorldPosition(_p))) } }
   muzzleLight(_mz.x, _mz.y - 1.6, _mz.z);
   VIEW.kick += g.kick * 0.16; if (g.shake) shake(g.shake);

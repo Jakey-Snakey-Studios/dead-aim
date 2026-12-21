@@ -111,7 +111,7 @@ vFx=aFx;`)
     .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normalize(mix(texelFetch(tNrm,hc0,0).xyz,texelFetch(tNrm,hc1,0).xyz,fr));')
     .replace('#include <begin_vertex>', 'vec3 transformed=mix(texelFetch(tPos,hc0,0).xyz,texelFetch(tPos,hc1,0).xyz,fr);');
   if (colour) sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying float vFx;\nvoid main() {')
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance=mix(totalEmissiveRadiance,vec3(0.9),vFx);');
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(0.42,0.24,0.18)*vFx;');
 }
 
 // one stub body per horde zombie: the AI moves its root like a real rig's. Its head 'bone' reads the baked head track, so the
