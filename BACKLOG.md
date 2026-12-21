@@ -4,6 +4,8 @@ Target device (Jacob, Dec 20, 2026): **PC first.** Build, tune and sign off on t
 
 Stage: Vertical Slice   Current version: 0.9.0
 
+**Paused (Jacob, Dec 20, 2026).** Steel Badge is the lead light gun game and is finished to 1.0 first. This game takes no new features until then; only fixes Jacob reports. When it restarts, it gets the shared cabinet layer from Steel Badge (`steel-badge/docs/cabinet-layer.md`: two players, coin/start, attract mode, high scores, calibration) and a locked 1.0 checklist.
+
 ## P1 (Fix Now)
 
 ## P2 (Jacob Asked)
