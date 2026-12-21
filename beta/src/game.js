@@ -8,10 +8,11 @@ import { LEVELS } from './levels.js';
 import { W, LV, useLevel, lightAll, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, freeOfBld, resetBarrels } from './world.js';
 import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS } from './actors.js';
 import { unifyWorld } from './cast.js';
-import { loadHorde, drawHorde } from './horde.js';
+import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 
-export const VERSION = '0.11.0';
+export const VERSION = '0.12.0';
 export const CHANGES = [
+  ['0.12.0 Close Horde', 'The horde zombies near you are now the full street zombies all the way up to the front row, with real shadows, a white flash and a jolt when you hit them', 'Headshots land on the head you see, even mid-lunge or falling, and a street of 500 stays smooth'],
   ['0.11.0 Downtown', 'Tall brick buildings now line every street past the block, with lit windows and rooms behind the glass, so looking down a street shows a city', 'The buildings around the block are rebuilt in brick with shopfronts, moulded bands, trimmed windows and cornices', 'The storefronts you can blow open still work'],
   ['0.10.0 Real Streets', 'Hollis & 9th is paved with modelled streets: raised curbs with gutters, rounded corners, crosswalks, manholes and storm drains, in place of the flat painted roads', 'Wet, cracked asphalt and worn lane paint to match the night'],
   ['0.9.2 Close Up', 'Horde zombies that get close now turn into the full street zombies, with proper faces and hair, instead of the torn low-detail crowd models', 'The far crowd stays light, so Horde Night runs as smoothly as before'],
@@ -294,7 +295,9 @@ function bodyHit(e, o, d) {
   const cx = o.x + hx * t - e.x, cz = o.z + hz * t - e.z, dd = Math.hypot(cx, cz); if (dd > r) return best;
   const tin = t - Math.sqrt(Math.max(0, r * r - dd * dd) / a), y = o.y + d.y * t; if (y < y0 + 0.05 || y > top + 0.12) return best;
   const body = { e, t: Math.max(0.3, tin), y, head: hb ? false : y > y0 + (top - y0) * 0.8 };
-  return best && best.t <= body.t + 0.4 ? best : body;
+  /* 0.12.0 a ray through the head sphere that is still at head height where it crosses the body's axis is a headshot: the body
+     cylinder is wide (0.65 m for the horde), so its front edge used to win over a head drawn in the middle of it */
+  return best && (best.t <= body.t + 0.4 || y > hy - 0.28) ? best : body;
 }
 function assist(sx, sy) {  // the nearest chest on screen within a small ring of the cursor (bigger in Lightgun Mode)
   const R2 = (SET.lg ? 58 : 38) ** 2; let best = null, bd = R2;
@@ -662,6 +665,7 @@ $('ver').textContent = 'v' + VERSION; applySet();
   S.fog = new THREE.Fog(S.fog.color.getHex(), 16, DESK ? 74 : 62);
   initFX(); lights();
   await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde(), loadFP()]);
+  bakeNear();  /* 0.12.0 the near horde bakes from the street zombies, so after the cast is in */
   unifyWorld(S); bakeLamps(); bakeLamps([0, 0]); lightAll();
   { let n = 0; S.traverse(o => { if (o.isMesh && /aircon/i.test(o.name + (o.parent ? o.parent.name : ''))) { o.visible = false; n++ } }); console.log('roof units hidden', n) }  // built for the top-down camera; never seen from the street
   R.shadowMap.autoUpdate = false;  // the moon's shadows redraw every other frame (half the shadow cost; nothing moves far in 33 ms)
@@ -679,5 +683,5 @@ $('ver').textContent = 'v' + VERSION; applySet();
 
 // ---------- test hook ----------
 setHeadQuery(() => G.lastHS);
-window.__da = { G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, bodyHit, headBone, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, giveHeavy, throwNade, startReload,
+window.__da = { HSTAT, G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, bodyHit, headBone, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, giveHeavy, throwNade, startReload,
   manual(on) { G.manual = on }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight } };

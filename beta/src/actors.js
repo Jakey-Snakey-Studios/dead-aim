@@ -5,6 +5,7 @@ import { TPL, template, rig, play, clipLen, bone, strideTs } from './cast.js';
 import { W, collide, rayCover, los, flowDir, hurtProp } from './world.js';
 import { FX, muzzle, tracer, sparks, hitFX, dust, gibs, brass, explosion, ring, laser, flash } from './fx.js';
 import { snd, gunshot, heavyShot, impact } from './audio.js';
+import { hordeBody, nearReady } from './horde.js';
 // what a bullet hits decides its sound (0.17.0)
 const surf = o => !o ? 'stone' : W.cars.includes(o) ? 'car' : o.type === 'window' ? 'glass' : (W.lampP.includes(o) || W.hydP.includes(o)) ? 'metal' : 'stone';
 
@@ -384,8 +385,9 @@ export function rise(e, dur = 1.7) { const c = e.c, a = c.acts && c.acts.die; if
   const L = a.getClip().duration; a.timeScale = -L / dur; a.time = L; a.play(); c.cur = a; e.state = 'rise'; e.rise = dur; e.face = Math.atan2(P.x - e.x, P.z - e.z); return true }
 export function spawn(type, x, z) {
   type = ZONLY[type] || type;
-  const D = DEF[type], key = D.tpl[(Math.random() * D.tpl.length) | 0], c = D.horde ? { root: new THREE.Object3D(), m: null, mx: null, acts: {}, cur: null, horde: true } : getRig(key);
+  const D = DEF[type], key = D.tpl[(Math.random() * D.tpl.length) | 0], c = D.horde ? hordeBody() : getRig(key);
   const e = { type, D, key, c, x, z, vx: 0, vz: 0, face: Math.atan2(-x, -z), hp: D.hp, max: D.hp, r: D.r, sp: rnd(...D.sp), state: 'move', t: 0, cool: rnd(0.5, 1.5), alive: true, dead: 0, wob: rnd(0, 6), fly: D.fly || 0, flinch: 0, sx: 0, sz: 0, burst: 0, phase: 0 };
+  if (D.horde) c.hb = hordeBody(e).hb;  /* 0.12.0 the baked head track: headshots land on the head that is drawn */
   if (key === 'cop' && type === 'walker') e.sp *= 0.95;
   c.root.position.set(x, e.fly, z); c.root.rotation.set(0, e.face, 0);
   // 0.34.0 (Jacob: "Some zombies weren't animating while walking"): a reused rig still held its clamped death clip, so the walk
@@ -466,6 +468,7 @@ const FRU = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sph
 const HFULL = { h_worker: 'worker', h_officer: 'officer', h_runner: 'runner' }, HBACK = { worker: 'h_worker', officer: 'h_officer', runner: 'h_runner' };
 const PROMO_R = TOUCH ? 7 : 10, PROMO_N = TOUCH ? 14 : 64, _near = [], _ps = new THREE.Sphere(new THREE.Vector3(), 1);
 function promoteNear() {
+  if (nearReady()) return;  /* 0.12.0: the near horde is baked from the full models (horde.js), so no rig swap; this stays as the fallback */
   _near.length = 0;
   for (const e of EN) { if (!e.D.horde || !e.alive || e.state === 'rise') continue; const d = Math.hypot(e.x - P.x, e.z - P.z);
     _ps.center.set(e.x, 1, e.z); const seen = FRU.intersectsSphere(_ps);  /* only bodies in view need the detail */
@@ -483,7 +486,7 @@ function promote(e) { const k = HFULL[e.key], c = getRig(k);
   c.root.position.set(e.x, 0, e.z); c.root.rotation.set(0, e.face, 0);
   if (c.mx) { c.mx.stopAllAction(); c.cur = null; if (e.state === 'wind' && c.acts.attack) play(c, 'attack', { once: true, ts: 1.6, fade: 0 }); else { play(c, 'run', { fade: 0 }) || play(c, 'walk', { fade: 0 }); c.mx.setTime(rnd(0, 1)) } }
   e.c = c; e.key = k; e.promo = true; e.ha = null }
-function demote(e) { freeRig(e.key, e.c); e.key = HBACK[e.key]; e.c = { root: new THREE.Object3D(), m: null, mx: null, acts: {}, cur: null, horde: true };
+function demote(e) { freeRig(e.key, e.c); e.key = HBACK[e.key]; e.c = hordeBody(e);
   e.c.root.position.set(e.x, 0, e.z); e.c.root.rotation.set(0, e.face, 0); e.promo = false; e.ha = null; e.fl = 0; e.flOn = false; e.jolt = 0 }
 export function stepEnemies(dt, sdt) {
   stepBolts(sdt); stepNades(sdt); stepRockets(sdt);
