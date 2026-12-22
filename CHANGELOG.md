@@ -21,6 +21,11 @@ Jacob: "Hollis street needs the enhancements to gameplay we've made to the other
 - **Frame time** (Level 1, 1920x1080, RTX 4060 shared with other sessions, one run each): median 12.5 ms, live 0.13.3 10.9 ms. Both miss the 10 ms target.
 - **Open: a browser tab crash.** On Dec 22, about 5:30 to 5:50, the page crashed (0xC0000005 in the page's process) 7 to 27 s into play in hidden Edge and Chrome, on live 0.13.3 as well as this build. The same tests then passed every time. No driver fault in the Windows log, memory was not full. Cause not found.
 
+## 0.13.4 (Dec 22, 2026) Pointer Fix
+Jacob: "i can't select anything on the main menu because the cursor is hidden".
+- The live game still had the Dec 20 pad kit, which hid the pointer on any screen once a controller or light gun sent a signal; a drifting stick kept it hidden even when the mouse moved. It now has the Dec 21 kit, which hides it only during play. The test page already had it.
+- QA: `tools/qa/pointer.mjs` fakes a drifting controller and checks the pointer on every menu.
+
 ## 0.13.3 (Dec 22, 2026) Phone And iPad
 - **PC.** Windows is always treated as a PC. A touchscreen PC used to fall to the tablet tier and Low Graphics.
 - **iPad.** Model textures 384 px instead of 512: peak graphics memory on Level 1 316 to 240 MB. Phones keep 256 px.

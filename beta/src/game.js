@@ -14,6 +14,7 @@ import { finishLook, bulletHole } from './look.js';
 export const VERSION = '0.14.0';
 export const CHANGES = [
   ['0.14.0 Arcade Pass', 'Zombies read bigger and come at you from much closer', 'One trigger: the rifle reloads by itself when it runs dry, and grenades go off on their own when the street swamps you', 'New hit sparks where every round lands, in place of the white flash. Heads snap, arms swing back and legs buckle where you hit them', 'Keep shooting a falling body: every round jolts it again and scores', 'New muzzle flash on every gun', 'No more red screen when you are hit: the glass cracks at the edge of the screen', 'The Marauder has a weak point that moves as he gets hurt. Hit it while he winds up to break his attack; he calls for help twice', 'Easy mode on the title screen: slower swipes, one attacker at a time, bigger hit areas and longer safety after a hit', 'Fairer fights: nothing swipes from off the screen or before you have had time to see it', 'The camera leans toward the fight, banks into turns and pushes in on the last wave of a stop'],
+  ['0.13.4 Pointer Fix', 'The mouse pointer always shows on the menus, even with a controller or light gun plugged in'],
   ['0.13.3 Phone And iPad', 'Phones and iPads use Low Graphics; a touchscreen PC now gets full PC graphics'],
   ['0.13.2 Steady Glow', 'Lights, laser sights, smoke and spray look the same at any frame rate'],
   ['0.13.1 No Frame Lock', 'No more 60 fps limit: the game runs at your screen\'s refresh rate'],

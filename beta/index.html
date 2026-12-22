@@ -178,7 +178,7 @@ html:not(.touch) #boss{top:calc(max(10px,env(safe-area-inset-top)) + 122px)}html
 <div id="fade"><span id="fadeT"></span></div>
 <div id="pause" class="scr"><div class="panel"><div class="logo" style="font-size:96px">Paused</div><button class="btn r" id="pResume">Resume</button><button class="btn g" id="pRestart">Restart</button><button class="btn g" id="pQuit">Quit To Title</button></div></div>
 <div id="changes"></div><div id="ver"></div>
-<script src="beta/jss-pad.js"></script>
+<script src="beta/jss-pad.js?v=0.14.0"></script>
 <script>
 /* If the host drops a game file (a brief 503), the module never runs and the screen sits on Loading. Retry by reloading, up to 3 times in 2 minutes, then offer a tap to retry. */
 (function(){var K='da-retry',busy=false;function fail(){if(busy||window.__ready)return;busy=true;var s={n:0,t:0};try{s=JSON.parse(sessionStorage.getItem(K))||s}catch(e){}if(Date.now()-s.t>120000)s={n:0,t:Date.now()};s.n++;try{sessionStorage.setItem(K,JSON.stringify(s))}catch(e){}var ld=document.getElementById('ld');if(s.n<=3){if(ld)ld.textContent='Connection Hiccup · Retrying';setTimeout(function(){location.reload()},1500*s.n)}else if(ld){ld.textContent="Couldn't Load · "+(document.documentElement.classList.contains('touch')?'Tap':'Click')+" To Retry";ld.style.cursor='pointer';ld.onclick=function(){try{sessionStorage.removeItem(K)}catch(e){}location.reload()}}}

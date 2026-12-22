@@ -11,8 +11,9 @@ import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { finishLook, bulletHole } from './look.js';
 
-export const VERSION = '0.13.3';
+export const VERSION = '0.13.4';
 export const CHANGES = [
+  ['0.13.4 Pointer Fix', 'The mouse pointer always shows on the menus, even with a controller or light gun plugged in'],
   ['0.13.3 Phone And iPad', 'Phones and iPads use Low Graphics; a touchscreen PC now gets full PC graphics'],
   ['0.13.2 Steady Glow', 'Lights, laser sights, smoke and spray look the same at any frame rate'],
   ['0.13.1 No Frame Lock', 'No more 60 fps limit: the game runs at your screen\'s refresh rate'],
@@ -692,6 +693,9 @@ $('ver').textContent = 'v' + VERSION; applySet();
   setTimeout(() => lvLoad(1).then(() => lvLoad(2)).catch(e => console.warn('level preload', e)), 1500);  /* Rosie's, then the station, load in the background while the title shows */ G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
   if (SHOWCASE) start();
 })().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup · Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
+
+/* 0.13.4 the shared pad kit may hide the pointer only while play runs, never on a menu */
+{ const f = () => window.jssCursor && jssCursor.play && jssCursor.play(document.body.classList.contains('play')); new MutationObserver(f).observe(document.body, { attributes: true, attributeFilter: ['class'] }); f() }
 
 // ---------- test hook ----------
 setHeadQuery(() => G.lastHS);
