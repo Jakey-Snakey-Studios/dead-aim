@@ -1,17 +1,29 @@
 // Dead Aim: an on-rails zombie lightgun shooter on Major Invasion's night block (Hollis & 9th).
 // The camera rides a set route and stops for fights; you aim at the cursor (a lightgun is a mouse) and shoot.
 // Built on Major Invasion's world, zombies, horde, effects and sound; this file is the rail, the gun and the arcade layer.
-import { VMR, THREE, $, S, R, cam, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes } from './core.js';
+import { VMR, THREE, $, S, R, cam, DESK, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, LOWGFX } from './core.js';
 import { loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, sparks, dust, muzzleLight } from './fx.js';
 import { LEVELS } from './levels.js';
 import { W, LV, useLevel, lightAll, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, freeOfBld, resetBarrels } from './world.js';
 import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS } from './actors.js';
 import { unifyWorld } from './cast.js';
-import { loadHorde, drawHorde } from './horde.js';
+import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
+import { finishLook, bulletHole } from './look.js';
 
-export const VERSION = '0.9.0';
+export const VERSION = '0.13.3';
 export const CHANGES = [
+  ['0.13.3 Phone And iPad', 'Phones and iPads use Low Graphics; a touchscreen PC now gets full PC graphics'],
+  ['0.13.2 Steady Glow', 'Lights, laser sights, smoke and spray look the same at any frame rate'],
+  ['0.13.1 No Frame Lock', 'No more 60 fps limit: the game runs at your screen\'s refresh rate'],
+  ['0.13.0 Wet Streets (Style Frame, PC High)', 'Stop 1 to Stop 2 of Hollis Street rebuilt as a style frame: a cloudy night sky over the rooftops, a wet street with puddles that mirror the lamps, cars and light bars', 'Every street lamp throws a soft cone of light through the haze and a sodium streak across wet surfaces', 'Parked cars get clear-coated paint and dark glass; a patrol car with its light bar still turning and an abandoned taxi', 'An overrun checkpoint: a work light on its generator, crates and tyres', 'Brick and plaster walls get real surface relief; walls darken where they meet the street', 'Rounds leave bullet holes in the street, cover and building fronts, and no longer fly through a building after clearing low cover', 'PC High only: Low Graphics, phones and tablets are unchanged'],
+  ['0.12.2 Fire Escapes', 'Iron fire escapes climb the brick fronts around the block and down the streets, with stairs zigzagging floor to floor and a drop ladder', 'Drainpipes run down the building corners', 'Some closed shops have their roll-down shutters pulled, a few tagged with graffiti'],
+  ['0.12.1 Arm\'s Length', 'Horde Night waves now come on from 9 to 22 m instead of 16 to 34 m, so the fight is up close', 'Zombies no longer crowd into the camera and get sliced open: nothing on foot comes nearer than 1.2 m', 'A tighter muzzle flash on every gun', 'A shot horde zombie flashes warm for a moment instead of turning white'],
+  ['0.12.0 Close Horde', 'The horde zombies near you are now the full street zombies all the way up to the front row, with real shadows, a white flash and a jolt when you hit them', 'Headshots land on the head you see, even mid-lunge or falling, and a street of 500 stays smooth'],
+  ['0.11.0 Downtown', 'Tall brick buildings now line every street past the block, with lit windows and rooms behind the glass, so looking down a street shows a city', 'The buildings around the block are rebuilt in brick with shopfronts, moulded bands, trimmed windows and cornices', 'The storefronts you can blow open still work'],
+  ['0.10.0 Real Streets', 'Hollis & 9th is paved with modelled streets: raised curbs with gutters, rounded corners, crosswalks, manholes and storm drains, in place of the flat painted roads', 'Wet, cracked asphalt and worn lane paint to match the night'],
+  ['0.9.2 Close Up', 'Horde zombies that get close now turn into the full street zombies, with proper faces and hair, instead of the torn low-detail crowd models', 'The far crowd stays light, so Horde Night runs as smoothly as before'],
+  ['0.9.1 PC First', 'Built for a PC browser now: on a desktop the game draws at your screen\'s full resolution, with sharper moon shadows, sharper road and wall textures at an angle, and the night haze pushed back so you see further down the street', 'The HUD and menus scale up on 1440p screens instead of shrinking', 'The version number no longer sits on the grenade count during play', 'Phones and iPads keep the settings they had'],
   ['0.9.0 Horde Night', 'A new mode on the title screen: Horde Night. Hold Hollis & 9th through six waves of the horde, each one down a single street, growing from 60 to 240 with runners mixed in', 'Ten seconds to get ready at the start, with a shotgun crate in the street, and heavy gun crates between waves', 'On a gaming PC up to 260 are on the street at once; the count follows your frame rate', 'A zombie pressed right against you that you can\'t hit walks back out in front after 5 seconds'],
   ['0.8.2 Heavy Metal', 'Real first-person heavy guns: a SPAS-12 for the auto shotgun and an M2 Browning for the .50 cal, in place of the old low-poly props', 'All four guns now match: Scar-H rifle, SPAS-12, M2 and M134 minigun'],
   ['0.8.1 The Subway Station', 'Level 3: down the stairs into Hollis St Station. Fight at the turnstiles, hold the platform, and a train pulls in full of them', 'Zombies walk down the street stairs, climb over the turnstiles and benches, pour out of the train doors, and come round the corner of the service passage', 'A new kind of build: the station was laid out and lit in Blender and checked from every angle (and for flickering faces) before it went in the game'],
@@ -138,7 +150,7 @@ window.JSS_PAD = {
 
 // ---------- the view: a first-person camera on the rail, the gun in hand, a torch on the gun ----------
 const EYE = 1.62, VIEW = { x: 0, z: 0, tx: 0, tz: -1, lx: 0, ly: 1.4, lz: -10, bob: 0, kick: 0, fov: 60 };
-function fitFPS() { cam.near = 0.25; cam.far = 66; const a = innerWidth / innerHeight; cam.fov = clamp(56 * (1.78 / Math.max(1.2, a)) ** 0.45, 50, 72); VIEW.fov = cam.fov; cam.updateProjectionMatrix() }
+function fitFPS() { cam.near = 0.25; cam.far = DESK ? 78 : 66; const a = innerWidth / innerHeight; cam.fov = clamp(56 * (1.78 / Math.max(1.2, a)) ** 0.45, 50, 72); VIEW.fov = cam.fov; cam.updateProjectionMatrix() }
 addEventListener('resize', fitFPS); fitFPS();
 const VMP = [0.14, -0.15, -0.2];  // where the held gun sits in front of the eye: close and low, so only the hands and a little forearm show
 const VM = new THREE.Group(), VMH = new THREE.Group(), VMG = {}; let vmSwap = 0, vmFlash = null;
@@ -290,7 +302,9 @@ function bodyHit(e, o, d) {
   const cx = o.x + hx * t - e.x, cz = o.z + hz * t - e.z, dd = Math.hypot(cx, cz); if (dd > r) return best;
   const tin = t - Math.sqrt(Math.max(0, r * r - dd * dd) / a), y = o.y + d.y * t; if (y < y0 + 0.05 || y > top + 0.12) return best;
   const body = { e, t: Math.max(0.3, tin), y, head: hb ? false : y > y0 + (top - y0) * 0.8 };
-  return best && best.t <= body.t + 0.4 ? best : body;
+  /* 0.12.0 a ray through the head sphere that is still at head height where it crosses the body's axis is a headshot: the body
+     cylinder is wide (0.65 m for the horde), so its front edge used to win over a head drawn in the middle of it */
+  return best && (best.t <= body.t + 0.4 || y > hy - 0.28) ? best : body;
 }
 function assist(sx, sy) {  // the nearest chest on screen within a small ring of the cursor (bigger in Lightgun Mode)
   const R2 = (SET.lg ? 58 : 38) ** 2; let best = null, bd = R2;
@@ -310,7 +324,7 @@ function fire() {
   if (any) { G.hits++; G.chain++; G.chainT = 2.6; xh('hit') }
   // feel: the recorded shot, flash, light, kick, shake
   if (GS.w === 'rifle') gunshot(false); else heavyShot(GS.w);
-  if (VM.visible) { vmFlash.visible = true; vmFlash.userData.t = 0.045; vmFlash.material.rotation = rnd(0, 6.28); { const f = (Math.random() * 16) | 0; FLASHT.offset.set((f % 4) * 0.25, 0.75 - ((f / 4) | 0) * 0.25) } vmFlash.scale.setScalar(GS.w === 'shotgun' ? 0.42 : GS.w === 'mini' ? 0.2 : 0.26);
+  if (VM.visible) { vmFlash.visible = true; vmFlash.userData.t = 0.045; vmFlash.material.rotation = rnd(0, 6.28); { const f = (Math.random() * 16) | 0; FLASHT.offset.set((f % 4) * 0.25, 0.75 - ((f / 4) | 0) * 0.25) } vmFlash.scale.setScalar((GS.w === 'shotgun' ? 0.24 : GS.w === 'mini' ? 0.12 : 0.15) * rnd(0.85, 1.1));  /* 0.12.1 (Jacob, Review 1: "doesn't look right"): the flash star was a quarter of the screen; now a tight burst on the muzzle */
     const v = VMG[GS.w]; if (v) { v.tip.updateMatrixWorld(true); vmFlash.position.copy(VM.worldToLocal(v.tip.getWorldPosition(_p))) } }
   muzzleLight(_mz.x, _mz.y - 1.6, _mz.z);
   VIEW.kick += g.kick * 0.16; if (g.shake) shake(g.shake);
@@ -321,7 +335,10 @@ function scan(o, d, g, tracerOn) {
   const hits = []; for (const e of EN) { const h = bodyHit(e, o, d); if (h) hits.push(h) } hits.sort((a, b) => a.t - b.t);
   // what stops the round: cover, cars, barrels and walls (2D boxes with a height), else the street
   let stopT = 80, prop = null; const hl = Math.hypot(d.x, d.z);
-  if (hl > 1e-4) { const c = rayCover(o.x, o.z, d.x / hl, d.z / hl, 80, 0.05); if (c) { const tp = c.t / hl, yy = o.y + d.y * tp; if (yy <= c.box.h + 0.05) { stopT = tp; prop = c.box } } }
+  /* 0.13.0: a round that clears low cover (a bench, a barrier) carries on to the wall behind it; it used to fly through the building */
+  if (hl > 1e-4) { const ux = d.x / hl, uz = d.z / hl; let s0 = 0;
+    for (let k = 0; k < 4 && s0 < 80; k++) { const c = rayCover(o.x + ux * s0, o.z + uz * s0, ux, uz, 80 - s0, 0.05); if (!c) break; const s = s0 + c.t, tp = s / hl, yy = o.y + d.y * tp;
+      if (yy <= c.box.h + 0.05) { stopT = tp; prop = c.box; break } s0 = s + 2 * Math.max(c.box.hx, c.box.hz) + 0.05 } }
   if (d.y < 0) { const tg = -o.y / d.y; if (tg < stopT) { stopT = tg; prop = null } }
   // pickups lying on the street: shoot them to take them
   for (const p of PICK) { const tp = (p.x - o.x) * d.x + (0.55 - o.y) * d.y + (p.z - o.z) * d.z; if (tp < 0.5 || tp > stopT + 0.5 || p.t > p.life || (p.kind === 'gun' && GS.w !== 'rifle')) continue;  /* 0.2.1: a heavy gun in hand is never swapped by a stray round */
@@ -334,9 +351,9 @@ function scan(o, d, g, tracerOn) {
     if (h.head && !boss) sparks(o.x + d.x * h.t, h.y, o.z + d.z * h.t, 3, [0.5, 0.05, 0.03], 4) }
   if (left > 0 && stopT < 80) {  // the round reached a surface
     const x = o.x + d.x * stopT, y = o.y + d.y * stopT, z = o.z + d.z * stopT; endT = stopT;
-    if (prop && prop.obj) { hurtProp(prop.obj, g.dmg * 0.8, false, { blast }); sparks(x, y, z, 4, [1, 0.8, 0.45], 6); impact('car', x, z) }
-    else if (prop) { sparks(x, y, z, 3, [0.9, 0.85, 0.7], 5); dust(x, z, -d.x, -d.z); impact('stone', x, z) }
-    else { dust(x, z, -d.x, -d.z); if (Math.random() < 0.4) impact('stone', x, z) }
+    if (prop && prop.obj) { hurtProp(prop.obj, g.dmg * 0.8, false, { blast }); sparks(x, y, z, 4, [1, 0.8, 0.45], 6); impact('car', x, z); if (prop.h > 2.5) bulletHole(W, x, y, z, d.x, d.y, d.z) }  /* tall = a building front, never a car or barrel that moves */
+    else if (prop) { sparks(x, y, z, 3, [0.9, 0.85, 0.7], 5); dust(x, z, -d.x, -d.z); impact('stone', x, z); bulletHole(W, x, y, z, d.x, d.y, d.z) }
+    else { dust(x, z, -d.x, -d.z); if (Math.random() < 0.4) impact('stone', x, z); bulletHole(W, x, y, z, d.x, d.y, d.z) }
   }
   if (tracerOn && Math.random() < 0.55) { const t = Math.min(endT, 60); FX.lines.add({ A: [_mz.x, _mz.y, _mz.z], B: [o.x + d.x * t, o.y + d.y * t, o.z + d.z * t], life: 0.04, w: 0.035, c: [1, 0.85, 0.55], slide: true }) }
   return hitAny;
@@ -355,7 +372,7 @@ function stepGun(dt) {
   const want = AIM.down || G.botFire;
   if (want && !P.dead && GS.cd <= 0 && GS.rel <= 0 && vmSwap < 0.15) {
     if (GS.w === 'rifle' && GS.mag <= 0) { if (AIM.fresh) snd('click', { vol: 0.6, gap: 0.2 }); startReload() }  // easy mode: an empty trigger pull reloads
-    else { fire(); GS.cd = GUN[GS.w].cd; if (GS.w === 'rifle') GS.mag--; else if (--GS.ammo <= 0) { setGun('rifle'); banner('Rifle', 'Heavy Gun Empty') } hudAmmo() }
+    else { fire(); GS.cd = Math.max(GS.cd, -dt) + Math.ceil(GUN[GS.w].cd * 60 - 0.01) / 60; /* 0.13.1 the fire rate each gun had at 60 fps, kept at any frame rate */ if (GS.w === 'rifle') GS.mag--; else if (--GS.ammo <= 0) { setGun('rifle'); banner('Rifle', 'Heavy Gun Empty') } hudAmmo() }
   }
   AIM.fresh = false;
 }
@@ -591,7 +608,7 @@ function stepBot(dt) {
 // ---------- the frame ----------
 let last = performance.now(), perfT = 0, perfN = 0;
 function tick(rdt, doDraw = true) {
-  CLOCK.f = (CLOCK.f || 0) + 1;
+  CLOCK.f = (CLOCK.f || 0) + 1; CLOCK.k = Math.min(1, rdt * 60); CLOCK.h = Math.min(0.034, rdt * 2.5);
   let dt = Math.min(0.05, rdt); if (CAM.stop > 0) { CAM.stop -= dt; dt *= 0.08 } const sdt = dt * timeScale();
   CLOCK.t += sdt; stepLater(); beginFX();
   if (G.state === 'play') {
@@ -626,9 +643,8 @@ function stepClimb() { const C = W.boxes; for (const e of EN) { if (!e.alive || 
 function stepTitleCam() { const t = CLOCK.t * 0.05; VIEW.x = 2.8 + Math.sin(t) * 0.8; VIEW.z = 31; VIEW.tx = 0; VIEW.tz = -1;
   cam.position.set(VIEW.x, EYE + 0.4, VIEW.z); cam.lookAt(Math.sin(t * 0.7) * 4, 1.6, 0); cam.updateMatrixWorld(); CAM.x = VIEW.x; CAM.z = VIEW.z; VM.visible = false;
   const tch = W.torch; if (tch) tch.visible = false }
-/* 0.8.0 a fixed-clock 60 fps cap (studio rule), so 120-165 Hz screens run the same game and the GPU is not pushed past 60 */
-let nextF = 0;
-function frame(now) { requestAnimationFrame(frame); if (G.manual) return; if (now < nextF - 2) return; nextF = Math.max(nextF + 1000 / 60, now - 1000 / 60); const raw = (now - last) / 1000; last = now; stepPad(raw); if (G.paused) return;
+/* 0.13.1 no frame cap: the game draws at the screen's refresh rate (0.8.0 held it at 60). Everything steps by real time, so speed is the same at any rate */
+function frame(now) { requestAnimationFrame(frame); if (G.manual) return; const raw = (now - last) / 1000; last = now; stepPad(raw); if (G.paused) return;
   const n = Math.min(4, Math.max(1, Math.ceil(raw / (1 / 30) - 0.01))), st = Math.min(raw, 4 / 30) / n; for (let i = 0; i < n; i++) tick(st, i === n - 1);
   if (G.state === 'play') { VM.visible = !SET.lg && !P.dead; perfT += raw; perfN++; if (perfT > 3) { if (perfT / perfN > 1 / 45) lowerRes(); perfT = perfN = 0 } } }
 
@@ -638,6 +654,9 @@ function applySet() { document.documentElement.classList.toggle('lg', SET.lg); d
   try { localStorage.setItem('da_lg', SET.lg ? '1' : '0'); localStorage.setItem('da_xh', SET.xh ? '1' : '0') } catch (e) {} }
 $('bLG').onclick = () => { SET.lg = !SET.lg; SET.xh = !SET.lg; applySet() };
 $('bXH').onclick = () => { SET.xh = !SET.xh; applySet() };
+/* 0.12.3 Low Graphics: model textures are sized when they load, so switching saves the choice and reloads */
+$('bGFX').textContent = 'Graphics: ' + (LOWGFX ? 'Low' : 'High');
+$('bGFX').onclick = () => { try { localStorage.setItem('da_gfx', LOWGFX ? 'high' : 'low') } catch (e) {} location.reload() };
 $('bPlay').onclick = () => { unlock(); start(0) };
 $('bAgain').onclick = () => start(G.runFrom || 0);
 $('lvRow').innerHTML = LEVELS.map((L, i) => `<button class="btn g" data-lv="${i}">${L.mode ? L.name : 'Level ' + (i + 1) + ' · ' + L.name}</button>`).join('');
@@ -654,14 +673,16 @@ $('ver').textContent = 'v' + VERSION; applySet();
   W.R = R; LOAD.onProg = k => $('ld').textContent = 'Loading ' + Math.round(k * 100) + '%';
   /* 0.2.0 arcade draw distance: a linear night haze from 16 m that closes fully at 62 m, and the camera stops drawing at 66 m.
      Like the old boards, nothing past the haze is drawn at all (looking down Hollis Street cost 17 ms a frame before) */
-  S.fog = new THREE.Fog(S.fog.color.getHex(), 16, 62);
+  /* 0.7.0 PC first: the desktop haze closes at 74 m and the camera draws to 78 m (touch keeps 62 and 66) */
+  S.fog = new THREE.Fog(S.fog.color.getHex(), 16, DESK ? 74 : 62);
   initFX(); lights();
   await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde(), loadFP()]);
-  unifyWorld(S); bakeLamps(); bakeLamps([0, 0]); lightAll();
+  bakeNear();  /* 0.12.0 the near horde bakes from the street zombies, so after the cast is in */
+  unifyWorld(S); bakeLamps(); bakeLamps([0, 0]); lightAll(); finishLook();
   { let n = 0; S.traverse(o => { if (o.isMesh && /aircon/i.test(o.name + (o.parent ? o.parent.name : ''))) { o.visible = false; n++ } }); console.log('roof units hidden', n) }  // built for the top-down camera; never seen from the street
   R.shadowMap.autoUpdate = false;  // the moon's shadows redraw every other frame (half the shadow cost; nothing moves far in 33 ms)
   makePlayer(); W.P = P; W.EN = EN; P.c.root.visible = false; buildVM();
-  warmPools({ worker: 11, officer: 11, cop: 9, runner: 12, boss: 1 });
+  warmPools({ worker: 33, officer: 33, cop: 9, runner: 34, boss: 1 });  /* 0.9.2: +22 each for horde zombies swapped to full rigs up close */
   dropGun(0, -60); explosion(0, -60, 0.1, { loud: false });
   for (const v of Object.values(VMG)) v.g.visible = true; vmFlash.visible = true;
   cam.position.set(2.8, EYE, 30); cam.lookAt(0, 1.4, 0); cam.updateMatrixWorld();
@@ -674,5 +695,5 @@ $('ver').textContent = 'v' + VERSION; applySet();
 
 // ---------- test hook ----------
 setHeadQuery(() => G.lastHS);
-window.__da = { G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, bodyHit, headBone, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, giveHeavy, throwNade, startReload,
+window.__da = { HSTAT, G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, bodyHit, headBone, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, giveHeavy, throwNade, startReload,
   manual(on) { G.manual = on }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight } };

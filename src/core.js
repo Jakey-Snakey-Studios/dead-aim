@@ -8,9 +8,13 @@ export { THREE };
 export const $ = id => document.getElementById(id);
 // ?tier=touch|phone|desktop forces a device tier (testing the iPad budget on a laptop); ?pr= forces the pixel ratio
 const Q = new URLSearchParams(location.search), TIER = Q.get('tier');
-export const TOUCH = TIER ? TIER !== 'desktop' : matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+/* 0.13.3: Windows is always a PC, touchscreen or not. An iPad says it is a Mac, but no Mac has a touchscreen */
+export const TOUCH = TIER ? TIER !== 'desktop' : !/Windows/.test(navigator.userAgent) && (/iPhone|iPad|iPod|Android/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) || (matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches));
 export const PHONE = TIER ? TIER === 'phone' : TOUCH && Math.min(screen.width, screen.height) <= 500;
 export const SHOWCASE = /showcase/.test(location.hash);
+/* 0.7.0 PC first (Jacob, 20 Dec 2026): a desktop browser is the target. DESK gets the high tier (full draw resolution, 2048
+   moon shadows, full anisotropic filtering, a longer haze); touch keeps the iPad budget it had so touch play still runs */
+export const DESK = !TOUCH;
 document.documentElement.classList.toggle('touch', TOUCH);
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -20,7 +24,7 @@ export const ARENA = 40;
 
 // ---------- renderer ----------
 export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH, powerPreference: 'high-performance' });
-export let PR = +Q.get('pr') || Math.min(devicePixelRatio, 1.25); // one sharpness rule for every device
+export let PR = +Q.get('pr') || Math.min(devicePixelRatio, DESK ? 2 : 1.25); // desktop draws at the screen's full resolution (up to 2x); touch keeps 1.25
 const PR_MIN = TOUCH ? 0.85 : 1.0;
 R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
 // One light stack on every device (Dead Man's Hand recipe): AgX tone mapping, exponential fog, PMREM environment,
@@ -51,7 +55,7 @@ addEventListener('resize', fitView); fitView();
 export function lowerRes() { if (PR > PR_MIN) { PR = Math.max(PR_MIN, PR - 0.15); R.setPixelRatio(PR) } }
 
 // ---------- game clock timers (never setTimeout for gameplay) ----------
-export const CLOCK = { t: 0 };
+/* k: this step as a share of a 60 fps frame (1 at 60 or slower); h: life of a glow that is re-added every frame, always two frames long, so it is as bright at 165 fps as at 60 */ export const CLOCK = { t: 0, k: 1, h: 0.034 };
 const LATER = [];
 export const later = (dt, fn) => LATER.push({ at: CLOCK.t + dt, fn });
 export function stepLater() { for (let i = LATER.length - 1; i >= 0; i--) if (LATER[i].at <= CLOCK.t) { const f = LATER[i].fn; LATER.splice(i, 1); f() } }
@@ -73,15 +77,36 @@ function dequant(g, keepN) { g.scene.traverse(o => { if (o.material) for (const 
   if (!o.geometry) return; for (const n of FLOATIFY) { const a = o.geometry.attributes[n]; if (!a || a.array instanceof Float32Array) continue;
   const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * a.itemSize + k] = a.getComponent(i, k);
   o.geometry.setAttribute(n, new THREE.BufferAttribute(f, a.itemSize)) } }); return g }
-export function load(p, keepN = false) { LOAD.req++; prog(); return retry(q => GL.loadAsync(q), p).then(g => { LOAD.done++; prog(); return dequant(g, keepN) }, e => { LOAD.done++; prog(); throw e }) }
+/* 0.12.3 Low Graphics (Jacob, Dec 20, 2026: "low graphics mode to play on iPhone and iPad"; "it won't play on my iPhone").
+   The models' own textures (street kit, cast, props) are 1024-2048 px; on the touch tier they came to about 760 MB of
+   GPU memory at Level 1 (about 1.2 GB with geometry and the JS heap), past what iPhone Safari allows a tab. Low Graphics
+   shrinks every model texture to 512 px on iPads and 256 px on phones before it reaches the GPU.
+   On by default on touch devices; ?gfx=low|high or the title menu's Graphics button (saved as da_gfx) overrides. */
+let GFXQ = Q.get('gfx'); try { GFXQ = GFXQ || localStorage.getItem('da_gfx') } catch (e) {}
+export const LOWGFX = GFXQ ? GFXQ === 'low' : TOUCH;
+/* 0.13.0 style frame: the street look (sky, wet-street reflections, lamp highlights and light cones) on PC High only; ?sf=0 turns it off to compare */
+export const HIFX = DESK && !LOWGFX && Q.get('sf') !== '0';
+const TEXCAP = PHONE ? 256 : 384;  /* phones 256 px (no visible change at an iPhone's draw size), iPads 384 (0.13.3: 512 peaked at 316 MB, the budget is 250) */
+function shrink(g) {
+  if (!LOWGFX) return g; const done = new Map();
+  g.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (!t || !t.isTexture || t.isDataTexture || !t.image) continue;
+    const im = t.image, w = im.width || 0, h = im.height || 0; if (Math.max(w, h) <= TEXCAP) continue;
+    let c = done.get(im); if (!c) { const s = TEXCAP / Math.max(w, h); c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); done.set(im, c) }
+    t.image = c; t.needsUpdate = true } });
+  for (const im of done.keys()) if (im.close) im.close();  /* free the full-size decoded bitmaps now */
+  return g }
+export function load(p, keepN = false) { LOAD.req++; prog(); return retry(q => GL.loadAsync(q), p).then(g => { LOAD.done++; prog(); return shrink(dequant(g, keepN)) }, e => { LOAD.done++; prog(); throw e }) }
 export const opt = (p, keepN) => load(p, keepN).catch(e => { console.warn('optional asset skipped', p, e); return null });
 export function tex(n, rep = [1, 1], srgb = false) {
   LOAD.req++;
   const t = TL.load('assets/tex/' + (TOUCH ? 's/' : '') + n + '.webp', () => { LOAD.done++; prog() }, undefined, () => { LOAD.done++; prog() });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = TOUCH ? 2 : 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = TOUCH ? 2 : R.capabilities.getMaxAnisotropy(); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 export function fxTex(p) { const t = TL.load(p); t.colorSpace = THREE.SRGBColorSpace; return t }
-export const PBR = (n, rep, o = {}) => new THREE.MeshStandardMaterial({ map: tex(n + '_c', rep, true), normalMap: null /* no normal maps on any device: they don't read from this camera and cost fill rate */, roughness: o.rough ?? 0.9, metalness: o.metal ?? 0, color: o.col ?? 0xffffff });
+/* 0.13.0: PC High gives the building and pavement scans their ambientCG normal maps (brick relief, plaster cracks under the lamps) */
+const NMAP = new Set(['Bricks105', 'PaintedPlaster013', 'Concrete046']);
+export const PBR = (n, rep, o = {}) => new THREE.MeshStandardMaterial({ map: tex(n + '_c', rep, true), normalMap: HIFX && NMAP.has(n) ? tex(n + '_n', rep, false) : null /* no normal maps on any device: they don't read from this camera and cost fill rate */, roughness: o.rough ?? 0.9, metalness: o.metal ?? 0, color: o.col ?? 0xffffff });
 export const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.3, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c) })();
 

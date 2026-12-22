@@ -2,12 +2,12 @@
 
 Target device (Jacob, Dec 20, 2026): **PC first.** Build, tune and sign off on the RTX laptop in a desktop browser (1920x1080, mouse and keyboard, controller where the game has one, 60 fps cap). The iPad mini is no longer the target or the release gate: keep touch play working where it exists, but never trade PC quality for it. Only Scrap Dome stays iPad mini first.
 
-Stage: Vertical Slice   Current version: 0.9.0
+Stage: Vertical Slice   Current version: 0.13.3
 
 **Paused (Jacob, Dec 20, 2026).** Steel Badge is the lead light gun game and is finished to 1.0 first. This game takes no new features until then; only fixes Jacob reports. When it restarts, it gets the shared cabinet layer from Steel Badge (`steel-badge/docs/cabinet-layer.md`: two players, coin/start, attract mode, high scores, calibration) and a locked 1.0 checklist.
 
 ## P1 (Fix Now)
-- [ ] 0.13.3 phone and iPad memory fix is on the test page: Jacob to try it on his phone and iPad, then promote it live — Dec 22, 2026
+- [x] 0.13.3 phone and iPad memory fix: works on Jacob's phone, live. Still to check on a real iPad — Dec 22, 2026
 - [ ] Level 2 (Rosie's Diner) peaks at 271 MB of graphics memory on a phone; the budget is 200 MB — Dec 22, 2026
 
 ## P2 (Jacob Asked)

@@ -1,9 +1,10 @@
 // The level: Hollis & 9th, a night crossroads. Static props are merged per material at load (bake);
 // collision is a list of rotated boxes plus a 1 m nav grid with a flow field toward the player.
-import { THREE, S, TOUCH, ARENA, rnd, clamp, PBR, tex, glowTex, load, opt, _v, _m4, CLOCK, shake, later } from './core.js';
+import { THREE, S, TOUCH, DESK, HIFX, ARENA, rnd, clamp, PBR, tex, glowTex, load, opt, _v, _m4, CLOCK, shake, later } from './core.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FX, explosion, flash, carBlast } from './fx.js';
 import { snd } from './audio.js';
+import { streetLook, stepLook } from './look.js';
 
 export const W = { parts: [], boxes: [], cars: [], bars: [], fires: [], lamps: [], spawns: [], props: [], lampP: [], hydP: [], booms: [], dirty: true };
 const STATIC = new THREE.Group(); S.add(STATIC);
@@ -122,9 +123,26 @@ vec3 lnW=inverseTransformDirection(normal,viewMatrix);
 lf*=(0.3+0.7*clamp(lnW.y*0.5+0.5,0.0,1.0))*clamp(1.0-(vLampW.y-4.5)/3.5,0.0,1.0);
 reflectedLight.indirectDiffuse+=diffuseColor.rgb*lf;
 #ifdef STANDARD
-float lwet=pow(1.0-roughnessFactor,6.0);reflectedLight.indirectSpecular+=lf*lwet*max(lnW.y,0.0)*1.2;
+float lwet=pow(1.0-roughnessFactor,6.0);reflectedLight.indirectSpecular+=lf*lwet*max(lnW.y,0.0)*${HIFX ? '0.1' : '1.2'};
 #endif
 }
+` }
+/* 0.13.0 style frame (PC High only): the street lamps also shine as highlights. Each lamp is a small sphere light (radius
+   widens the highlight, Karis' trick), so wet puddles and car paint show the long sodium streaks of a rainy street, and the
+   lamp field above dims them where its light is blocked. One shared uniform array (like lampTex) holds every head. */
+export const LSP = { N: 24, v: [] }; for (let i = 0; i < LSP.N; i++) LSP.v.push(new THREE.Vector4(0, -99, 0, 0));
+if (HIFX) { const u = { value: LSP.v }; for (const k of ['standard', 'physical']) if (THREE.ShaderLib[k]) THREE.ShaderLib[k].uniforms.lampSp = u;
+  const C = THREE.ShaderChunk; C.lights_pars_begin = 'uniform vec4 lampSp[' + LSP.N + '];\n' + C.lights_pars_begin;
+  C.lights_fragment_end += `
+#ifdef STANDARD
+{vec3 lnS=inverseTransformDirection(normal,viewMatrix),Vw=normalize(cameraPosition-vLampW);
+float wao=mix(1.0,0.42+0.58*smoothstep(0.0,1.6,vLampW.y),(1.0-abs(lnS.y))*step(vLampW.y,1.6));reflectedLight.directDiffuse*=wao;reflectedLight.indirectDiffuse*=wao;float ra=max(roughnessFactor,0.03);ra*=ra;vec3 acc=vec3(0.0);
+for(int i=0;i<${LSP.N};i++){vec4 L=lampSp[i];if(L.w<=0.0)continue;vec3 Ld=L.xyz-vLampW;float d2=max(dot(Ld,Ld),0.25);vec3 l=Ld*inversesqrt(d2);vec3 h=normalize(l+Vw);
+float nl=max(dot(lnS,l),0.0),nh=max(dot(lnS,h),0.0),a2=min(1.0,ra+0.05*inversesqrt(d2));float en=ra/a2;a2*=a2;float dd=nh*nh*(a2-1.0)+1.0;
+float F=0.04+0.96*pow(1.0-max(dot(h,Vw),0.0),5.0);acc+=L.w*(a2/(3.14159*dd*dd))*en*en*F*nl/d2*smoothstep(900.0,100.0,d2);}
+vec3 lfo=texture2D(lampTex[0],(vLampW.xz+${(-LF.X0).toFixed(1)})/${LF.S.toFixed(1)}).rgb;
+reflectedLight.directSpecular+=acc*vec3(1.0,0.62,0.3)*smoothstep(0.02,0.16,dot(lfo,vec3(0.333)))*smoothstep(0.55,0.12,roughnessFactor);}
+#endif
 ` }
 const SODIUM = [1.0, 0.62, 0.3];
 // the bake: a heightfield of every solid box, then each texel adds the lamps it can see (a short march toward each head).
@@ -166,12 +184,106 @@ float e=smoothstep(${(LF.S / 2).toFixed(1)},${(LF.S / 2 - 6).toFixed(1)},max(abs
 gl_FragColor=vec4(vec3(0.04,0.055,0.08)+l*0.045,smoothstep(0.4,0.8,n)*0.08*e);}` });
   const g = new THREE.PlaneGeometry(LF.S, LF.S).rotateX(-Math.PI / 2), o = new THREE.Mesh(g, m); o.position.y = 0.42; o.renderOrder = -1; o.frustumCulled = false; S.add(o); W.mist = o }
 // world-space grime: cracked patches, dark wear and wet puddles that catch the lamps (nothing visibly tiles)
-function grime(m, { cracks = null, wet = false, key = 'g', dirt = 0.45, ws = false, joints = 0, wsk = 1, jt = 0.3 } = {}) {
-  m.onBeforeCompile = sh => { sh.uniforms.tNoise = { value: NOISE }; if (cracks) sh.uniforms.tCr = { value: cracks };
+/* 0.10.0 road kit (assets/kit/downtown_street.glb): darkened and weathered for the night street. The asphalt takes the same
+   wet sheen and world-space cracks as the old roads; the curb and walk trim sheet gets dirt only (it is an atlas, so no world UVs) */
+function streetKit(g) {
+  const seen = new Set();
+  g.scene.traverse(o => { if (!o.isMesh) return; for (const m of [].concat(o.material)) { if (seen.has(m)) continue; seen.add(m); m.side = THREE.FrontSide; m.vertexColors = false;  /* the kit's COLOR_0 is a shader mask, not paint (it tinted the curbs red) */
+    if (m.name === 'MI_Asphalt') { m.color.setHex(0x8a8e96); m.roughness = 1; grime(m, { cracks: tex('AsphaltDamage001_c', [1, 1], true), wet: true, key: 'kroad', dirt: 0.2, ...(HIFX ? { wr: 0.14, wd: 0.5, pc: 0.57, dn: tex('Asphalt031_nr'), da: tex('Asphalt031_c', [1, 1], true) } : {}) }); if (HIFX) { m.roughness = 0.62; m.userData.envK = 0.3 } }
+    else if (m.name === 'MI_Trim_MetalConcrete') { m.color.setHex(0x8c8984); grime(m, { key: 'ktrim', dirt: 0.5, wet: true, ...(HIFX ? { wr: 0.12, wd: 0.35 } : {}) }) }
+    else if (m.name === 'MI_StreetDecals') { m.color.setHex(0xb0aca2); m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2 }
+    else if (m.name === 'MI_Ornaments') m.color.setHex(0x9a9690) } });
+  const Y = 0.165, A0 = 12.333, put = (n, x, z, ry) => piece(g, n, x, Y, z, ry, STATIC);
+  put('Street_4WayIntersection', 0, 0, 0);
+  for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let k = 0; k < (DESK ? 10 : 8); k++) { const u = A0 + 3 + k * 6; put('Street_4Lane', ax * u, az * u, ax ? 0 : Math.PI / 2) }
+  // the kit's road runs carry no lane paint: the worn double yellow and dashed lanes from 0.31.0, from the crosswalks out
+  const white = roadPaint(0xa8a59c, 'w'), yellow = roadPaint(0xa87c26, 'y'), strip = (m, x, z, w, l, r) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, l), m); o.rotation.set(-Math.PI / 2, 0, r); o.position.set(x, 0.022, z); STATIC.add(o) };
+  for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const r = ax ? Math.PI / 2 : 0, at = (u, v) => ax ? [ax * u, v] : [v, az * u], u0 = A0 + 0.4, UE = DESK ? 72 : 60, L = UE - u0;
+    for (const v of [-0.13, 0.13]) strip(yellow, ...at(u0 + L / 2, v), 0.11, L, r);
+    for (let u = u0 + 2; u < UE; u += 9) for (const v of [-RW / 2, RW / 2]) strip(white, ...at(u + 1.5, v), 0.12, 3, r) }
+  // a manhole in each arm's outbound lane and storm drains at the gutters, as on a real crossing
+  for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = (ax + az > 0 ? -1 : 1) * 3;
+    piece(g, 'Prop_ManholeCover', ax * 22 + (az ? v : 0), 0.02, az * 22 + (ax ? v : 0), 0, STATIC);
+    for (const sv of [-1, 1]) piece(g, 'Prop_Drain', ax * 15 + (az ? sv * 5.75 : 0), 0.018, az * 15 + (ax ? sv * 5.75 : 0), 0, STATIC) }
+}
+/* 0.11.0 kit pieces: COLOR_0 is a shader mask in this kit, not paint; drop it (it also kept bake() from merging pieces with others) */
+function kitPrep(g) { if (!g) return g; g.scene.traverse(o => { if (o.isMesh && o.geometry.attributes.color) o.geometry.deleteAttribute('color'); if (o.material) for (const m of [].concat(o.material)) m.vertexColors = false }); return g }
+/* 0.11.0 (Jacob: "buildings next"): the edge-of-block frame built from the Downtown City MegaKit's 2 m wall modules (CC0) instead of
+   the decimated top-down facades: storefronts and a door on the street floor, a moulded band, brick floors of trimmed windows, a
+   cornice. Two styles alternate (red brick over dark metal shopfronts; pale brick over green-trim shopfronts). One window in five
+   is lit (the kit's own room-behind-glass picture made emissive); glass panes are dropped (hundreds of blended draws for a pane
+   you can't see at night). Every third street-floor module is a breakable storefront, as before. */
+let KF = null;
+function kitFaceMats(g) { if (KF) return KF; const lit = [], seen = new Set(); let fake = null;
+  g.scene.traverse(o => { if (!o.isMesh) return; const m = o.material; if (seen.has(m)) return; seen.add(m); if (m.name === 'MI_FakeInterior') fake = m; m.side = THREE.FrontSide });
+  if (fake) for (const c of [0xffb070, 0xa8c8ff]) { const l = fake.clone(); l.emissive = new THREE.Color(c); l.emissiveMap = fake.map; l.emissiveIntensity = 1.1; lit.push(l) }
+  if (fake) fake.color.multiplyScalar(0.35);  /* unlit rooms read dark at night */
+  return KF = { lit } }
+function kitPiece(g, name, x, y, z, ry, gp, litM) { const o = piece(g, name, x, y, z, ry, gp); if (!o) return null;
+  const drop = []; o.traverse(m => { if (!m.isMesh) return; const n = m.material.name; if (n === 'MI_Glass') drop.push(m); else if (litM && n === 'MI_FakeInterior') m.material = litM });
+  for (const m of drop) m.parent.remove(m); return o }
+function kitFace(g, gp, sx, sz, ux, uz, ry, nx, nz, len, floors, k0, red) { const F = kitFaceMats(g), n = Math.floor(len / 2), off = (len - n * 2) / 2, fz = kitFront(g);
+  const S1 = red ? { shop: 'Metal_FirstFloor_Window', wall: 'Metal_FirstFloor_Wall', win: ['Brick_Window_Trim_Single', 'Brick_Window_Trim_Single', 'Brick_Window_Square_Single'], top: 'Cornice_Trim_Center' }
+    : { shop: 'Trim_FirstFloor_Window001', wall: 'Trim_FirstFloor_Wall', win: ['Brick_Window_Square_Single', 'Brick_Window_Trim_Single', 'Brick_Window_Square_Single'], top: 'Cornice_Brick_Center' };
+  for (let i = 0; i < n; i++) { const a = off + i * 2 + 1, x = sx + ux * a, z = sz + uz * a, h = (i * 7 + k0 * 13) % 11;
+    const door = i % 6 === 3, breakable = !door && i % 3 === 1, g0 = breakable ? new THREE.Group() : gp; if (breakable) { S.add(g0); W.fronts.push(g0) }
+    if (door) { kitPiece(g, 'DoorFrame_Trim', x, 0, z, ry, gp); kitPiece(g, 'Door_2', x + ux * 0.5, 0, z + uz * 0.5, ry, gp); kitPiece(g, 'Door_2', x + ux * 0.5, 0, z + uz * 0.5, ry + Math.PI, gp) }
+    else kitPiece(g, h === 5 ? S1.wall : S1.shop, x, 0, z, ry, g0, h % 4 === 1 ? F.lit[0] : null);
+    if (!door && !breakable && (h === 5 || h === 8)) shutter(gp, x + nx * fz, z + nz * fz, ry, (i + k0) % 2);
+    if (breakable) storefront(g0, x - nx * 0.4, z - nz * 0.4, ry, nx, nz);
+    kitPiece(g, 'Brick_Ornament_Horizontal', x, 3, z, ry, gp);
+    for (let f = 1; f <= floors; f++) { const k = (i + f * 2 + k0) % 3, lit = (i * 5 + f * 3 + k0 * 7) % 5 === 0;
+      kitPiece(g, (i + f + k0) % 9 === 4 ? 'Brick_Plain_3' : S1.win[k], x, f * 3, z, ry, gp, lit ? F.lit[(i + f) % 2] : null) }
+    kitPiece(g, S1.top, x, floors * 3 + 3, z, ry, gp) }
+  if (DR) { const ae = off + 2 * (2 + (k0 * 5) % Math.max(1, n - 5)) + 1; fireEscape(gp, sx + ux * ae + nx * fz, sz + uz * ae + nz * fz, ry, 1, floors, true);
+    for (const a of [0.15, len - 0.15]) downpipe(gp, sx + ux * a + nx * fz, sz + uz * a + nz * fz, ry, floors * 3 + 3) } }
+let KFZ = null; /* how far the kit's wall modules stand out from their origin (their street face) */
+function kitFront(g) { if (KFZ !== null) return KFZ; const s = g.scene.getObjectByName('Brick_Window_Square_Single'); if (!s) return KFZ = 0; const o = s.clone(true); o.position.set(0, 0, 0); o.updateMatrixWorld(true); return KFZ = new THREE.Box3().setFromObject(o).max.z }
+/* 0.11.0 the streets beyond the block, desktop only: the kit's three finished buildings (5 to 9 storeys) line every arm from the
+   block's edge into the haze, fronts on the sidewalk, so looking down a street shows a city instead of black boxes and sky.
+   Outside the play area (spawns stay inside 38.5 m), so nothing walks into them; they cast no shadow (outside the moon's box). */
+function canyon(g, gf) { if (!g) return; const F = gf ? kitFaceMats(gf) : { lit: [] }, names = ['Building_Medium_2001', 'Building_Large_2', 'Building_Small_1'];
+  g.scene.traverse(o => { if (!o.isMesh) return; const m = o.material; m.side = THREE.FrontSide; if (m.name === 'MI_FakeInterior_2' && F.lit[0]) o.material = F.lit[0]; else if (m.name === 'MI_FakeInterior_4' && F.lit[1]) o.material = F.lit[1]; else if (/FakeInterior/.test(m.name) && !m.userData.dim) { m.color.multiplyScalar(0.35); m.userData.dim = 1 } });
+  let q = 0;
+  for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const sv of [-1, 1]) { let u = E + 2;
+    while (u < 80) { const name = names[q++ % 3], src = g.scene.getObjectByName(name); if (!src) break;
+      const nx = ax ? 0 : -sv, nz = ax ? -sv : 0, ry = Math.atan2(nx, nz), o = src.clone(true); o.rotation.set(src.rotation.x, src.rotation.y + ry, src.rotation.z); o.position.set(0, 0, 0); o.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(o), wAlong = ax ? b.max.x - b.min.x : b.max.z - b.min.z;
+      const ca = (ax ? (b.min.x + b.max.x) : (b.min.z + b.max.z)) / 2, face = ax ? (sv > 0 ? b.min.z : b.max.z) : (sv > 0 ? b.min.x : b.max.x);
+      const uc = u + wAlong / 2, front = sv * (SW + 0.4);
+      if (ax) o.position.set(ax * uc - ca, 0, front - face); else o.position.set(front - face, 0, az * uc - ca);
+      o.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = true } }); STATIC.add(o);
+      const at = s => ax ? [ax * s, front] : [front, az * s], hb = b.max.y;
+      if (DR && q % 3 === 1 && u < 62) { const [X, Z] = at(uc + wAlong * 0.18 * (q % 2 ? 1 : -1)); fireEscape(STATIC, X, Z, ry, 1, Math.min(6, Math.floor((hb - 3.5) / 3)), false) }
+      if (DR && u < 70) { const [X, Z] = at(u + 0.2); downpipe(STATIC, X, Z, ry, hb - 0.6) }
+      u += wAlong + 0.6 } } }
+/* 0.12.0 street dressing (Poly Haven CC0: modular fire escape, metal gutter, roll-shutter door; assets/kit/downtown_dress.glb).
+   The fire escape ships as a spread-out kit, so it is stacked here: a platform and railing at every floor (3 m), stairs between
+   (squashed from 4 m to the kit's 3 m storey, mirrored each floor for the zigzag), a drop ladder off the lowest platform.
+   Each piece sits in a wrapper so the packer's own node transform is kept; its box gives the wall side (min z) and the base (min y). */
+let DR = null;
+function dressPrep(g) { if (!g) return null; const P = {}; g.scene.updateMatrixWorld(true);
+  for (const o of [...g.scene.children]) { if (!o.name) continue; P[o.name.replace(/^modular_(fire_escape|metal_gutter)_/, '')] = { o, b: new THREE.Box3().setFromObject(o) } }
+  return DR = P }
+/* place piece k: along the wall by ox (box centre), base at height oy, wall side oz out from the plane through (X, Z) */
+function dp(k, gp, X, Z, ry, ox, oy, oz, sx = 1, sy = 1, cast = false) { const p = DR && DR[k]; if (!p) return null; const b = p.b, w = new THREE.Group(), ux = Math.cos(ry), uz = -Math.sin(ry), nx = Math.sin(ry), nz = Math.cos(ry);
+  w.add(p.o.clone(true)); w.scale.set(sx, sy, 1); w.rotation.y = ry;
+  const lx = ox - (b.min.x + b.max.x) / 2 * sx, ly = oy - b.min.y * sy, lz = oz - b.min.z;
+  w.position.set(X + ux * lx + nx * lz, ly, Z + uz * lx + nz * lz); prep(w, cast); gp.add(w); return w }
+function fireEscape(gp, X, Z, ry, f0, f1, cast) { if (!DR || !DR.platform_middle) return; const ph = DR.platform_middle.b.max.y - DR.platform_middle.b.min.y, sh = 3 / (DR.stairs.b.max.y - DR.stairs.b.min.y);
+  for (let f = f0; f <= f1; f++) { const y = f * 3 + 0.05;
+    dp('platform_middle', gp, X, Z, ry, 0, y - ph, 0, 1, 1, cast); dp('railing_middle', gp, X, Z, ry, 0, y, 0, 1, 1, cast);
+    if (f < f1) dp('stairs', gp, X, Z, ry, (f % 2 ? 0.55 : -0.55), y, 0.02, f % 2 ? -1 : 1, sh, cast) }
+  const lb = DR.ladder_bottom; if (lb) dp('ladder_bottom', gp, X, Z, ry, 2.05, f0 * 3 - 1.6, 1.2, 1, 1, cast) }
+function downpipe(gp, X, Z, ry, top) { if (!DR || !DR.section) return; const sb = DR.section.b, h = sb.max.y - sb.min.y;
+  dp('section', gp, X, Z, ry, 0, 0.35, 0.04, 1, (top - 0.35) / h); dp('outlet', gp, X, Z, ry, 0, 0, 0.02) }
+function shutter(gp, X, Z, ry, graf) { dp(graf ? 'rollershutter_door_graffiti' : 'rollershutter_door', gp, X, Z, ry, 0, 0, 0, 1.65, 1.08) }
+function grime(m, { dn = null, da = null, pc = 0.64, wr = 0.32, wd = 0, cracks = null, wet = false, key = 'g', dirt = 0.45, ws = false, joints = 0, wsk = 1, jt = 0.3 } = {}) {
+  m.onBeforeCompile = sh => { if (dn) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{vec2 dxy=(gDN.xy*2.0-1.0)*0.85*(1.0-pW);normal=normalize(normal+(viewMatrix*vec4(dxy.x,0.0,-dxy.y,0.0)).xyz);}'); sh.uniforms.tNoise = { value: NOISE }; if (cracks) sh.uniforms.tCr = { value: cracks }; if (dn) { sh.uniforms.tDN = { value: dn }; sh.uniforms.tDA = { value: da } }
     sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vGW;\nvoid main() {').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGW=(modelMatrix*vec4(transformed,1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vGW;' + (cracks ? 'uniform sampler2D tCr;' : '') + GN + '\nvoid main() {')
-      .replace('#include <map_fragment>', (ws ? '{vec4 tA=texture2D(map,vGW.xz*' + (0.21 * wsk).toFixed(3) + '),tB2=texture2D(map,vGW.xz*' + (0.053 * wsk).toFixed(3) + '+0.37);diffuseColor*=mix(tA,tB2,0.5);}' : '#include <map_fragment>') + '\nfloat gD=gf(vGW.xz*0.17),gC=gf(vGW.xz*0.05+31.0),gW=gf(vGW.xz*0.07+57.0),pW=smoothstep(0.64,0.7,gW*0.45+gf(vGW.xz*0.31+19.0)*0.55);' + (cracks ? 'diffuseColor.rgb*=mix(1.0,clamp(texture2D(tCr,vGW.xz*0.12).r*1.6,0.55,1.0),smoothstep(0.58,0.78,gC)*0.7);' : '') + 'diffuseColor.rgb*=1.0-smoothstep(0.35,0.85,gD)*' + dirt.toFixed(2) + ';' + (joints ? `{vec2 jp=vGW.xz/${joints.toFixed(2)},jf=abs(fract(jp)-0.5)*2.0;float jn=max(smoothstep(${(1 - 0.12 / joints).toFixed(4)},${(1 - 0.025 / joints).toFixed(4)},jf.x),smoothstep(${(1 - 0.12 / joints).toFixed(4)},${(1 - 0.025 / joints).toFixed(4)},jf.y));float jh=fract(sin(dot(floor(jp),vec2(12.9898,78.233)))*43758.5453);diffuseColor.rgb*=(${(1 - jt * 0.67).toFixed(3)}+${jt.toFixed(3)}*jh)*(1.0-jn*0.5);}` : '') + (wet ? 'diffuseColor.rgb*=mix(vec3(1.0),vec3(0.55,0.58,0.64),pW);' : ''))
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (wet ? 'roughnessFactor=mix(roughnessFactor,0.32,pW);' : '')) };
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vGW;' + (cracks ? 'uniform sampler2D tCr;' : '') + (dn ? 'uniform sampler2D tDN,tDA;' : '') + GN + '\nvoid main() {')
+      .replace('#include <map_fragment>', (ws ? '{vec4 tA=texture2D(map,vGW.xz*' + (0.21 * wsk).toFixed(3) + '),tB2=texture2D(map,vGW.xz*' + (0.053 * wsk).toFixed(3) + '+0.37);diffuseColor*=mix(tA,tB2,0.5);}' : '#include <map_fragment>') + '\nfloat gD=gf(vGW.xz*0.17),gC=gf(vGW.xz*0.05+31.0),gW=gf(vGW.xz*0.07+57.0),pW=smoothstep(' + pc.toFixed(2) + ',' + (pc + 0.06).toFixed(2) + ',gW*0.45+gf(vGW.xz*0.31+19.0)*0.55);' + (cracks ? 'diffuseColor.rgb*=mix(1.0,clamp(texture2D(tCr,vGW.xz*0.12).r*1.6,0.55,1.0),smoothstep(0.58,0.78,gC)*0.7);' : '') + 'diffuseColor.rgb*=1.0-smoothstep(0.35,0.85,gD)*' + dirt.toFixed(2) + ';' + (wd ? 'diffuseColor.rgb*=1.0-pW*' + wd.toFixed(2) + ';' : '') + (dn ? 'vec3 gDN=texture2D(tDN,vGW.xz*0.22).xyz;diffuseColor.rgb*=mix(1.0,texture2D(tDA,vGW.xz*0.22).g*2.1,0.55*(1.0-pW));' : '') + (joints ? `{vec2 jp=vGW.xz/${joints.toFixed(2)},jf=abs(fract(jp)-0.5)*2.0;float jn=max(smoothstep(${(1 - 0.12 / joints).toFixed(4)},${(1 - 0.025 / joints).toFixed(4)},jf.x),smoothstep(${(1 - 0.12 / joints).toFixed(4)},${(1 - 0.025 / joints).toFixed(4)},jf.y));float jh=fract(sin(dot(floor(jp),vec2(12.9898,78.233)))*43758.5453);diffuseColor.rgb*=(${(1 - jt * 0.67).toFixed(3)}+${jt.toFixed(3)}*jh)*(1.0-jn*0.5);}` : '') + (wet ? 'diffuseColor.rgb*=mix(vec3(1.0),vec3(0.55,0.58,0.64),pW);' : ''))
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (dn ? 'roughnessFactor*=mix(0.7,1.3,gDN.b);' : '') + (wet ? 'roughnessFactor=mix(roughnessFactor,' + wr.toFixed(2) + ',pW);' : '')) };
   m.customProgramCacheKey = () => 'grime_' + key;
 }
 // 0.31.0 road paint: worn and chipped in world space (no two stripes wear alike), never a flat slab
@@ -206,7 +318,7 @@ export const lightAll = () => S.traverse(o => { if (o.isLight) o.layers.enableAl
 export function lights() {
   W.hemi = new THREE.HemisphereLight(PAL.fill, PAL.ground, 0.56); S.add(W.hemi);
   const moon = new THREE.DirectionalLight(PAL.key, 0.8); moon.position.set(-14, 30, 10);
-  moon.castShadow = true; moon.shadow.mapSize.setScalar(1024); Object.assign(moon.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 }); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.03;
+  moon.castShadow = true; moon.shadow.mapSize.setScalar(DESK ? 2048 : 1024); Object.assign(moon.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 }); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.03;
   S.add(moon, moon.target); W.moon = moon;
   // no image-based lighting: it cost about a third of the frame on iPad-class GPUs and barely reads at night from this camera
   // 0.30.0: a real night. Sky and moon only sketch the block in cold blue; the street lights, fires and torch light it
@@ -219,7 +331,7 @@ export function lights() {
 }
 export function aimTorch(px, pz, ax, az, on) { const t = W.torch; if (!t) return; const l = Math.hypot(ax, az) || 1;
   t.intensity = on ? 44 : 0; if (W.heroL) W.heroL.position.set(px, 3.2, pz); t.position.set(px + ax / l * 0.5, 2.1, pz + az / l * 0.5); t.target.position.set(px + ax / l * 7, 0, pz + az / l * 7) }
-export function stepWorld(dt, px, pz) {
+export function stepWorld(dt, px, pz) { stepLook(dt);
   if (W.moon) { W.moon.position.set(px - 14, 30, pz + 10); W.moon.target.position.set(px, 0, pz) }
   if (W.mistT) W.mistT.value += dt;
   // fires: flames and smoke rising, flicker, nearest ones lit
@@ -232,7 +344,7 @@ export function stepWorld(dt, px, pz) {
   W.fireL.forEach((l, i) => { const f = near[i]; if (!f) return; l.position.set(f.x, f.y + 1, f.z); l.intensity = (TOUCH ? 7 : 10) * f.s * (0.8 + 0.2 * Math.sin(f.t * 9) * Math.sin(f.t * 5.3)) });
   if (W.creepT) W.creepT.value += dt;
   if (W.beacons) { const ph = (CLOCK.t * 2.2) % 1, red = ph < 0.5, on = (ph % 0.5) < 0.32; if (on) for (const [bx2, bz2] of W.beacons) { if (Math.hypot(bx2 - px, bz2 - pz) > 34) continue; const c = red ? [1, 0.15, 0.1] : [0.2, 0.4, 1];
-    FX.glow.add({ x: bx2, y: 2.1, z: bz2, life: 0.034, s0: 1.4, c, a0: 0.9, a1: 0.9 }); FX.glow.add({ x: bx2, y: 0.15, z: bz2, life: 0.034, s0: 7, c, a0: 0.22, a1: 0.22 }) } }
+    FX.glow.add({ x: bx2, y: 2.1, z: bz2, life: CLOCK.h, s0: 1.4, c, a0: 0.9, a1: 0.9 }); FX.glow.add({ x: bx2, y: 0.15, z: bz2, life: CLOCK.h, s0: 7, c, a0: 0.22, a1: 0.22 }) } }
   // burning wrecks burn hard for a while, then settle to a smoulder
   for (const f of W.fires) if (f.cool > 0) { f.cool -= dt; if (f.cool <= 0) { f.s = 0.5; f.emb = 0 } }
   stepCars(dt, px, pz);
@@ -299,7 +411,7 @@ function vig() { const v = document.getElementById('vig'); if (!v) return; v.sty
 function stepCars(dt, px, pz) {
   for (const c of W.cars) {
     if (c.jolt > 0) { c.jolt = Math.max(0, c.jolt - dt * 0.5); c.o.rotation.z = Math.sin(CLOCK.t * 55) * c.jolt * (c.dead ? 0 : 1) + (c.rz || 0) }
-    if (c.fuse > 0) { c.fuse -= dt; if (Math.random() < 0.5) { const [fx, fz] = carFront(c); FX.fire.add({ x: fx + rnd(-.4, .4), y: 1, z: fz + rnd(-.4, .4), vy: rnd(3, 5), vx: rnd(-.5, .5), vz: rnd(-.5, .5), life: rnd(0.3, 0.5), s0: rnd(1, 1.6), s1: 0.4, c: [1, 0.8, 0.5], a0: 1, a1: 0 }) } if (c.fuse <= 0) boomCar(c); continue }
+    if (c.fuse > 0) { c.fuse -= dt; if (Math.random() < dt * 30) { const [fx, fz] = carFront(c); FX.fire.add({ x: fx + rnd(-.4, .4), y: 1, z: fz + rnd(-.4, .4), vy: rnd(3, 5), vx: rnd(-.5, .5), vz: rnd(-.5, .5), life: rnd(0.3, 0.5), s0: rnd(1, 1.6), s1: 0.4, c: [1, 0.8, 0.5], a0: 1, a1: 0 }) } if (c.fuse <= 0) boomCar(c); continue }
     if (!c.dead && c.stage === 2) { c.hp -= dt * 22; if (c.hp <= 0) damageCar(c, 1, c.hooks) }
     if (!c.dead && c.stage >= 1) { c.acc = (c.acc || 0) + dt; if (c.acc > (TOUCH ? 0.14 : 0.08)) { c.acc = 0; if (Math.hypot(c.x - px, c.z - pz) > 40) continue; const [fx, fz] = carFront(c, 0.3), dk = c.stage === 2;
       (dk ? FX.smoke : FX.puff).add({ x: fx + rnd(-.3, .3), y: 1.1, z: fz + rnd(-.3, .3), vx: rnd(-.2, .3), vy: rnd(1, 1.8), vz: rnd(-.3, .2), life: rnd(2, 3), s0: 0.9, s1: dk ? 3.6 : 3.4, c: dk ? [0.2, 0.19, 0.18] : [0.72, 0.71, 0.69], a0: dk ? 0.6 : 0.5, a1: 0, fade: 0.06, vr: rnd(-.4, .4) }) } }
@@ -391,7 +503,7 @@ export function stepProps(dt) {
   for (const p of W.lampP) if (p.fall > 0 && p.fall < 1) { p.fall = Math.min(1, p.fall + dt * (0.6 + p.fall * 3)); const a = p.fall * p.fall * 1.45;
     const q = new THREE.Quaternion().setFromAxisAngle(_v.set(Math.cos(p.dir), 0, -Math.sin(p.dir)), a).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.ry));
     W.lampK.set(p.i, _m4.compose(new THREE.Vector3(p.x, 0.18, p.z), q, new THREE.Vector3(1, 1, 1))); if (p.fall >= 1) { dustCloud(p.x + Math.sin(p.dir) * 3, p.z + Math.cos(p.dir) * 3, 4, 1); FX.chunks && burst(p.x + Math.sin(p.dir) * 4, p.z + Math.cos(p.dir) * 4, 3, METAL, 0.14, 0.5); snd('crumble', { vol: 0.35, x: p.x, z: p.z }) } }
-  for (const p of W.hydP) if (p.spray > 0) { p.spray -= dt; for (let k = 0; k < (TOUCH ? 1 : 2); k++) FX.puff.add({ x: p.x, y: 0.5, z: p.z, vx: rnd(-1, 1), vy: rnd(6, 8) * Math.min(1, p.spray / 3 + 0.3), vz: rnd(-1, 1), life: rnd(0.8, 1.2), s0: 0.25, s1: 0.9, c: [0.75, 0.85, 0.95], a0: 0.75, a1: 0, grav: 9 }); if (Math.random() < dt * 3) FX.blood.add(p.x + rnd(-1.5, 1.5), p.z + rnd(-1.5, 1.5), rnd(1, 2), rnd(0, 6), 1, new THREE.Color(0x0a1420)) }
+  for (const p of W.hydP) if (p.spray > 0) { p.spray -= dt; for (let k = 0; k < (TOUCH ? 1 : 2); k++) if (Math.random() < CLOCK.k) FX.puff.add({ x: p.x, y: 0.5, z: p.z, vx: rnd(-1, 1), vy: rnd(6, 8) * Math.min(1, p.spray / 3 + 0.3), vz: rnd(-1, 1), life: rnd(0.8, 1.2), s0: 0.25, s1: 0.9, c: [0.75, 0.85, 0.95], a0: 0.75, a1: 0, grav: 9 }); if (Math.random() < dt * 3) FX.blood.add(p.x + rnd(-1.5, 1.5), p.z + rnd(-1.5, 1.5), rnd(1, 2), rnd(0, 6), 1, new THREE.Color(0x0a1420)) }
 }
 // a blast: damage every destructible in range, scaled by distance
 export function blastProps(x, z, r, dmg, hooks, skip) {
@@ -407,7 +519,7 @@ export async function buildLevel() {
   await Promise.all([...Object.entries(KN).map(([k, n]) => load(O(n)).then(g => K[k] = g)),
     // 0.27.0: the alien drop ship and the sci-fi tanks are gone; real city wrecks from the Fleet library (CC BY 4.0, optimized to 512 px WebP + Draco)
     ...[['bus', 'v_bus'], ['armored', 'v_armored'], ['ambulance', 'v_ambulance'], ['police', 'v_police']].map(([k, n]) => opt(X(n)).then(g => K[k] = g)),
-    opt('assets/kit/barrier.glb').then(g => K.sand = g), opt('assets/kit/hydrant.glb').then(g => K.hyd = g),
+    opt('assets/kit/barrier.glb').then(g => K.sand = g), opt('assets/kit/downtown_street.glb', DESK).then(g => K.street = kitPrep(g)), opt('assets/kit/downtown_facade.glb', DESK).then(g => K.dtf = kitPrep(g)), DESK ? opt('assets/kit/downtown_bldg.glb', true).then(g => K.dtb = kitPrep(g)) : null, DESK ? opt('assets/kit/downtown_dress.glb', true).then(dressPrep) : null, opt('assets/kit/hydrant.glb').then(g => K.hyd = g),
     // the shared Meshy street kit (real-world size, base on the ground): lights, furniture, parked cars (0.14.0)
     ...['streetlight', 'bench', 'busshelter', 'trashbin', 'cone', 'barrel'].map(n => load('assets/kit/' + n + '.glb').then(g => K[n] = g)),
     // 0.18.0: Poly Haven street clutter (CC0), slimmed to a few hundred triangles and 256 px textures (assets/ph)
@@ -425,30 +537,37 @@ export async function buildLevel() {
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vWP;uniform sampler2D tB,tG;' + GN + '\nvoid main() {').replace('#include <map_fragment>', `vec2 wuv=vWP.xz;vec4 ca=texture2D(map,wuv*0.2);vec4 cb=texture2D(tB,wuv*0.33);diffuseColor*=mix(ca,cb,smoothstep(0.45,0.65,gf(wuv*0.07))*0.85);float wd=smoothstep(0.56,0.74,gf(wuv*0.09+7.0)*0.55+gf(wuv*0.7+3.0)*0.45);diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(tG,wuv*0.45).rgb*vec3(0.62,0.66,0.5),wd*0.55);`) };
   gm.customProgramCacheKey = () => 'ground'; if (gm.normalMap) gm.normalMap.repeat.set(40, 40);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), gm); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.userData.dyn = true; ground.renderOrder = 2; S.add(ground); // drawn after the roads and walks on top of it, so the depth test skips the hidden ground (overdraw)
-  const roadM = PBR('Asphalt031', [1, 1], { rough: 0.62, col: 0x7c8088 }); grime(roadM, { cracks: tex('AsphaltDamage001_c', [1, 1], true), wet: true, key: 'road', ws: true, dirt: 0.16 });
-  // one plane per street piece (the crossing used to be covered twice: dark seams where the two planes fought)
-  for (const [w, d, x, z] of [[120, 2 * RW, 0, 0], [2 * RW, 60 - RW, 0, (60 + RW) / 2], [2 * RW, 60 - RW, 0, -(60 + RW) / 2]]) { const r = new THREE.Mesh(new THREE.PlaneGeometry(w, d), roadM); r.rotation.x = -Math.PI / 2; r.position.set(x, 0.012, z); r.receiveShadow = true; STATIC.add(r) }
-  roadM.polygonOffset = true; roadM.polygonOffsetFactor = -1;
-  // 0.31.0 markings, US style: double yellow centre line, dashed white lanes, stop lines, zebra crossings (all worn paint)
-  const white = roadPaint(0xa8a59c, 'w'), yellow = roadPaint(0xa87c26, 'y'), strip = (m, x, z, w, l, r) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, l), m); o.rotation.set(-Math.PI / 2, 0, r); o.position.set(x, 0.02, z); STATIC.add(o) };
-  for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const r = ax ? Math.PI / 2 : 0, at = (u, v) => ax ? [ax * u, v] : [v, az * u]; // u: out along the arm, v: across it
-    const u0 = SW + 2.2, u1 = 60, L = u1 - u0;
-    for (const v of [-0.13, 0.13]) strip(yellow, ...at(u0 + L / 2, v), 0.11, L, r);
-    for (let u = u0 + 1; u < u1; u += 9) for (const v of [-RW / 2, RW / 2]) strip(white, ...at(u + 1.5, v), 0.12, 3, r);
-    const sv = ax + az > 0 ? 1 : -1; strip(white, ...at(SW + 1.85, sv * (RW / 2 + 0.05)), RW - 0.6, 0.45, r); // stop line across the inbound lanes
-    for (let k = -4; k <= 4; k++) strip(white, ...at(SW, k * 1.22), 0.5, 2.8, r) }
-  // 0.31.0 sidewalks: poured concrete in 1.5 m slabs with scored joints (the paving texture read as a tiny mosaic from this camera),
-  // a granite-grey curb flush with the walk, and a concrete gutter strip along the road edge that holds the rain
-  const walk = PBR('Concrete046', [1, 1], { rough: 0.8, col: 0x6c6862 }); grime(walk, { key: 'walk', dirt: 0.6, ws: true, joints: 1.5, wet: true });
-  const curbM = PBR('Concrete046', [1, 1], { col: 0x86827b, rough: 0.75 }); grime(curbM, { key: 'curb', dirt: 0.3, ws: true });
-  const gutM = PBR('Concrete046', [1, 1], { col: 0x5e5b56, rough: 0.6 }); grime(gutM, { key: 'gutter', dirt: 0.6, ws: true, wet: true, joints: 1.5 }); gutM.polygonOffset = true; gutM.polygonOffsetFactor = -2;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const L = E - RW;
-    /* 0.6.2: the slab starts behind the kerb (it used to share the kerb's road face, which flickered at eye level) */
-    for (const along of ['x', 'z']) { const WW = SW - RW - 0.3, g = new THREE.BoxGeometry(along === 'x' ? L : WW, 0.14, along === 'x' ? WW : L - 0.3);
-      const m = new THREE.Mesh(g, walk); if (along === 'x') m.position.set(sx * (RW + L / 2), 0.07, sz * (RW + 0.3 + WW / 2)); else m.position.set(sx * (RW + 0.3 + WW / 2), 0.07, sz * (RW + 0.3 + (L - 0.3) / 2)); STATIC.add(m);
-      /* 0.6.2: the z-arm kerb starts where the x-arm kerb ends (the two overlapped in the corner and flickered) */
-      const c = new THREE.Mesh(new THREE.BoxGeometry(along === 'x' ? L : 0.3, 0.16, along === 'x' ? 0.3 : L - 0.3), curbM); if (along === 'x') c.position.set(sx * (RW + L / 2), 0.08, sz * (RW + 0.15)); else c.position.set(sx * (RW + 0.15), 0.08, sz * (RW + 0.3 + (L - 0.3) / 2)); STATIC.add(c);
-      const gt = new THREE.Mesh(new THREE.PlaneGeometry(along === 'x' ? L : 0.5, along === 'x' ? 0.5 : L), gutM); gt.rotation.x = -Math.PI / 2; if (along === 'x') gt.position.set(sx * (RW + L / 2), 0.03, sz * (RW - 0.25)); else gt.position.set(sx * (RW - 0.25), 0.03, sz * (RW + L / 2));  /* 0.6.2: 3 cm up (was 0.4 cm over the road: it flickered) */ gt.receiveShadow = true; STATIC.add(gt) } }
+  /* 0.10.0 (Jacob, Dec 20, 2026: "I want to do way better on the environment now that it's an fps"): the streets are the Quaternius
+     Downtown City MegaKit's modelled pieces (CC0): a 4-way intersection with crosswalks, 4-lane road runs with lane paint, raised
+     sidewalks with real curbs and gutters, manholes and drains. Same layout as before (12 m road, 3 m walks), set 16.5 cm up so the
+     asphalt sits 1.5 cm over the ground. The old flat road planes, painted strips and box curbs stay as the fallback if it fails. */
+  if (K.dtb) canyon(K.dtb, K.dtf);
+  if (K.street) streetKit(K.street); else {
+    const roadM = PBR('Asphalt031', [1, 1], { rough: 0.62, col: 0x7c8088 }); grime(roadM, { cracks: tex('AsphaltDamage001_c', [1, 1], true), wet: true, key: 'road', ws: true, dirt: 0.16 });
+    // one plane per street piece (the crossing used to be covered twice: dark seams where the two planes fought)
+    for (const [w, d, x, z] of [[120, 2 * RW, 0, 0], [2 * RW, 60 - RW, 0, (60 + RW) / 2], [2 * RW, 60 - RW, 0, -(60 + RW) / 2]]) { const r = new THREE.Mesh(new THREE.PlaneGeometry(w, d), roadM); r.rotation.x = -Math.PI / 2; r.position.set(x, 0.012, z); r.receiveShadow = true; STATIC.add(r) }
+    roadM.polygonOffset = true; roadM.polygonOffsetFactor = -1;
+    // 0.31.0 markings, US style: double yellow centre line, dashed white lanes, stop lines, zebra crossings (all worn paint)
+    const white = roadPaint(0xa8a59c, 'w'), yellow = roadPaint(0xa87c26, 'y'), strip = (m, x, z, w, l, r) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, l), m); o.rotation.set(-Math.PI / 2, 0, r); o.position.set(x, 0.02, z); STATIC.add(o) };
+    for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const r = ax ? Math.PI / 2 : 0, at = (u, v) => ax ? [ax * u, v] : [v, az * u]; // u: out along the arm, v: across it
+      const u0 = SW + 2.2, u1 = 60, L = u1 - u0;
+      for (const v of [-0.13, 0.13]) strip(yellow, ...at(u0 + L / 2, v), 0.11, L, r);
+      for (let u = u0 + 1; u < u1; u += 9) for (const v of [-RW / 2, RW / 2]) strip(white, ...at(u + 1.5, v), 0.12, 3, r);
+      const sv = ax + az > 0 ? 1 : -1; strip(white, ...at(SW + 1.85, sv * (RW / 2 + 0.05)), RW - 0.6, 0.45, r); // stop line across the inbound lanes
+      for (let k = -4; k <= 4; k++) strip(white, ...at(SW, k * 1.22), 0.5, 2.8, r) }
+    // 0.31.0 sidewalks: poured concrete in 1.5 m slabs with scored joints (the paving texture read as a tiny mosaic from this camera),
+    // a granite-grey curb flush with the walk, and a concrete gutter strip along the road edge that holds the rain
+    const walk = PBR('Concrete046', [1, 1], { rough: 0.8, col: 0x6c6862 }); grime(walk, { key: 'walk', dirt: 0.6, ws: true, joints: 1.5, wet: true });
+    const curbM = PBR('Concrete046', [1, 1], { col: 0x86827b, rough: 0.75 }); grime(curbM, { key: 'curb', dirt: 0.3, ws: true });
+    const gutM = PBR('Concrete046', [1, 1], { col: 0x5e5b56, rough: 0.6 }); grime(gutM, { key: 'gutter', dirt: 0.6, ws: true, wet: true, joints: 1.5 }); gutM.polygonOffset = true; gutM.polygonOffsetFactor = -2;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const L = E - RW;
+      /* 0.6.2: the slab starts behind the kerb (it used to share the kerb's road face, which flickered at eye level) */
+      for (const along of ['x', 'z']) { const WW = SW - RW - 0.3, g = new THREE.BoxGeometry(along === 'x' ? L : WW, 0.14, along === 'x' ? WW : L - 0.3);
+        const m = new THREE.Mesh(g, walk); if (along === 'x') m.position.set(sx * (RW + L / 2), 0.07, sz * (RW + 0.3 + WW / 2)); else m.position.set(sx * (RW + 0.3 + WW / 2), 0.07, sz * (RW + 0.3 + (L - 0.3) / 2)); STATIC.add(m);
+        /* 0.6.2: the z-arm kerb starts where the x-arm kerb ends (the two overlapped in the corner and flickered) */
+        const c = new THREE.Mesh(new THREE.BoxGeometry(along === 'x' ? L : 0.3, 0.16, along === 'x' ? 0.3 : L - 0.3), curbM); if (along === 'x') c.position.set(sx * (RW + L / 2), 0.08, sz * (RW + 0.15)); else c.position.set(sx * (RW + 0.15), 0.08, sz * (RW + 0.3 + (L - 0.3) / 2)); STATIC.add(c);
+        const gt = new THREE.Mesh(new THREE.PlaneGeometry(along === 'x' ? L : 0.5, along === 'x' ? 0.5 : L), gutM); gt.rotation.x = -Math.PI / 2; if (along === 'x') gt.position.set(sx * (RW + L / 2), 0.03, sz * (RW - 0.25)); else gt.position.set(sx * (RW - 0.25), 0.03, sz * (RW + L / 2));  /* 0.6.2: 3 cm up (was 0.4 cm over the road: it flickered) */ gt.receiveShadow = true; STATIC.add(gt) } }
+  }
 
   // lots: the SW parking lot is asphalt, the NE checkpoint a concrete slab (the corners used to be the same brown dirt)
   { const lotA = PBR('Asphalt031', [1, 1], { rough: 0.7, col: 0x6c6e74 }); grime(lotA, { wet: true, key: 'lotA', ws: true, dirt: 0.25 }); lotA.polygonOffset = true; lotA.polygonOffsetFactor = -1;
@@ -472,7 +591,7 @@ export async function buildLevel() {
     for (const [nx, nz] of [[0, 1], [1, 0], [-1, 0]]) for (const side of [-1, 1]) { const apt = (k0++ % 2) === 0, kit = apt ? K.apt : K.fac, K2 = apt ? APT : FAC, floors = apt ? FL + 1 : FL, top = floors * 3 + 3;
       const ry = Math.atan2(nx, nz), ux = Math.cos(ry), uz = -Math.sin(ry), span = E - SW - 1, bays = Math.floor(span / 3);
       const fx = -nx * (E + 0.6), fz = -nz * (E + 0.6), along = side * (SW + 1 + span / 2), cx = fx + (nz ? along : 0) - nx * D / 2, cz = fz + (nx ? along : 0) - nz * D / 2;
-      const x0 = fx + (nz ? along : 0) - ux * (bays * 3 / 2 + 1.5), z0 = fz + (nx ? along : 0) - uz * (bays * 3 / 2 + 1.5); face(kit, K2, STATIC, x0, z0, ux, uz, ry, nx, nz, bays, floors, k0 * 3);
+      const x0 = fx + (nz ? along : 0) - ux * (bays * 3 / 2 + 1.5), z0 = fz + (nx ? along : 0) - uz * (bays * 3 / 2 + 1.5); if (K.dtf) kitFace(K.dtf, STATIC, x0 + ux * 1.5, z0 + uz * 1.5, ux, uz, ry, nx, nz, bays * 3, floors, k0, apt); else face(kit, K2, STATIC, x0, z0, ux, uz, ry, nx, nz, bays, floors, k0 * 3);
       const fill = new THREE.Mesh(new THREE.BoxGeometry(nz ? bays * 3 : D, top - 0.2, nz ? D : bays * 3), fillM); fill.position.set(cx - nx * 0.4, (top - 0.2) / 2, cz - nz * 0.4); STATIC.add(fill);
       const roof = new THREE.Mesh(new THREE.BoxGeometry(nz ? bays * 3 + 0.4 : D + 0.4, 0.3, nz ? D + 0.4 : bays * 3 + 0.4), roofM); roof.position.set(cx - nx * 0.4, top + 0.05, cz - nz * 0.4); STATIC.add(roof); W.roofs.push({ x: cx - nx * 0.4, z: cz - nz * 0.4, y: top + 0.2, nx, nz, len: bays * 3, D }) } }
 
@@ -584,6 +703,7 @@ export async function buildLevel() {
   buildBuildings(K); extras(K); clutter(K); dressing();
   bake(STATIC); for (const g of W.fronts) bake(g, 99);
   const L1 = new THREE.Group(); L1.name = 'level-block'; for (const o of S.children.slice()) if (!pre.has(o)) L1.add(o); L1.add(STATIC); S.add(L1);
+  if (HIFX) await streetLook(W, L1);
   regLevel('block', L1, null, { hemi: W.hemi ? W.hemi.intensity : 0.56, moon: W.moon ? W.moon.intensity : 0.8, fog: S.fog.color.getHex(), lamp: null }); LV.cur = 'block';
   return K;
 }
@@ -797,7 +917,7 @@ export function buildBuildings(K) {
   const signM = new THREE.MeshBasicMaterial({ map: signAtlasLive(), toneMapped: false }), signs = [];
   BLD.forEach((b, bi) => {
     const W2 = b.w * BAY, D2 = b.d * BAY, cx = b.x0 + W2 / 2, cz = b.z0 + D2 / 2;
-    const mat = PBR(b.tex, [1, 1], { rough: 0.9, col: 0xffffff }); mat.vertexColors = true; mat.normalMap = null;
+    const mat = PBR(b.tex, [1, 1], { rough: 0.9, col: 0xffffff }); mat.vertexColors = true; if (!HIFX) mat.normalMap = null;
     // 0.32.0: the plaster scan is orange paint peeling off grey render; keep its grain but let each building's own paint colour show,
     // with the bare patches a soft grey instead of a camouflage pattern
     if (b.tex === 'PaintedPlaster013') { mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
