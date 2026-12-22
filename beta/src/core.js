@@ -8,7 +8,8 @@ export { THREE };
 export const $ = id => document.getElementById(id);
 // ?tier=touch|phone|desktop forces a device tier (testing the iPad budget on a laptop); ?pr= forces the pixel ratio
 const Q = new URLSearchParams(location.search), TIER = Q.get('tier');
-export const TOUCH = TIER ? TIER !== 'desktop' : matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+/* 0.13.3: Windows is always a PC, touchscreen or not. An iPad says it is a Mac, but no Mac has a touchscreen */
+export const TOUCH = TIER ? TIER !== 'desktop' : !/Windows/.test(navigator.userAgent) && (/iPhone|iPad|iPod|Android/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) || (matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches));
 export const PHONE = TIER ? TIER === 'phone' : TOUCH && Math.min(screen.width, screen.height) <= 500;
 export const SHOWCASE = /showcase/.test(location.hash);
 /* 0.7.0 PC first (Jacob, 20 Dec 2026): a desktop browser is the target. DESK gets the high tier (full draw resolution, 2048
@@ -85,7 +86,7 @@ let GFXQ = Q.get('gfx'); try { GFXQ = GFXQ || localStorage.getItem('da_gfx') } c
 export const LOWGFX = GFXQ ? GFXQ === 'low' : TOUCH;
 /* 0.13.0 style frame: the street look (sky, wet-street reflections, lamp highlights and light cones) on PC High only; ?sf=0 turns it off to compare */
 export const HIFX = DESK && !LOWGFX && Q.get('sf') !== '0';
-const TEXCAP = PHONE ? 256 : 512;  /* phones 256 px (no visible change at an iPhone's draw size), iPads 512 */
+const TEXCAP = PHONE ? 256 : 384;  /* phones 256 px (no visible change at an iPhone's draw size), iPads 384 (0.13.3: 512 peaked at 316 MB, the budget is 250) */
 function shrink(g) {
   if (!LOWGFX) return g; const done = new Map();
   g.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (!t || !t.isTexture || t.isDataTexture || !t.image) continue;

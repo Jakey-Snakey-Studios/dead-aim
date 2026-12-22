@@ -1,5 +1,12 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.13.3 (Dec 22, 2026) Phone And iPad (Test Page Only)
+- **PC.** Windows is always treated as a PC. A touchscreen PC used to fall to the tablet tier and Low Graphics.
+- **iPad.** Model textures 384 px instead of 512: peak graphics memory on Level 1 316 to 240 MB. Phones keep 256 px.
+- **Measured** (simulated iPhone 844x390 and iPad mini 1133x744, headless Chrome), peak on a phone: Level 1 194 MB (live 0.9.0: 446), Level 2 271, Level 3 213, Horde Night 188. Level 2 is over the 200 MB budget.
+- **PC High unchanged:** same texture memory as 0.13.2.
+- Not yet confirmed on a real iPhone or iPad.
+
 ## 0.13.2 (Dec 21, 2026) Steady Glow (Test Page Only)
 - **Glows.** Light bars, laser sights, markers and other steady glows were re-added every frame and piled up at high frame rates, about twice as bright at 165 fps. They now last two frames at any rate.
 - **Smoke and spray.** Rocket smoke and hydrant spray are timed by the clock, not the frame.

@@ -7,6 +7,8 @@ Stage: Vertical Slice   Current version: 0.9.0
 **Paused (Jacob, Dec 20, 2026).** Steel Badge is the lead light gun game and is finished to 1.0 first. This game takes no new features until then; only fixes Jacob reports. When it restarts, it gets the shared cabinet layer from Steel Badge (`steel-badge/docs/cabinet-layer.md`: two players, coin/start, attract mode, high scores, calibration) and a locked 1.0 checklist.
 
 ## P1 (Fix Now)
+- [ ] 0.13.3 phone and iPad memory fix is on the test page: Jacob to try it on his phone and iPad, then promote it live — Dec 22, 2026
+- [ ] Level 2 (Rosie's Diner) peaks at 271 MB of graphics memory on a phone; the budget is 200 MB — Dec 22, 2026
 
 ## P2 (Jacob Asked)
 - [ ] World upgrade (Jacob, Dec 21, 2026): style frame of Stop 1 to Stop 2 on the test page as 0.13.0 Wet Streets; roll out street-wide and to the other levels once Jacob approves it — Dec 21, 2026
