@@ -1,19 +1,20 @@
 // Dead Aim: an on-rails zombie lightgun shooter on Major Invasion's night block (Hollis & 9th).
 // The camera rides a set route and stops for fights; you aim at the cursor (a lightgun is a mouse) and shoot.
 // Built on Major Invasion's world, zombies, horde, effects and sound; this file is the rail, the gun and the arcade layer.
-import { VMR, glowTex, THREE, $, S, R, cam, DESK, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, LOWGFX } from './core.js';
-import { loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
+import { VMR, glowTex, THREE, $, S, R, cam, DESK, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, LOWGFX, warmGuns, buildShaders } from './core.js';
+import { preloadMusic, loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, sparks, dust, muzzleLight, impactHit } from './fx.js';
 import { LEVELS } from './levels.js';
 import { W, LV, useLevel, lightAll, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, freeOfBld, resetBarrels } from './world.js';
 import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS, DIFF, tellOf, hitBones, hitZone, hitReact, joltBody } from './actors.js';
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
-import { finishLook, bulletHole } from './look.js';
+import { loadProbe, finishLook, bulletHole } from './look.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Reload } from './pistol.js';
 
-export const VERSION = '0.15.0';
+export const VERSION = '0.15.1';
 export const CHANGES = [
+  ['0.15.1 Faster Loading', 'The first load takes about a third of the time it did', 'The title screen no longer freezes for several seconds when it first appears, and neither does your first death'],
   ['0.15.0 Quick Draw', 'Plays like the other shooters: a pistol that fires one shot per trigger pull, eight rounds, a quick reload', 'Three or four zombies at a time. Each takes a spot, winds up under a red ring, then lunges: shoot it first and the attack never comes', 'Five lives instead of a health bar', 'Cars, barriers and tyres stand properly on the street; the holes under the crosswalks are closed', 'The game no longer freezes at the first bullet hole or the first burning car'],
   ['0.14.0 Arcade Pass', 'Zombies read bigger and come at you from much closer', 'One trigger: the rifle reloads by itself when it runs dry, and grenades go off on their own when the street swamps you', 'New hit sparks where every round lands, in place of the white flash. Heads snap, arms swing back and legs buckle where you hit them', 'Keep shooting a falling body: every round jolts it again and scores', 'New muzzle flash on every gun', 'No more red screen when you are hit: the glass cracks at the edge of the screen', 'The Marauder has a weak point that moves as he gets hurt. Hit it while he winds up to break his attack; he calls for help twice', 'Easy mode on the title screen: slower swipes, one attacker at a time, bigger hit areas and longer safety after a hit', 'Fairer fights: nothing swipes from off the screen or before you have had time to see it', 'The camera leans toward the fight, banks into turns and pushes in on the last wave of a stop'],
   ['0.13.4 Pointer Fix', 'The mouse pointer always shows on the menus, even with a controller or light gun plugged in'],
@@ -303,7 +304,7 @@ function stepView(dt, rdt) {
   VMH.rotation.z = rl * 0.7; VMH.rotation.x = -rl * 0.5;
   stepFlash(rdt); stepVM2(rdt, AIM, VIEW, vmSwap);
   // the torch rides the gun and lights where you aim
-  const tch = W.torch; if (tch) { tch.position.set(cam.position.x, cam.position.y - 0.25, cam.position.z).addScaledVector(_d, 0.75);  /* starts past the hands: from under the eye it blew the forearms out white */ tch.target.position.copy(cam.position).addScaledVector(_d, 18); tch.target.updateMatrixWorld(); tch.visible = !P.dead }
+  const tch = W.torch; if (tch) { tch.position.set(cam.position.x, cam.position.y - 0.25, cam.position.z).addScaledVector(_d, 0.75);  /* starts past the hands: from under the eye it blew the forearms out white */ tch.target.position.copy(cam.position).addScaledVector(_d, 18); tch.target.updateMatrixWorld(); tch.intensity = P.dead ? 0 : 44 }
 }
 function stepFlash(rdt) { const U = vmFlash.userData; if (!vmFlash.visible) return; U.t -= rdt; const k = Math.max(0, U.t / U.d), o = 1 - k;
   U.star.material.opacity = Math.min(1, k * 1.6); U.star.scale.setScalar(U.s * (0.85 + o * 0.45)); U.core.material.opacity = k; U.core.scale.setScalar(U.s * 0.45 * (1 - o * 0.5));
@@ -588,8 +589,8 @@ export function start(li = 0) { return startLevel(li, true) }
 /* 0.6.0: load (the first time) and enter a level. fresh: a new run (score and stats reset); otherwise the run carries on from the last level */
 const lvLoad = li => { const L = LEVELS[li]; if (!L.build) return Promise.resolve(); return L.ready || (L.ready = L.build()) };
 async function startLevel(li, fresh) {
-  const L = LEVELS[li]; if (!L) return; G.lv = li;
-  if (L.build && !LV.all[L.id]) { G.state = 'load'; fadeTo(1, 'Loading ' + (L.full || L.name)); await lvLoad(li) }
+  const L = LEVELS[li]; if (!L) return; const me = ++LV.n; G.lv = li;
+  if (L.build && !LV.all[L.id]) { G.state = 'load'; fadeTo(1, 'Loading ' + (L.full || L.name)); await lvLoad(li); if (me !== LV.n) return }
   const wid = L.world || L.id, moved = LV.cur !== wid; useLevel(wid);  /* 0.9.0: a mode can play on another level's world */ setRoute(L); L.reset?.();
   clearEnemies(); clearPickups(); clearFX(); clearLater(); if (resetBarrels) resetBarrels(); for (const n of NADES) S.remove(n.m); NADES.length = 0;
   resetPlayer(ROUTE[0].p[0], ROUTE[0].p[1]); P.c.root.visible = false; P.max = P.hp = SET.easy ? 7 : 5;  /* 0.15.0 lives, as in the others */ P.frags = fresh ? 3 : Math.max(3, P.frags);
@@ -597,7 +598,9 @@ async function startLevel(li, fresh) {
   Object.assign(G, { state: 'play', chain: 0, chainT: 0, stop: -1, beat: -1, phase: 'move', s: 0, q: [], spT: 0, ambT: 3, stopTaken: 0, boss: null, paused: false, moveT0: CLOCK.t, speedK: 0, stopNode: null, scoreDirty: true, hpDirty: true,
     lv0: { score: G.score, kills: G.kills, hs: G.hs, shots: G.shots, hits: G.hits, taken: G.taken, conts: G.conts, t: CLOCK.t } });
   routeAt(0, _r); VIEW.x = _r.x; VIEW.z = _r.z; VIEW.tx = _r.tx; VIEW.tz = _r.tz; VIEW.lx = VIEW.x + _r.tx * 12; VIEW.ly = 1.35; VIEW.lz = VIEW.z + _r.tz * 12;
-  if (moved) { cam.position.set(VIEW.x, EYE, VIEW.z); cam.lookAt(VIEW.lx, VIEW.ly, VIEW.lz); cam.updateMatrixWorld(); R.compile(S, cam); R.shadowMap.needsUpdate = true }
+  if (moved) { cam.position.set(VIEW.x, EYE, VIEW.z); cam.lookAt(VIEW.lx, VIEW.ly, VIEW.lz); cam.updateMatrixWorld(); R.shadowMap.needsUpdate = true;
+    /* 0.15.1 another level has other lights, so its shaders are new the first time: build them behind the black card instead of freezing for 4 s */
+    if (!LV.warm.has(wid)) { LV.warm.add(wid); G.state = 'load'; fadeTo(1, 'Loading ' + (L.full || L.name)); await new Promise(r => setTimeout(r, 60)); await buildShaders(cam); if (me !== LV.n) return; G.state = 'play'; G.t0 += CLOCK.t - G.moveT0; G.lv0.t = G.moveT0 = CLOCK.t } }
   $('stL').textContent = L.place; $('st').textContent = L.time; setGun('rifle'); for (const id of ['title', 'end', 'cont', 'pause', 'tally']) $(id).classList.remove('on'); $('boss').classList.remove('on');
   $('hud').classList.add('on'); document.body.classList.add('play'); ambience(true); music('fight'); banner(L.mode ? L.name : 'Level ' + (li + 1), L.mode ? L.tag : L.full || L.name); post(L.place + ', ' + L.time);
   document.documentElement.classList.remove('sc-wait'); hud(true); fadeTo(0);
@@ -691,7 +694,7 @@ function tick(rdt, doDraw = true) {
   if (G.state === 'play') stepAmbience(sdt, W.fires, [-25, -25]);
   FX.blobs.begin(); for (const e of EN) if (e.alive || e.dead < 3) FX.blobs.put(e.x, e.z, e.type === 'boss' ? 3.4 : 1.2); FX.blobs.end();
   stepXH(rdt); stepLocks();
-  if (doDraw) { if (CLOCK.f & 1 || !R.shadowMap.enabled) R.shadowMap.needsUpdate = true; draw() }
+  if (doDraw && G.state !== 'load') {  /* nothing is drawn under the loading card: a draw would wait for the unfinished shaders */ if (CLOCK.f & 1 || !R.shadowMap.enabled) R.shadowMap.needsUpdate = true; draw() }
 }
 /* 0.6.0 zombies climbing over fences, dumpsters, window sills and the serving hatch: those boxes hide them and stop bullets but
    don't block their path, so the body is lifted over the top as it crosses */
@@ -706,7 +709,7 @@ function stepClimb() { const C = W.boxes; for (const e of EN) { if (!e.alive || 
 // the title screen: a slow look down Hollis Street
 function stepTitleCam() { const t = CLOCK.t * 0.05; VIEW.x = 2.8 + Math.sin(t) * 0.8; VIEW.z = 31; VIEW.tx = 0; VIEW.tz = -1;
   cam.position.set(VIEW.x, EYE + 0.4, VIEW.z); cam.lookAt(Math.sin(t * 0.7) * 4, 1.6, 0); cam.updateMatrixWorld(); CAM.x = VIEW.x; CAM.z = VIEW.z; VM.visible = false;
-  const tch = W.torch; if (tch) tch.visible = false }
+  const tch = W.torch; if (tch) tch.intensity = 0;  /* 0.15.1 dimmed, never hidden: hiding a light changes the light count, and every shader on the street was rebuilt for it (14 s on the first title frame, and again on a first death) */ }
 /* 0.13.1 no frame cap: the game draws at the screen's refresh rate (0.8.0 held it at 60). Everything steps by real time, so speed is the same at any rate */
 function frame(now) { requestAnimationFrame(frame); if (G.manual) return; const raw = (now - last) / 1000; last = now; stepPad(raw); if (G.paused) return;
   const n = Math.min(4, Math.max(1, Math.ceil(raw / (1 / 30) - 0.01))), st = Math.min(raw, 4 / 30) / n; for (let i = 0; i < n; i++) tick(st, i === n - 1);
@@ -743,9 +746,9 @@ $('ver').textContent = 'v' + VERSION; applySet();
   /* 0.7.0 PC first: the desktop haze closes at 74 m and the camera draws to 78 m (touch keeps 62 and 66) */
   S.fog = new THREE.Fog(S.fog.color.getHex(), 16, DESK ? 74 : 62);
   initFX(); lights();
-  await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde(), loadFP()]);
+  await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde(), loadFP(), loadProbe()]);
   bakeNear();  /* 0.12.0 the near horde bakes from the street zombies, so after the cast is in */
-  unifyWorld(S); bakeLamps(); bakeLamps([0, 0]); lightAll(); finishLook();
+  unifyWorld(S); bakeLamps(); bakeLamps([0, 0]); lightAll(); await finishLook();
   { let n = 0; S.traverse(o => { if (o.isMesh && /aircon/i.test(o.name + (o.parent ? o.parent.name : ''))) { o.visible = false; n++ } }); console.log('roof units hidden', n) }  // built for the top-down camera; never seen from the street
   R.shadowMap.autoUpdate = false;  // the moon's shadows redraw every other frame (half the shadow cost; nothing moves far in 33 ms)
   makePlayer(); W.P = P; W.EN = EN; P.c.root.visible = false; buildVM();
@@ -753,10 +756,11 @@ $('ver').textContent = 'v' + VERSION; applySet();
   dropGun(0, -60); explosion(0, -60, 0.1, { loud: false });
   for (const v of Object.values(VMG)) v.g.visible = true; vmFlash.visible = true;
   cam.position.set(2.8, EYE, 30); cam.lookAt(0, 1.4, 0); cam.updateMatrixWorld();
-  R.compile(S, cam); R.shadowMap.needsUpdate = true; draw(); VM2.w = false; draw(); VM2.w = VM2.on;  /* both kinds of held gun are drawn once here, so neither compiles mid-play */
+  warmGuns(); await buildShaders(cam);  /* 0.15.1 every shader builds side by side while the page stays alive */
+  R.shadowMap.needsUpdate = true; draw(); VM2.w = false; draw(); VM2.w = VM2.on;  /* both kinds of held gun are drawn once here, so neither compiles mid-play */
   unwarm(); clearFX(); clearPickups(); for (const [k, v] of Object.entries(VMG)) v.g.visible = k === 'rifle'; vmFlash.visible = false;
   $('ld').style.display = 'none'; $('bPlay').style.display = 'inline-block'; $('lvRow').style.display = 'flex';
-  setTimeout(() => lvLoad(1).then(() => lvLoad(2)).catch(e => console.warn('level preload', e)), 1500);  /* Rosie's, then the station, load in the background while the title shows */ G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
+  preloadMusic(); setTimeout(() => lvLoad(1).then(() => lvLoad(2)).catch(e => console.warn('level preload', e)), 1500);  /* Rosie's, then the station, load in the background while the title shows */ G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
   if (SHOWCASE) start();
 })().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup · Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
 

@@ -1,5 +1,12 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.15.1 (Dec 22, 2026) Faster Loading (Live)
+Jacob: "Fix the loading". Measured on the RTX laptop with a cold browser and local files: about 43 s to a title that responds, now about 12 s. Downloads were about 5 s of it; the rest was shaders built one after another.
+- **The title no longer hides the torch.** Hiding a light changes the light count, so all of the street's shaders were rebuilt on the first title frame (14 s, frozen) and would have been again on a first death. The torch now dims to zero.
+- **The street's reflection probe ships as a file** (`assets/street/probe.bin`, 0.85 MB, from `tools/bake-probe.mjs`). Capturing it at load built every shader a second time (17 s). Bake it again after changing the street's props, lamps or sky; `?probe=live` captures it as before. Same look: the difference is within run-to-run noise at 1920x1080. The lamp glows in a live capture grew with the window, so the reflections used to change with window size; now they don't.
+- **Shaders build side by side** (`buildShaders` in core.js), and entering Rosie's or the station for the first time does it behind the loading card.
+- **Less to download first:** the Major Invasion jet and drop ship are gone, the music waits for the title, and `tools/stamp.mjs` lists every module so they are fetched together. The tool now stamps the test page too.
+
 ## 0.15.0 (Dec 22, 2026) Quick Draw (Live, Working Name)
 Jacob: "what have we done here? poorly placed assets? low framerate?" and "This game needs to play like the others." 0.14.0 brought over the others' effects but kept Hollis's own loop, a held trigger into a swarm. This changes the loop to Steel Badge's and Dead Man's Hand's.
 - **One shot per pull.** A service pistol replaces the rifle: 8 rounds, 0.55 s reload (off the screen, or when it runs dry), head 1 shot, body 2. It is Steel Badge's hands-and-pistol model. Crate guns still hold to fire. In a horde, a new crate lands when a heavy gun runs dry.

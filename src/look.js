@@ -8,7 +8,7 @@
    - Light cones: each street lamp throws a soft cone of light through the night haze (one instanced draw); a shot-out
      lamp loses its cone.
    - Lamp poles: dark painted steel instead of flat white (the backlog's "lamp poles read flat white at eye level"). */
-import { THREE, S, R, HIFX, load, glowTex } from './core.js';
+import { THREE, S, R, HIFX, load, glowTex, buildShaders } from './core.js';
 import { LSP, addBox, squareUp, W as WORLD } from './world.js';
 
 export const LOOK = { lw: +(new URLSearchParams(location.search).get('lw') || 80), on: false, sky: null, cones: null, env: null, root: null };
@@ -71,12 +71,29 @@ gl_FragColor=vec4(vec3(1.0,0.66,0.34)*a,1.0);
 }
 export function stepLook(dt) { if (LOOK.step) LOOK.step(dt) }
 
+/* 0.15.1 the probe is the same picture every time, so it ships as a file (assets/street/probe.bin, made by tools/bake-probe.mjs; bake it
+   again after changing the street, its lamps or its sky). Capturing it needs its own build of every street shader, 17 s when drawn cold.
+   ?probe=live, or a missing file, captures it here as before. */
+const PN = 256;
+let savedProbe = null;
+export function loadProbe() { if (!HIFX || savedProbe || /[?&]probe=live\b/.test(location.search)) return savedProbe;
+  return savedProbe = (async () => { try {
+    const r = await fetch('assets/street/probe.bin'); if (!r.ok) return null;
+    const b = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), n = PN * PN, F = []; if (b.length !== n * 24) return null;
+    const one = THREE.DataUtils.toHalfFloat(1);  /* six faces, each red, green, blue and a shared exponent, one plane each */
+    for (let f = 0; f < 6; f++) { const d = new Uint16Array(n * 4), o = f * n * 4;
+      for (let i = 0; i < n; i++) { const k = 2 ** (b[o + n * 3 + i] - 136), j = i * 4; for (let c = 0; c < 3; c++) { const v = b[o + n * c + i]; d[j + c] = v ? THREE.DataUtils.toHalfFloat(v * k) : 0 } d[j + 3] = one }
+      F.push(new THREE.DataTexture(d, PN, PN, THREE.RGBAFormat, THREE.HalfFloatType)) }
+    const t = new THREE.CubeTexture(F); t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t } catch (e) { console.warn('street probe', e); return null } })() }
+async function captureProbe() {
+  const rt = new THREE.WebGLCubeRenderTarget(PN, { type: THREE.HalfFloatType, generateMipmaps: false }), cc = new THREE.CubeCamera(0.3, 160, rt);
+  cc.position.set(2.6, 1.5, 24); S.add(cc); await buildShaders(cc.children[0], rt); cc.update(R, S); S.remove(cc); LOOK.probeRT = rt; return rt.texture }
+
 /* after the level's materials are final and the lamp field is baked (game.js, at load): capture the street once from the
    middle of the block and give the block's lit materials that probe as their environment */
-export function finishLook() { if (LOOK.on) holes();  /* 0.14.1: made while loading; the first bullet hole used to freeze the game for a fifth of a second */ if (!LOOK.on || LOOK.env) return; const root = LOOK.root;
-  const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: false }), cc = new THREE.CubeCamera(0.3, 160, rt);
-  cc.position.set(2.6, 1.5, 24); S.add(cc); cc.update(R, S); S.remove(cc);
-  const pm = new THREE.PMREMGenerator(R), env = pm.fromCubemap(rt.texture).texture; pm.dispose(); rt.dispose(); LOOK.env = env;
+export async function finishLook() { if (LOOK.on) holes();  /* 0.14.1: made while loading; the first bullet hole used to freeze the game for a fifth of a second */ if (!LOOK.on || LOOK.env) return; const root = LOOK.root;
+  const cube = await savedProbe || await captureProbe(), pm = new THREE.PMREMGenerator(R), env = LOOK.env = pm.fromCubemap(cube).texture; pm.dispose();
+  if (cube.isRenderTargetTexture) { if (!/[?&]probe=live\b/.test(location.search)) LOOK.probeRT.dispose() } else cube.dispose();
   /* parked cars (Comrade1280's passenger pack): clear-coated paint, dark glass, rubber tyres */
   const swap = new Map(); root.traverse(o => { if (!o.isMesh || !o.material || Array.isArray(o.material)) return; const m = o.material, n = m.name || '';
     if (/^Body/.test(n) && m.isMeshStandardMaterial) { let p = swap.get(m); if (!p) { p = new THREE.MeshPhysicalMaterial({ name: n, map: m.map, color: m.color.clone(), roughness: 0.42, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.1 }); p.userData.envK = 1.0; swap.set(m, p) } o.material = p }

@@ -731,7 +731,7 @@ export async function buildLevel() {
 // ---------- 0.6.0 levels: each level is a root group plus its own world state (boxes, cars, fires, lamps...). One shows at a time ----------
 const LVK = ['boxes', 'cars', 'bars', 'fires', 'lamps', 'spawns', 'props', 'lampP', 'hydP', 'booms', 'lampHeads', 'blds', 'beacons', 'sand', 'fronts', 'climb', 'rail'];
 const ARR = new Set(['boxes', 'cars', 'bars', 'fires', 'lamps', 'spawns', 'props', 'lampP', 'hydP', 'booms', 'fronts', 'climb']);
-export const LV = { cur: null, all: {} };
+export const LV = { cur: null, all: {}, warm: new Set(['block']), n: 0 };  /* warm: levels whose shaders are built; n: the latest start, so a second click while one loads wins */
 /* st null: take the live world state (the block registers itself that way) */
 export function regLevel(id, root, st, mood) { if (!st) { st = {}; for (const k of LVK) st[k] = W[k] } LV.all[id] = { root, st, mood, lfOn: [] } }
 /* build another level into fresh world state, then put the live level's state back */

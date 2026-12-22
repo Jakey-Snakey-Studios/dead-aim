@@ -30,11 +30,9 @@ export async function loadCast() {
     fetch('assets/guns/guns.json').then(r => r.json()).then(j => Object.assign(GJ, j)).catch(() => {}),
     ...Object.keys(WPN).map(k => opt('assets/guns/gun_' + k + '.glb').then(g => { if (g) { GUNS[k] = g.scene; PKG[k] = fit(g.scene.clone(true), 1.6) } })),
     // 0.18.0: real-world pickups from Poly Haven (CC0): a steel ammo can, a first-aid case, a wooden military supply crate
-    ...[['mag', 'ph/ammo_box', 0.75], ['health', 'ph/medical_box', 0.8], ['frag', 'x/grenade', 0.5], ['crate', 'ph/wooden_military_crate', 1.6]].map(([k, n, sz]) => opt('assets/' + n + '.glb').then(g => { if (g) PK[k] = fit(g.scene, sz) })),
-    opt('assets/lo/jet.glb').then(g => { if (g) CRAFT.jet = fit(g.scene, 6, true) }),
-    opt('assets/lo/dropship.glb').then(g => { if (g) CRAFT.ship = fit(g.scene, 12, true) })]);
+    ...[['mag', 'ph/ammo_box', 0.75], ['health', 'ph/medical_box', 0.8], ['frag', 'x/grenade', 0.5], ['crate', 'ph/wooden_military_crate', 1.6]].map(([k, n, sz]) => opt('assets/' + n + '.glb').then(g => { if (g) PK[k] = fit(g.scene, sz) }))]);  /* 0.15.1 the Major Invasion jet and drop ship (never seen here) are no longer downloaded */
 }
-let RIFLE = null; const PK = {}, CRAFT = {}, GUNS = {}, PKG = {}, GJ = {};
+let RIFLE = null; const PK = {}, GUNS = {}, PKG = {}, GJ = {};
 function fit(o, sz, keepY = false) { o.traverse(m => { if (m.isMesh) { m.castShadow = true } }); const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), k = sz / Math.max(...b.getSize(new THREE.Vector3()).toArray());
   o.position.set(-c.x * k, keepY ? -c.y * k : -b.min.y * k, -c.z * k); o.scale.setScalar(k); const w = new THREE.Group(); w.add(o); return w }
 
@@ -667,4 +665,4 @@ export function stepPickups(dt) {
     if (p.t > p.life) unpick(p, i) }
 }
 export function clearPickups() { DROPCD.t = 6; for (let i = PICK.length - 1; i >= 0; i--) unpick(PICK[i], i) }
-export { PK, CRAFT, GUNS, GJ, rifleGroup, prefitGroup };  /* Dead Aim: the first-person gun models */
+export { PK, GUNS, GJ, rifleGroup, prefitGroup };  /* Dead Aim: the first-person gun models */

@@ -49,6 +49,17 @@ export const draw = () => { const v = VMR.root; cam.layers.set(0); if (!v || !v.
   const fv = cam.fov; if (VMR.fov) cam.fov = VMR.fov; cam.near = VMR.near; cam.updateProjectionMatrix(); R.autoClear = false; R.shadowMap.needsUpdate = false;
   R.clearDepth(); R.render(VMR.S, cam);
   R.autoClear = ac; R.shadowMap.needsUpdate = su; cam.near = n; cam.fov = fv; cam.updateProjectionMatrix(); cam.layers.set(0) };
+/* 0.15.1 start building the held guns' shaders (both gun scenes) before their first draw */
+export function warmGuns() { VMR.S.environment = S.environment; VMR.S.environmentIntensity = S.environmentIntensity; VMR.S.fog = S.fog;
+  R.compile(VMR.S, cam); if (VMR.alt) R.compile(VMR.alt.S, VMR.alt.cam) }
+/* 0.15.1 build every shader S needs, side by side, without blocking the page. three.js checks each of a few thousand objects even when
+   they share a material; one object per kind of material and mesh is enough. rt: build for drawing into a render target */
+export function buildShaders(camera, rt = null) { const seen = new Set(), L = [];
+  S.traverse(o => { if (!o.material) return; const g = o.geometry, A = g ? g.attributes : {};
+    const k = [o.isInstancedMesh ? 1 : 0, o.instanceColor ? 1 : 0, o.isSkinnedMesh ? 1 : 0, o.receiveShadow ? 1 : 0, o.isPoints ? 1 : 0, Object.keys(A).join(), A.color ? A.color.itemSize : 0, g ? Object.keys(g.morphAttributes).join() : ''].join('|');
+    let n = false; for (const m of [].concat(o.material)) { const q = m.uuid + k; if (!seen.has(q)) { seen.add(q); n = true } } if (n) L.push(o) });
+  const was = R.getRenderTarget(); R.setRenderTarget(rt);
+  const p = R.compileAsync({ traverse: f => L.forEach(f), traverseVisible() {} }, camera, S); R.setRenderTarget(was); return p }
 export function fitView() {
   R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight;
   // keep about 34 m of street across the short axis whatever the screen shape

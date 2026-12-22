@@ -94,7 +94,9 @@ export function stepAmbience(dt, fires, crash) {
 
 // ---------- music: Holst, Mars, the Bringer of War (US Air Force Band recording, public domain), cut to start hot ----------
 const TR = { fight: new Audio('music/mars_fight.mp3'), boss: new Audio('music/mars_boss.mp3') };
-for (const a of Object.values(TR)) { a.loop = true; a.volume = 0; a.preload = 'auto' }
+for (const a of Object.values(TR)) { a.loop = true; a.volume = 0; a.preload = 'none' }
+/* 0.15.1 the music (3 MB) waits until the title is up, so it doesn't slow the first load */
+export const preloadMusic = () => { for (const a of Object.values(TR)) a.preload = 'auto' };
 let cur = null, want = 0.2, musicOn = true, paused = false;
 export function music(name) { if (cur === TR[name]) return; const old = cur; cur = name ? TR[name] : null; if (cur) { cur.currentTime = 0; if (musicOn) cur.play().catch(() => {}) } fade(old, cur) }
 let fading = null;

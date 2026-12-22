@@ -18,7 +18,8 @@ Stage: Vertical Slice   Current version: 0.15.0
 - [ ] X-Gunner lightgun check when it arrives: button map (trigger, reload, side buttons), off-screen reload, calibration screen — Dec 20, 2026
 - [x] 0.15.0 Quick Draw is live (Jacob: "Make it live", Dec 22, 2026)
 - [ ] Jacob to pick the name for 0.15.0 (working name Quick Draw) — Dec 22, 2026
-- [ ] First load takes about 20 s on a cold browser — Dec 22, 2026
+- [x] First load takes about 20 s on a cold browser — fixed in 0.15.1 (43 s to 12 s, measured to a title that responds)
+- [ ] A hitch of up to half a second in the first seconds of the station (also in 0.15.0) — Dec 22, 2026
 - [x] Fixed with 0.15.0 going live: the public game had the off-mark cars, the crosswalk gaps, the double-drawn gun and the mid-play freezes — Dec 22, 2026
 - [ ] Horde Night still reads small (nearest zombie 14% of the screen height, median) — Dec 22, 2026
 
