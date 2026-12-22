@@ -4,9 +4,10 @@ Target device (Jacob, Dec 20, 2026): **PC first.** Build, tune and sign off on t
 
 Stage: Vertical Slice   Current version: 0.13.3
 
-**Paused (Jacob, Dec 20, 2026).** Steel Badge is the lead light gun game and is finished to 1.0 first. This game takes no new features until then; only fixes Jacob reports. When it restarts, it gets the shared cabinet layer from Steel Badge (`steel-badge/docs/cabinet-layer.md`: two players, coin/start, attract mode, high scores, calibration) and a locked 1.0 checklist.
+**Paused (Jacob, Dec 20, 2026).** Steel Badge is the lead light gun game and is finished to 1.0 first. This game takes no new features until then; only fixes Jacob reports. (Jacob asked for the other shooters' gameplay upgrades on Dec 22, 2026: 0.14.0.) When it restarts, it gets the shared cabinet layer from Steel Badge (`steel-badge/docs/cabinet-layer.md`: two players, coin/start, attract mode, high scores, calibration) and a locked 1.0 checklist.
 
 ## P1 (Fix Now)
+- [ ] Browser tab crash seen in hidden tests of live 0.13.3 and 0.14.0 on Dec 22 (0xC0000005, 7 to 27 s into play), then not again in the same tests; cause not found. Ask Jacob if he has ever seen it — Dec 22, 2026
 - [x] 0.13.3 phone and iPad memory fix: works on Jacob's phone, live. Still to check on a real iPad — Dec 22, 2026
 - [ ] Level 2 (Rosie's Diner) peaks at 271 MB of graphics memory on a phone; the budget is 200 MB — Dec 22, 2026
 
@@ -15,11 +16,12 @@ Stage: Vertical Slice   Current version: 0.13.3
 - [ ] Shot collision: some buildings (the street-edge kit fronts, the laundromat kiosk, the distant canyon buildings) have no shot box, so rounds pass through them and leave no hole — Dec 21, 2026
 - [ ] World upgrade, still open: KTX2 textures, N8AO ambient occlusion, recorded night ambience, Kenney Road Block Kit 2.0 and Quaternius Zombie Apocalypse Kit (need a person to download) — Dec 21, 2026
 - [ ] X-Gunner lightgun check when it arrives: button map (trigger, reload, side buttons), off-screen reload, calibration screen — Dec 20, 2026
-- [ ] Arcade feel: easier and more action (tune after Jacob's first play) — Dec 20, 2026
+- [ ] 0.14.0 Arcade Pass is on the test page: Jacob to play it, then make it live — Dec 22, 2026
+- [ ] Horde Night still reads small (nearest zombie 14% of the screen height, median) — Dec 22, 2026
 
 - [ ] Performance next: per-stop visibility lists (hide what a stop can't see), static moon shadows baked or cast only near the camera, merged facade windows; target under 8 ms a frame — Dec 20, 2026
 - [ ] Enemy reveals: zombies stepping out from corners, cars and doorways as the camera arrives, 1 to 2 a second (genre rule) — Dec 20, 2026
-- [ ] Boss weak point that moves between phases, with a roar and a pause between them — Dec 20, 2026
+- [x] Boss weak point that moves between phases — test page 0.14.0, Dec 22, 2026
 
 
 - [ ] Horde close-up look: the instanced horde models (Major Invasion's, made for top-down) tear into spiky faces within a few metres in first person; swap to the full street zombies inside about 6 m, or rebake the horde at higher precision. Affects Horde Night and every level's horde beat — Dec 20, 2026

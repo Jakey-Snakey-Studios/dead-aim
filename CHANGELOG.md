@@ -1,5 +1,26 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.14.0 (Dec 22, 2026) Arcade Pass (Test Page Only)
+Jacob: "Hollis street needs the enhancements to gameplay we've made to the other shooters". Brought over from Steel Badge, Dead Man's Hand, Erebus and Bunker Zero. Starts from an unfinished pass of Dec 21 (branch `claude/arcade-pass`, never committed).
+- **Bigger and closer.** View 56 to 47 degrees (Dead Man's Hand's), and zombies come from about half the distance. The held gun keeps its own 56 degree view (`VMR.fov`), so it doesn't grow. The horde keeps its range, because it walks out of the haze.
+- **One trigger.** The rifle reloads itself when it runs dry; a shot off the screen still tops it up. Grenades go off on their own when 4 zombies are within 6 m (2 when health is low), at most every 12 s. Right click, middle click and the extra pad buttons do nothing in play. R and G still work on a keyboard.
+- **Hit spark** (Steel Badge `impactHit`) where the round lands, in place of the white body flash.
+- **Hits land on the part they strike.** The head snaps, an arm swings back, a leg buckles: springs on the struck bone, over the clip. Street zombies only; the instanced horde keeps its jolt.
+- **Multi-hit.** Rounds jolt a falling body again and score 50 each, up to 6. They never block a shot at a live zombie.
+- **Bodies** lie 3 s, then blink out over 1.1 s.
+- **Muzzle flash** (Steel Badge 0.7.0): star, core, flame cone, glow and a light on the gun.
+- **No red damage screen.** The glass cracks at one edge. The grenade's white screen flash is shorter and dimmer.
+- **The Marauder** has a weak point that moves with his health: right shoulder, left shoulder, head. The ring sits on it and closes as he winds up. A hit there does about 2.5 times the damage of a body shot and breaks the attack. He calls in four zombies at each phase.
+- **Easy mode** on the title screen (`?easy`, `?normal`): warnings 65% longer, one attacker at a time, bigger hit areas, 2 s of safety, 30% less damage.
+- **Fairness.** Nothing swipes until it has been in view for 1.6 s, or from outside the screen. Warning rings are 18 to 40% of the screen; the crosshair is 25% bigger and grows with the screen.
+- **Entrances.** A zombie with no hidden way in gets up off the street instead of appearing on its feet. A lost one comes back from cover twice before it may walk back in plain view. The Service Passage's one entrance in the open is gone.
+- **Camera** leans toward the fight, banks into turns and pushes in up to 1.5 m on the last wave of a stop.
+- **Pointer** stays visible on menus.
+- **Names (Jacob, Dec 21).** Level 3 is Hollis St Station; 0.13.0 is Rain Check.
+- **Measured** (bot, headless Edge). Nearest zombie, median share of the screen height: Level 1 12% to 22%, Level 2 34%, Level 3 28%, Horde Night 14%. All four modes finish; the longest beat outside Horde Night is 20 s. 229 of 229 head rays score head, none above.
+- **Frame time** (Level 1, 1920x1080, RTX 4060 shared with other sessions, one run each): median 12.5 ms, live 0.13.3 10.9 ms. Both miss the 10 ms target.
+- **Open: a browser tab crash.** On Dec 22, about 5:30 to 5:50, the page crashed (0xC0000005 in the page's process) 7 to 27 s into play in hidden Edge and Chrome, on live 0.13.3 as well as this build. The same tests then passed every time. No driver fault in the Windows log, memory was not full. Cause not found.
+
 ## 0.13.3 (Dec 22, 2026) Phone And iPad
 - **PC.** Windows is always treated as a PC. A touchscreen PC used to fall to the tablet tier and Low Graphics.
 - **iPad.** Model textures 384 px instead of 512: peak graphics memory on Level 1 316 to 240 MB. Phones keep 256 px.
@@ -17,7 +38,7 @@
 - **Fire rate.** Every gun keeps the rate it had at 60 fps; without this the rifle would fire about 10% faster at 165.
 - **Burning cars.** The flames before a car blows are timed by the clock instead of by the frame, so there are as many at 165 fps as at 60.
 
-## 0.13.0 (Dec 21, 2026) Wet Streets (Style Frame, Test Page Only)
+## 0.13.0 (Dec 21, 2026) Rain Check (was Wet Streets; Style Frame, Test Page Only)
 Jacob asked for Hollis Street's world assets to be upgraded, one block first for his approval, then cars and buildings too. This is that block: Stop 1 to Stop 2 of Level 1, on PC High only. It goes street-wide only after he signs it off. Built on 0.12.3 (three.js r187, Low Graphics).
 - **Sky.** Poly Haven "Donkin Reserve" (CC0, 2026) cut above the horizon, painted clear of its monument, graded cold, with a low city glow; it fades into the fog at the skyline.
 - **Wet street.** More puddles on the road, nearly mirror-smooth and darker; ambientCG Asphalt031 grain and normals on the asphalt; the lamp map's flat "wet sheen" is turned down so puddles don't read as pale sheets.
@@ -49,7 +70,7 @@ The last two low-poly guns replaced (Jacob: "Better guns"; "Use blender to get t
 - **How.** Both downloaded through the Sketchfab link in Jacob's Blender (imported into a temporary scene, exported, scene removed; his scene left as found), then cleaned in background Blender (`fp_guns.py`) and packed with glTF-Transform (WebP, meshopt). Both load like the Scar-H and M134 (`fpGroup`), with their own normal maps; `FPK` in `buildVM` holds each gun's hold point and size.
 - **Checked** in headless Edge on the RTX 4060 (muted, 1280x720): no console errors; each gun's muzzle point sits on its barrel end; Lightgun Mode still hides the gun.
 
-## 0.8.1 (Dec 20, 2026) The Subway Station
+## 0.8.1 (Dec 20, 2026) Hollis St Station (was The Subway Station)
 Level 3, the first level built in Blender (Jacob: "Yes, use Blender"). Numbered past the rolled-back PC First pass (0.7.0) and Tight Grip (0.8.0).
 - **The station.** Hollis St Station: a ticket hall with a turnstile line and a token booth, stairs up to the street west, east and south, a 56 m platform with I-beam columns, steel ceiling beams, pipes, fluorescent fittings (every fourth one dead), tiled walls with a green band, water stains, a track pit with sleepers, rails and a covered third rail, and dark tunnels at both ends. A service passage leaves the west end and turns a corner, with a Jersey-barrier barricade and a police work light at its mouth.
 - **How it was built.** `tools/blender/subway_build.py` builds the whole shell and dressing in background Blender, then exports the model and `layout.json` (collision boxes, stairs, lamps) from the same numbers, so collision always matches what you see. Before export it checks every pair of faces for overlaps (the cause of the road flicker in 0.6.2) and every prop for floating: 0 and 0. Review stills from each stop were rendered and looked at, which caught a too-clean first pass (bare stairs, a plain booth, a brown ceiling, neon-thin lights) before it reached the game.

@@ -58,7 +58,7 @@ export const LEVELS = [
   /* Level 3: down the stairs into the ticket hall, through the turnstiles to the platform, a train pulls in full of them, then west
      along the platform to the service passage. Zombies come down the street stairs, climb the turnstiles and benches, pour out of the
      train's doors and come round the passage's corner. Entrances from the Blender layout (stairs tops: west 6,19; east 38,19) */
-  { id: 'subway', name: 'The Subway Station', full: 'The Subway Station', place: 'Hollis St Station', time: 'Night', clear: 'Station Cleared', build: buildSubway,
+  { id: 'subway', name: 'Hollis St Station', full: 'Hollis St Station', place: 'Hollis St Station', time: 'Night', clear: 'Station Cleared', build: buildSubway,
     beat: b => { if (b.train) TRAIN.arrive() }, step: dt => TRAIN.step(dt), reset: () => TRAIN.reset(),
     route: [
       { p: [22, 24.2] },
@@ -76,7 +76,7 @@ export const LEVELS = [
         { look: [-24, 7], waves: [['walker', 7], ['runner', 3]], d: [8, 16] }] } },
       { p: [-14, 7.6], stop: { name: 'The Service Passage', beats: [
         { look: [-34, 7], waves: [['horde', 70]], d: [10, 18], horde: true, crate: 'mini',
-          from: [[-35, 10.5], [-35, 13], [-35, 15.5], [-35, 18], [-35, 20.5], [-34, 22.5], [-31.5, 7]], fromK: 0.85 }] } }
+          from: [[-35, 10.5], [-35, 13], [-35, 15.5], [-35, 18], [-35, 20.5], [-34, 22.5]], fromK: 0.85 }] } }
     ] },
   /* 0.9.0 Horde Night (a mode, not a story level): on the Block's street. Ride in to Hollis & 9th, 10 s to get ready with a shotgun
      crate in the street, then six waves that grow, each down one street (north, east, west, back up Hollis, north, east). How many are

@@ -41,9 +41,9 @@ export const VMR = { root: null, near: 0.02 };
 export const draw = () => { const v = VMR.root; cam.layers.set(0); if (!v || !v.visible) return R.render(S, cam);
   R.render(S, cam);
   v.traverse(o => o.layers.set(1)); const n = cam.near, ac = R.autoClear, su = R.shadowMap.needsUpdate, bg = S.background;
-  cam.near = VMR.near; cam.updateProjectionMatrix(); cam.layers.set(1); R.autoClear = false; R.shadowMap.needsUpdate = false; S.background = null;
+  const fv = cam.fov; if (VMR.fov) cam.fov = VMR.fov; cam.near = VMR.near; cam.updateProjectionMatrix(); cam.layers.set(1); R.autoClear = false; R.shadowMap.needsUpdate = false; S.background = null;
   R.clearDepth(); R.render(S, cam);
-  S.background = bg; R.autoClear = ac; R.shadowMap.needsUpdate = su; cam.near = n; cam.updateProjectionMatrix(); cam.layers.set(0) };
+  S.background = bg; R.autoClear = ac; R.shadowMap.needsUpdate = su; cam.near = n; cam.fov = fv; cam.updateProjectionMatrix(); cam.layers.set(0) };
 export function fitView() {
   R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight;
   // keep about 34 m of street across the short axis whatever the screen shape
