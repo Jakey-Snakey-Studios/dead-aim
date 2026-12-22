@@ -9,7 +9,7 @@
      lamp loses its cone.
    - Lamp poles: dark painted steel instead of flat white (the backlog's "lamp poles read flat white at eye level"). */
 import { THREE, S, R, HIFX, load, glowTex } from './core.js';
-import { LSP, addBox } from './world.js';
+import { LSP, addBox, squareUp, W as WORLD } from './world.js';
 
 export const LOOK = { lw: +(new URLSearchParams(location.search).get('lw') || 80), on: false, sky: null, cones: null, env: null, root: null };
 
@@ -73,7 +73,7 @@ export function stepLook(dt) { if (LOOK.step) LOOK.step(dt) }
 
 /* after the level's materials are final and the lamp field is baked (game.js, at load): capture the street once from the
    middle of the block and give the block's lit materials that probe as their environment */
-export function finishLook() { if (!LOOK.on || LOOK.env) return; const root = LOOK.root;
+export function finishLook() { if (LOOK.on) holes();  /* 0.14.1: made while loading; the first bullet hole used to freeze the game for a fifth of a second */ if (!LOOK.on || LOOK.env) return; const root = LOOK.root;
   const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: false }), cc = new THREE.CubeCamera(0.3, 160, rt);
   cc.position.set(2.6, 1.5, 24); S.add(cc); cc.update(R, S); S.remove(cc);
   const pm = new THREE.PMREMGenerator(R), env = pm.fromCubemap(rt.texture).texture; pm.dispose(); rt.dispose(); LOOK.env = env;
@@ -109,25 +109,38 @@ export function bulletHole(W, x, y, z, dx, dy, dz) { if (!LOOK.on) return; const
   im.setMatrixAt(BH.i, _mm.compose(_p, _q, _s.set(sz, sz, sz))); im.instanceMatrix.needsUpdate = true; BH.i = (BH.i + 1) % BH.n }
 
 const _ray = new THREE.Raycaster(), _dn = new THREE.Vector3(0, -1, 0);
-function groundY(root, x, z) { if (!LOOK.gm) { LOOK.gm = []; root.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.isSprite && o.material && !o.material.transparent && o !== LOOK.sky) LOOK.gm.push(o) }) }
+function groundY(root, x, z) { if (!LOOK.gm) { LOOK.gm = []; root.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.isSprite && o.material && (!o.material.transparent || o.material.name === 'MI_StreetDecals') && o !== LOOK.sky) LOOK.gm.push(o) }) }
   _ray.set(_p.set(x, 4, z), _dn); _ray.far = 6; const h = _ray.intersectObjects(LOOK.gm, false)[0]; return h ? h.point.y : 0.17 }
+/* 0.14.1: the police car and the taxi are modelled nose-down by about a degree; turn a car about its axles until all four tyres touch */
+function level(o) { const v = new THREE.Vector3(), ax = new THREE.Vector3(), q = new THREE.Quaternion();
+  for (let k = 0; k < 3; k++) { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o, true), lx = b.max.x - b.min.x > b.max.z - b.min.z, c = lx ? (b.min.x + b.max.x) / 2 : (b.min.z + b.max.z) / 2, lo = [[1e9, 0], [1e9, 0]];
+    o.traverse(m => { if (!m.isMesh) return; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const u = lx ? v.x : v.z, e = u < c ? 0 : 1; if (v.y < lo[e][0]) lo[e] = [v.y, u] } });
+    const a = Math.atan2(lo[1][0] - lo[0][0], lo[1][1] - lo[0][1]); ax.set(lx ? 0 : 1, 0, lx ? 1 : 0); o.quaternion.premultiply(q.setFromAxisAngle(ax, lx ? -a : a)) } o.updateMatrixWorld(true) }
+/* soft dark patch under every parked car: the flood light and the lamps cast no shadow, so without it cars look like they hover. One draw for all of them */
+function underCars(root, list) { const c = document.createElement('canvas'); c.width = 64; c.height = 32; const g = c.getContext('2d'), d = g.createImageData(64, 32);
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 64; x++) { const e = Math.min(x + 0.5, 63.5 - x) / 9, f = Math.min(y + 0.5, 31.5 - y) / 7, s = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t) }; d.data[(y * 64 + x) * 4 + 3] = 225 * s(e) * s(f) } g.putImageData(d, 0, 0);
+  const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), list.length);
+  list.forEach(([x, y, z, ry, L, w], i) => im.setMatrixAt(i, _mm.compose(_p.set(x, y + 0.012, z), _q.setFromAxisAngle(_dn, -ry), _s.set(L + 0.35, 1, w + 0.3)))); im.frustumCulled = false; im.renderOrder = -2; root.add(im) }
 async function dressBlock(root) {
   const [tyre, flood, gen, crate, pt] = await Promise.all(['old_tyre', 'flood_lights', 'portable_generator', 'wooden_crate_01', 'police_taxi'].map(n => load('assets/street/' + n + '.glb', true)));
-  const put = (g, x, z, ry = 0, s = 1, rx = 0, dy = 0) => { const o = g.scene.clone(true); o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true } });
-    o.position.set(x, groundY(root, x, z) + dy, z); o.rotation.set(rx, ry, 0); o.scale.setScalar(s); root.add(o); return o };
+  const put = (g, x, z, ry = 0, s = 1, rx = 0, dy = 0) => { const o = g.scene.clone(true); o.traverse(m => { if (m.isMesh) { m.castShadow = !m.material.transparent; m.receiveShadow = true } });
+    o.position.set(0, 0, 0); o.rotation.set(rx, ry, 0, 'YXZ'); o.scale.setScalar(s); o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o, true); o.position.set(x, groundY(root, x, z) - b.min.y + dy, z); o.userData.hgt = b.max.y - b.min.y; root.add(o); return o };  /* 0.14.1 stands on its lowest point */
+  /* which way up lies flat: the tyre's thin side has to face the sky */
+  const TF = (() => { tyre.scene.updateMatrixWorld(true); const s = new THREE.Box3().setFromObject(tyre.scene, true).getSize(new THREE.Vector3()); return s.y > Math.min(s.x, s.z) * 1.2 ? Math.PI / 2 : 0 })();
   /* west sidewalk, just ahead of Stop 1 */
   const fl = put(flood, -7.4, 23.2, -2.3); put(gen, -7.9, 21.6, 0.4); put(crate, -8.2, 25.0, 0.3); put(crate, -8.1, 25.0, 1.1, 1, 0, 0.62);
-  put(tyre, -6.9, 20.4, 0, 1, Math.PI / 2, 0.12); put(tyre, -6.95, 20.4, 0.6, 1, Math.PI / 2, 0.36);
+  const t0 = put(tyre, -6.9, 20.4, 0, 1, TF); put(tyre, -6.95, 20.44, 0.6, 1, TF, t0.userData.hgt * 0.96);
   /* strewn across the lanes */
-  put(tyre, -2.4, 17.2, 0.9, 1, Math.PI / 2, 0.12); put(crate, 1.2, 13.5, 0.7, 0.9);
+  put(tyre, -2.4, 17.2, 0.9, 1, TF); put(crate, 1.2, 13.5, 0.7, 0.9);
   /* a patrol car left at the checkpoint, light bar still turning, and a taxi abandoned against the far kerb
      (Comrade1280's Generic Civil Service Vehicles, CC-BY 4.0: police sedan and taxi only, textures 512 px) */
+  const under = WORLD.cars.map(c => [c.x, c.o.position.y, c.z, c.ry, c.hx * 2, c.box.hz * 2]);
   const veh = (name, x, z, ry, len) => { const src = pt.scene.getObjectByName(name); if (!src) return null; pt.scene.updateMatrixWorld(true); const o = src.clone(true); o.position.set(0, 0, 0); src.parent.getWorldQuaternion(o.quaternion).multiply(src.quaternion); o.scale.set(1, 1, 1);
-    const g = new THREE.Group(); g.add(o); o.updateMatrixWorld(true); let b = new THREE.Box3().setFromObject(o); const sz = b.getSize(new THREE.Vector3()), k = len / Math.max(sz.x, sz.z); o.scale.setScalar(k);
-    o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o); const c = b.getCenter(new THREE.Vector3()); o.position.set(-c.x, -b.min.y, -c.z);
-    g.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true } }); g.position.set(x, groundY(root, x, z), z); g.rotation.y = ry; root.add(g);
-    const along = sz.x > sz.z; const bx = addBox(x, z, (along ? len : len * sz.x / sz.z) / 2, (along ? len * sz.z / sz.x : len) / 2, -ry, 1.45); bx.nohole = true; return g };
-  const cop = veh('police_sedan', -3.6, 21.2, 0.55, 4.9); veh('taxi', 4.9, 9.8, -0.25, 4.7);
+    const g = new THREE.Group(); g.add(o); squareUp(o); level(o); let b = new THREE.Box3().setFromObject(o, true); const sz = b.getSize(new THREE.Vector3()), k = len / Math.max(sz.x, sz.z); o.scale.setScalar(k);
+    o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o, true); const c = b.getCenter(new THREE.Vector3()); o.position.set(-c.x, -b.min.y, -c.z);
+    g.traverse(m => { if (m.isMesh) { m.castShadow = !m.material.transparent; m.receiveShadow = true } }); g.position.set(x, groundY(root, x, z), z); g.rotation.y = ry; root.add(g);
+    const along = sz.x > sz.z; const bx = addBox(x, z, (along ? len : len * sz.x / sz.z) / 2, (along ? len * sz.z / sz.x : len) / 2, ry, 1.45); bx.nohole = true; under.push([x, g.position.y, z, along ? ry : ry + Math.PI / 2, len, along ? len * sz.z / sz.x : len * sz.x / sz.z]); return g };
+  const cop = veh('police_sedan', -3.6, 21.2, 0.55, 4.9); veh('taxi', 4.9, 9.8, -0.25, 4.7); underCars(root, under);
   if (cop) { cop.updateMatrixWorld(true); const cb = new THREE.Box3().setFromObject(cop), top = cb.max.y + 0.05, cx = (cb.min.x + cb.max.x) / 2, cz = (cb.min.z + cb.max.z) / 2;
     const red = new THREE.PointLight(0xff2a2a, 0, 11, 1.6), blue = new THREE.PointLight(0x2a5aff, 0, 11, 1.6); red.position.set(cx - 0.35, top, cz); blue.position.set(cx + 0.35, top, cz); root.add(red, blue);
     const gs = c => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.setScalar(1.1); root.add(s); return s };

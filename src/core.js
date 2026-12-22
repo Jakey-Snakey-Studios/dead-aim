@@ -37,13 +37,18 @@ export const cam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 1, 
 /* 0.6.2 two passes, the standard FPS way: the world with a 25 cm near plane (the old 4 cm one cost so much depth precision that
    kerbs, road paint and walls flickered against each other from about 20 m out), then the held gun and arms (layer 1) over it with
    their own 2 cm near plane on a cleared depth buffer */
-export const VMR = { root: null, near: 0.02 };
+export const VMR = { root: null, near: 0.02, S: new THREE.Scene(), rig: new THREE.Group() }; VMR.rig.matrixAutoUpdate = false; VMR.S.add(VMR.rig);
 export const draw = () => { const v = VMR.root; cam.layers.set(0); if (!v || !v.visible) return R.render(S, cam);
   R.render(S, cam);
-  v.traverse(o => o.layers.set(1)); const n = cam.near, ac = R.autoClear, su = R.shadowMap.needsUpdate, bg = S.background;
-  cam.near = VMR.near; cam.updateProjectionMatrix(); cam.layers.set(1); R.autoClear = false; R.shadowMap.needsUpdate = false; S.background = null;
-  R.clearDepth(); R.render(S, cam);
-  S.background = bg; R.autoClear = ac; R.shadowMap.needsUpdate = su; cam.near = n; cam.updateProjectionMatrix(); cam.layers.set(0) };
+  /* 0.15.0 the pistol and hands bring their own scene and camera (pistol.js) */
+  if (VMR.alt && VMR.alt.w) { const V = VMR.alt, ac = R.autoClear, su = R.shadowMap.needsUpdate; V.cam.aspect = cam.aspect; V.cam.updateProjectionMatrix(); R.autoClear = false; R.shadowMap.needsUpdate = false; R.clearDepth(); R.render(V.S, V.cam); R.autoClear = ac; R.shadowMap.needsUpdate = su; return }
+  /* 0.14.1 the gun has its own small scene. It used to be drawn by running the whole street through the renderer a second time with a
+     different set of lights, which also made every street material re-check its shader twice a frame: about half the frame */
+  VMR.rig.matrix.copy(cam.matrixWorld); VMR.S.environment = S.environment; VMR.S.environmentIntensity = S.environmentIntensity; VMR.S.fog = S.fog;
+  const n = cam.near, ac = R.autoClear, su = R.shadowMap.needsUpdate;
+  const fv = cam.fov; if (VMR.fov) cam.fov = VMR.fov; cam.near = VMR.near; cam.updateProjectionMatrix(); R.autoClear = false; R.shadowMap.needsUpdate = false;
+  R.clearDepth(); R.render(VMR.S, cam);
+  R.autoClear = ac; R.shadowMap.needsUpdate = su; cam.near = n; cam.fov = fv; cam.updateProjectionMatrix(); cam.layers.set(0) };
 export function fitView() {
   R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight;
   // keep about 34 m of street across the short axis whatever the screen shape

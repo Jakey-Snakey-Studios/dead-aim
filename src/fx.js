@@ -159,6 +159,7 @@ export function initFX() {
   FX.puff = sheet('assets/fx/puff.png', 3, 3, false, TOUCH ? 160 : 260);
   FX.flashS = sheet('assets/fx/flash.png', 3, 3, true, 60);
   FX.glow = new Sheet(glowTex, 1, 1, true, 200);
+  FX.impact = new Sheet(impactTex(), 2, 2, true, 32); FX.impact.mesh.material.depthTest = false; FX.impact.mesh.renderOrder = 4;   /* 0.14.0: Steel Badge's arcade hit spark, over the body it strikes, under the held gun */
   FX.lines = new Lines(TOUCH ? 160 : 260);
   FX.lasers = new Lines(24);
   FX.scorch = new Decals(fxTex('assets/fx2/scorch_01.webp'), 40, 0x0b0a09, 0.92);
@@ -169,13 +170,37 @@ export function initFX() {
   FX.blobs = new Blobs(TOUCH ? 280 : 420);  // 0.29.0: room for the horde (was 64)
 }
 export function stepFX(dt) {
-  for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow']) FX[k].step(dt);
+  for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'impact']) FX[k].step(dt);
   FX.lines.step(dt); FX.lasers.step(dt); FX.chunks.step(dt); stepWaves(dt);
   for (const l of LIGHTS) { const u = l.userData; if (l.intensity > 0) { u.t += dt; const k = Math.max(0, 1 - u.t / u.d); l.intensity = u.i0 * k * k; if (k <= 0) l.intensity = 0 } }
   { const u = MZ.userData; u.hot -= dt; u.lvl = u.hot > 0 ? Math.min(1, u.lvl + dt * 40) : Math.max(0, u.lvl - dt / 0.08); MZ.intensity = u.lvl * MZ_CAP * (0.88 + Math.random() * 0.12) }
 }
 export const beginFX = () => FX.rings.clear();
-export function clearFX() { for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'lines', 'lasers', 'chunks', 'scorch', 'blood', 'ichor']) FX[k].clear() }
+export function clearFX() { for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'impact', 'lines', 'lasers', 'chunks', 'scorch', 'blood', 'ichor']) FX[k].clear() }
+
+/* 0.14.0 (from Steel Badge 0.7.0): the arcade hit spark. A 2x2 sheet of jagged starbursts: a white-hot core, long uneven yellow spikes and short
+   orange ones between them, like the hit sparks of 90s light-gun cabinets. Drawn once into a canvas. */
+function impactTex() { const N = 256, C = 512, c = document.createElement('canvas'); c.width = c.height = C; const g = c.getContext('2d');
+  let sd = 7; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const spikes = (h, k, n, L0, L1, w, col) => { g.fillStyle = col; const a0 = R() * 6.28;
+    for (let i = 0; i < n; i++) { const a = a0 + i * 6.2832 / n + (R() - 0.5) * 0.35, L = h * (L0 + (L1 - L0) * R()), ww = w * (0.7 + R() * 0.6);
+      g.beginPath(); g.moveTo(k[0] + Math.cos(a - ww) * h * 0.1, k[1] + Math.sin(a - ww) * h * 0.1); g.lineTo(k[0] + Math.cos(a) * L, k[1] + Math.sin(a) * L); g.lineTo(k[0] + Math.cos(a + ww) * h * 0.1, k[1] + Math.sin(a + ww) * h * 0.1); g.closePath(); g.fill() } };
+  for (let v = 0; v < 4; v++) { const h = N / 2, k = [(v % 2) * N + h, ((v / 2) | 0) * N + h];
+    const r = g.createRadialGradient(k[0], k[1], 0, k[0], k[1], h * 0.62); r.addColorStop(0, 'rgba(255,170,60,0.55)'); r.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = r; g.beginPath(); g.arc(k[0], k[1], h * 0.62, 0, 6.29); g.fill();
+    spikes(h, k, 9 + v, 0.45, 0.7, 0.2, 'rgba(255,110,30,0.9)');
+    spikes(h, k, 6 + (v & 1), 0.62, 0.97, 0.13, 'rgba(255,215,80,1)');
+    spikes(h, k, 6 + (v & 1), 0.3, 0.5, 0.11, 'rgba(255,250,215,1)');
+    const w = g.createRadialGradient(k[0], k[1], 0, k[0], k[1], h * 0.26); w.addColorStop(0, 'rgba(255,255,255,1)'); w.addColorStop(0.55, 'rgba(255,245,200,0.95)'); w.addColorStop(1, 'rgba(255,200,90,0)'); g.fillStyle = w; g.beginPath(); g.arc(k[0], k[1], h * 0.26, 0, 6.29); g.fill() }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t }
+/* the hit itself, sized from its distance so it reads the same anywhere on screen; k makes it smaller in a crowd */
+export function impactHit(x, y, z, dist, head = false, dx = 0, dz = 0, k = 1) {
+  const s = Math.max(0.3, dist * (head ? 0.18 : 0.16)) * k;
+  FX.impact.add({ x, y, z, life: 0.11, s0: s * 0.55, s1: s * 1.15, c: [1, 1, 1], a0: 1, a1: 0, f0: (Math.random() * 4) | 0, vr: rnd(-3, 3) });
+  FX.impact.add({ x, y, z, life: 0.06, s0: s * 0.35, s1: s * 0.5, c: [1, 1, 1], a0: 1, a1: 0.4, f0: (Math.random() * 4) | 0 });
+  FX.glow.add({ x, y, z, life: 0.14, s0: s * 1.1, s1: s * 1.5, c: [1, 0.6, 0.25], a0: 0.2, a1: 0 });
+  sparks(x, y, z, head ? 6 : 4, [1, 0.85, 0.45], 8);
+  for (let i = 0; i < (head ? 4 : 3); i++) FX.puff.add({ x, y, z, vx: -dx * rnd(0.5, 2) + rnd(-0.8, 0.8), vy: rnd(0.2, 1.5), vz: -dz * rnd(0.5, 2) + rnd(-0.8, 0.8), life: rnd(0.22, 0.4), s0: s * 0.25, s1: s * 0.6, c: [0.5, 0.05, 0.04], a0: 0.85, a1: 0, grav: 4, drag: 3 });
+}
 
 // ---------- recipes ----------
 const WHITE = [1, 1, 1];

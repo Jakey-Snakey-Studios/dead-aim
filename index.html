@@ -46,7 +46,7 @@
 <title>Nobody Leaves Hollis Street</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="Hollis Street"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/actors.js":"./src/actors.js?v=0.13.4","./src/audio.js":"./src/audio.js?v=0.13.4","./src/cast.js":"./src/cast.js?v=0.13.4","./src/core.js":"./src/core.js?v=0.13.4","./src/diner.js":"./src/diner.js?v=0.13.4","./src/fx.js":"./src/fx.js?v=0.13.4","./src/game.js":"./src/game.js?v=0.13.4","./src/horde.js":"./src/horde.js?v=0.13.4","./src/hordenight.js":"./src/hordenight.js?v=0.13.4","./src/levels.js":"./src/levels.js?v=0.13.4","./src/look.js":"./src/look.js?v=0.13.4","./src/subway.js":"./src/subway.js?v=0.13.4","./src/world.js":"./src/world.js?v=0.13.4"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/actors.js":"./src/actors.js?v=0.15.0","./src/audio.js":"./src/audio.js?v=0.15.0","./src/cast.js":"./src/cast.js?v=0.15.0","./src/core.js":"./src/core.js?v=0.15.0","./src/diner.js":"./src/diner.js?v=0.15.0","./src/fx.js":"./src/fx.js?v=0.15.0","./src/game.js":"./src/game.js?v=0.15.0","./src/horde.js":"./src/horde.js?v=0.15.0","./src/hordenight.js":"./src/hordenight.js?v=0.15.0","./src/levels.js":"./src/levels.js?v=0.15.0","./src/look.js":"./src/look.js?v=0.15.0","./src/pistol.js":"./src/pistol.js?v=0.15.0","./src/subway.js":"./src/subway.js?v=0.15.0","./src/world.js":"./src/world.js?v=0.15.0"}}</script>
 <style>
 /* Nobody Leaves Hollis Street (was Dead Aim): arcade cabinet at night. Bone-white figures, blood red for danger and the combo, brass amber for ammo.
    0.6.1 Blood Gothic (Jacob's pick of three): Cinzel, a carved Roman serif, for everything; blood red on black, bone-white figures,
@@ -60,9 +60,10 @@ body.play{cursor:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;transition:filter .25s}
 html.shot #c{filter:saturate(.5) contrast(1.15)}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 62%,rgba(0,0,0,.5))}
-#hurt{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 120px rgba(255,20,10,.55);background:radial-gradient(ellipse at center,transparent 55%,rgba(120,0,0,.35))}#hurt.on{animation:hurt .45s ease-out}
-@keyframes hurt{0%{opacity:1}100%{opacity:0}}
-#low{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 160px rgba(200,0,0,.6);transition:opacity .3s}#low.on{opacity:1;animation:pulse 1s infinite}
+/* 0.14.0: no red damage screen; a hit cracks the glass at one edge (from Steel Badge) */
+#hurt{position:fixed;width:min(34vmin,320px);height:min(34vmin,320px);pointer-events:none;opacity:0;z-index:4;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cpath d='M100.0 100.0 L114.7 101.1 L127.8 98.8 L139.9 108.7 L152.3 109.0 L166.3 95.1 L180.0 109.3 M100.0 100.0 L107.1 104.3 L117.7 109.4 L131.0 116.5 L146.9 118.4 L159.9 124.8 L168.6 141.9 M100.0 100.0 L101.8 108.9 L103.0 124.6 L106.4 137.3 L106.9 149.4 L104.1 160.6 L96.5 173.3 M100.0 100.0 L99.2 115.4 L100.4 131.4 L97.8 140.6 L96.1 156.2 L99.9 168.9 L96.6 178.5 L113.9 190.1 M100.0 100.0 L96.5 114.4 L96.1 123.2 L102.3 134.7 L93.0 144.6 L106.3 159.8 L107.7 172.7 M100.0 100.0 L91.7 106.7 L81.8 119.3 L73.1 132.9 L63.7 136.0 L64.3 147.4 L49.7 149.5 L55.6 166.4 L39.9 173.3 M100.0 100.0 L85.2 96.5 L74.2 92.4 L61.9 87.7 L50.2 83.4 L34.6 81.2 L25.6 72.2 L12.5 81.7 L-0.9 70.4 M100.0 100.0 L93.4 95.3 L81.6 90.4 L74.3 78.3 L67.7 72.9 L59.4 64.6 L51.7 57.0 L30.3 63.6 L34.3 42.8 M100.0 100.0 L92.8 93.0 L83.0 84.9 L74.7 77.7 L69.7 67.2 L59.6 62.7 L43.7 59.8 L47.6 37.3 L28.9 41.3 L18.1 31.6 M100.0 100.0 L106.7 90.7 L109.5 82.0 L119.2 75.7 L126.6 66.9 L124.4 54.3 L141.3 49.8 L133.4 31.0 M100.0 100.0 L112.1 98.3 L126.6 102.5 L136.0 96.1 L150.6 101.2 L164.8 94.6 M113.1 101.1 L114.0 106.1 M112.2 105.3 L101.3 113.6 M101.3 113.6 L101.2 115.7 M100.9 111.9 L99.1 115.8 M84.7 95.6 L87.5 90.4 M88.1 90.9 L89.2 89.1 M106.8 88.8 L113.3 99.6 M112.2 99.7 L114.3 101.2 M132.7 102.7 L123.7 110.4 M75.4 93.0 L74.4 80.4 M77.6 82.9 L77.9 77.6 M79.4 79.2 L117.7 71.0 M127.8 99.2 L133.1 102.7 M156.2 104.7 L145.5 119.9 M148.1 121.0 L105.6 156.7 M105.6 156.3 L104.4 158.4 M63.0 139.4 L44.6 84.2 M53.4 86.7 L61.6 70.6 M59.7 69.1 L63.7 63.4 M123.5 61.6 L146.2 98.7 M145.3 98.8 L159.2 104.9' fill='none' stroke='rgba(10,20,30,.55)' stroke-width='2.6' stroke-linejoin='round'/%3E%3Cpath d='M100.0 100.0 L114.7 101.1 L127.8 98.8 L139.9 108.7 L152.3 109.0 L166.3 95.1 L180.0 109.3 M100.0 100.0 L107.1 104.3 L117.7 109.4 L131.0 116.5 L146.9 118.4 L159.9 124.8 L168.6 141.9 M100.0 100.0 L101.8 108.9 L103.0 124.6 L106.4 137.3 L106.9 149.4 L104.1 160.6 L96.5 173.3 M100.0 100.0 L99.2 115.4 L100.4 131.4 L97.8 140.6 L96.1 156.2 L99.9 168.9 L96.6 178.5 L113.9 190.1 M100.0 100.0 L96.5 114.4 L96.1 123.2 L102.3 134.7 L93.0 144.6 L106.3 159.8 L107.7 172.7 M100.0 100.0 L91.7 106.7 L81.8 119.3 L73.1 132.9 L63.7 136.0 L64.3 147.4 L49.7 149.5 L55.6 166.4 L39.9 173.3 M100.0 100.0 L85.2 96.5 L74.2 92.4 L61.9 87.7 L50.2 83.4 L34.6 81.2 L25.6 72.2 L12.5 81.7 L-0.9 70.4 M100.0 100.0 L93.4 95.3 L81.6 90.4 L74.3 78.3 L67.7 72.9 L59.4 64.6 L51.7 57.0 L30.3 63.6 L34.3 42.8 M100.0 100.0 L92.8 93.0 L83.0 84.9 L74.7 77.7 L69.7 67.2 L59.6 62.7 L43.7 59.8 L47.6 37.3 L28.9 41.3 L18.1 31.6 M100.0 100.0 L106.7 90.7 L109.5 82.0 L119.2 75.7 L126.6 66.9 L124.4 54.3 L141.3 49.8 L133.4 31.0 M100.0 100.0 L112.1 98.3 L126.6 102.5 L136.0 96.1 L150.6 101.2 L164.8 94.6 M113.1 101.1 L114.0 106.1 M112.2 105.3 L101.3 113.6 M101.3 113.6 L101.2 115.7 M100.9 111.9 L99.1 115.8 M84.7 95.6 L87.5 90.4 M88.1 90.9 L89.2 89.1 M106.8 88.8 L113.3 99.6 M112.2 99.7 L114.3 101.2 M132.7 102.7 L123.7 110.4 M75.4 93.0 L74.4 80.4 M77.6 82.9 L77.9 77.6 M79.4 79.2 L117.7 71.0 M127.8 99.2 L133.1 102.7 M156.2 104.7 L145.5 119.9 M148.1 121.0 L105.6 156.7 M105.6 156.3 L104.4 158.4 M63.0 139.4 L44.6 84.2 M53.4 86.7 L61.6 70.6 M59.7 69.1 L63.7 63.4 M123.5 61.6 L146.2 98.7 M145.3 98.8 L159.2 104.9' fill='none' stroke='rgba(240,250,255,.92)' stroke-width='1.1' stroke-linejoin='round'/%3E%3Ccircle cx='100' cy='100' r='5' fill='rgba(240,250,255,.85)'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 0 2px rgba(0,0,0,.5))}#hurt.on{animation:hurt .45s ease-out forwards}
+@keyframes hurt{0%{opacity:1}55%{opacity:.9}100%{opacity:0}}
+#low{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 140px rgba(8,4,4,.6);transition:opacity .3s}#low.on{opacity:1;animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.45}}
 #hud{position:fixed;inset:0;pointer-events:none;display:none;z-index:2}#hud.on{display:block}
 .fig{font-family:Cinzel;font-weight:900;line-height:1;text-shadow:0 2px 10px rgba(0,0,0,.9)}
@@ -97,7 +98,7 @@ body.play #xh{display:block}html.lg.noxh #xh{display:none!important}html.padxh b
 #xh i:nth-child(1){left:21px;top:0;width:2px;height:13px}#xh i:nth-child(2){left:21px;bottom:0;width:2px;height:13px}
 #xh i:nth-child(3){top:21px;left:0;height:2px;width:13px}#xh i:nth-child(4){top:21px;right:0;height:2px;width:13px}
 #xh b{position:absolute;left:20px;top:20px;width:4px;height:4px;background:var(--red2);border-radius:50%}
-.lock{position:fixed;left:0;top:0;z-index:3;pointer-events:none;display:none;border:3px solid var(--red2);border-radius:50%;box-shadow:0 0 12px rgba(255,60,30,.7),inset 0 0 10px rgba(255,60,30,.5)}.lock.hot{border-color:#fff;box-shadow:0 0 18px rgba(255,40,20,1)}
+.lock{position:fixed;left:0;top:0;z-index:3;pointer-events:none;display:none;border:calc(2px * var(--lk,1)) solid var(--red2);border-radius:50%;box-shadow:0 0 12px rgba(255,60,30,.7),inset 0 0 10px rgba(255,60,30,.5)}.lock.hot{border-color:#fff;box-shadow:0 0 18px rgba(255,40,20,1)}
 #xh.hit i{background:var(--red2)}#xh.kill{transform:rotate(45deg)}#xh.kill i{background:var(--red)}
 /* screens */
 .scr::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:.14;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")}
@@ -150,14 +151,14 @@ html:not(.touch) #boss{top:calc(max(10px,env(safe-area-inset-top)) + 122px)}html
 </head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div><div id="low"></div>
 <div id="hud">
-  <div id="hpw"><div class="lb">Health</div><div id="hpb"></div></div>
+  <div id="hpw"><div class="lb">Lives</div><div id="hpb"></div></div>
   <div id="scw"><div id="sc" class="fig">0</div><div id="cb">X2 Combo</div><div id="cbar"><i></i></div></div>
   <div id="stw"><div class="lb" id="stL">Stage 1</div><div id="st" class="fig">Hollis Street</div></div>
   <div id="boss"><span class="lb">The Marauder</span><div><i id="bossI"></i></div></div>
   <div id="msg"><span id="msgT"></span><span id="msgS"></span></div>
   <div id="rl">Reload</div>
-  <div id="gw"><div class="lb">Grenades · G</div><div id="gn" class="fig">3</div></div>
-  <div id="amw"><div id="am" class="fig">30</div><div id="wn">Assault Rifle</div></div>
+  <div id="gw"><div class="lb">Grenades · Auto</div><div id="gn" class="fig">3</div></div>
+  <div id="amw"><div id="am" class="fig">8</div><div id="wn">Service Pistol</div></div>
 </div>
 <div id="xh"><i></i><i></i><i></i><i></i><b></b></div>
 <div id="title" class="scr on"><div class="panel">
@@ -166,8 +167,8 @@ html:not(.touch) #boss{top:calc(max(10px,env(safe-area-inset-top)) + 122px)}html
   <div id="ld">Loading</div>
   <button class="btn r" id="bPlay" style="display:none">Start</button>
   <div class="row" id="lvRow" style="display:none"></div>
-  <div class="row"><button class="btn g" id="bLG">Lightgun Mode: Off</button><button class="btn g" id="bXH">Crosshair: On</button><button class="btn g" id="bGFX">Graphics: High</button><button class="btn g" id="bNew">What's New</button></div>
-  <div class="keys">Aim With The Mouse Or Lightgun · Click To Shoot<br>Right Click Or Shoot Off The Screen To Reload · G Or Middle Click: Grenade · Esc: Pause<br>Controller: Sticks Aim · RT Shoot · X Or LB Reload · Y Or RB Grenade · Start Pause<br>Shoot Crates For Heavy Guns · Shoot Cars To Blow Them Up</div>
+  <div class="row"><button class="btn g" id="bEZ">Mode: Normal</button><button class="btn g" id="bLG">Lightgun Mode: Off</button><button class="btn g" id="bXH">Crosshair: On</button><button class="btn g" id="bGFX">Graphics: High</button><button class="btn g" id="bNew">What's New</button></div>
+  <div class="keys">Aim With The Mouse Or Lightgun · Click To Shoot<br>One Shot Per Pull · Shoot Off The Screen Or Run Dry To Reload · Grenades Go Off When You're Swamped · Esc: Pause<br>Controller: Sticks Aim · RT Shoot · Start Pause<br>Shoot Crates For Heavy Guns · Shoot Cars To Blow Them Up</div>
 </div></div>
 <div id="cont" class="scr"><div class="panel"><div class="logo">Continue?</div><div id="cN">9</div><button class="btn r" id="bCont">Shoot To Continue</button></div></div>
 <div id="end" class="scr"><div class="panel"><div class="logo" id="eH">Block Cleared</div><div id="eT">Final Score 0</div><div class="rank" id="eR"></div><div class="rule"></div>
@@ -177,14 +178,14 @@ html:not(.touch) #boss{top:calc(max(10px,env(safe-area-inset-top)) + 122px)}html
 <div id="fade"><span id="fadeT"></span></div>
 <div id="pause" class="scr"><div class="panel"><div class="logo" style="font-size:96px">Paused</div><button class="btn r" id="pResume">Resume</button><button class="btn g" id="pRestart">Restart</button><button class="btn g" id="pQuit">Quit To Title</button></div></div>
 <div id="changes"></div><div id="ver"></div>
-<script src="jss-pad.js?v=0.13.4"></script>
+<script src="jss-pad.js?v=0.15.0"></script>
 <script>
 /* If the host drops a game file (a brief 503), the module never runs and the screen sits on Loading. Retry by reloading, up to 3 times in 2 minutes, then offer a tap to retry. */
 (function(){var K='da-retry',busy=false;function fail(){if(busy||window.__ready)return;busy=true;var s={n:0,t:0};try{s=JSON.parse(sessionStorage.getItem(K))||s}catch(e){}if(Date.now()-s.t>120000)s={n:0,t:Date.now()};s.n++;try{sessionStorage.setItem(K,JSON.stringify(s))}catch(e){}var ld=document.getElementById('ld');if(s.n<=3){if(ld)ld.textContent='Connection Hiccup · Retrying';setTimeout(function(){location.reload()},1500*s.n)}else if(ld){ld.textContent="Couldn't Load · "+(document.documentElement.classList.contains('touch')?'Tap':'Click')+" To Retry";ld.style.cursor='pointer';ld.onclick=function(){try{sessionStorage.removeItem(K)}catch(e){}location.reload()}}}
 window.addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='SCRIPT'&&t.type==='module')fail()},true);
 window.addEventListener('unhandledrejection',function(e){var m=String(e.reason&&e.reason.message||e.reason);if(/dynamically imported module|Failed to fetch|import/i.test(m))fail()});})();
 </script>
-<script type="module" src="src/game.js?v=0.13.4"></script>
+<script type="module" src="src/game.js?v=0.15.0"></script>
 <script>window.JSS_CFG={slug:'dead-aim',title:'#title.on',orient:'landscape',uiSfx:true}</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.

@@ -1,6 +1,6 @@
 # Nobody Leaves Hollis Street Changelog
 
-## 0.15.0 (Dec 22, 2026) Quick Draw (Test Page Only, Working Name)
+## 0.15.0 (Dec 22, 2026) Quick Draw (Live, Working Name)
 Jacob: "what have we done here? poorly placed assets? low framerate?" and "This game needs to play like the others." 0.14.0 brought over the others' effects but kept Hollis's own loop, a held trigger into a swarm. This changes the loop to Steel Badge's and Dead Man's Hand's.
 - **One shot per pull.** A service pistol replaces the rifle: 8 rounds, 0.55 s reload (off the screen, or when it runs dry), head 1 shot, body 2. It is Steel Badge's hands-and-pistol model. Crate guns still hold to fire. In a horde, a new crate lands when a heavy gun runs dry.
 - **Staged zombies.** They come in groups of three or four; the next group comes when one is left. Each takes a mark 3.6 to 6.4 m out, winds up under a closing ring (1.45 s, runners 1.25 s), then lunges. Any hit breaks the wind-up. At most two wind up at once.

@@ -2,7 +2,7 @@
 
 Target device (Jacob, Dec 20, 2026): **PC first.** Build, tune and sign off on the RTX laptop in a desktop browser (1920x1080, mouse and keyboard, controller where the game has one, 60 fps cap). The iPad mini is no longer the target or the release gate: keep touch play working where it exists, but never trade PC quality for it. Only Scrap Dome stays iPad mini first.
 
-Stage: Vertical Slice   Current version: 0.13.4
+Stage: Vertical Slice   Current version: 0.15.0
 
 **Paused (Jacob, Dec 20, 2026).** Steel Badge is the lead light gun game and is finished to 1.0 first. This game takes no new features until then; only fixes Jacob reports. (Jacob asked for the other shooters' gameplay upgrades on Dec 22, 2026: 0.14.0.) When it restarts, it gets the shared cabinet layer from Steel Badge (`steel-badge/docs/cabinet-layer.md`: two players, coin/start, attract mode, high scores, calibration) and a locked 1.0 checklist.
 
@@ -16,8 +16,10 @@ Stage: Vertical Slice   Current version: 0.13.4
 - [ ] Shot collision: some buildings (the street-edge kit fronts, the laundromat kiosk, the distant canyon buildings) have no shot box, so rounds pass through them and leave no hole — Dec 21, 2026
 - [ ] World upgrade, still open: KTX2 textures, N8AO ambient occlusion, recorded night ambience, Kenney Road Block Kit 2.0 and Quaternius Zombie Apocalypse Kit (need a person to download) — Dec 21, 2026
 - [ ] X-Gunner lightgun check when it arrives: button map (trigger, reload, side buttons), off-screen reload, calibration screen — Dec 20, 2026
-- [ ] 0.15.0 Quick Draw is on the test page (plays like the others): Jacob to play it, pick its name, then make it live — Dec 22, 2026
-- [ ] The public game (0.13.4) still has the off-mark cars, the crosswalk gaps, the double-drawn gun and the mid-play freezes — Dec 22, 2026
+- [x] 0.15.0 Quick Draw is live (Jacob: "Make it live", Dec 22, 2026)
+- [ ] Jacob to pick the name for 0.15.0 (working name Quick Draw) — Dec 22, 2026
+- [ ] First load takes about 20 s on a cold browser — Dec 22, 2026
+- [x] Fixed with 0.15.0 going live: the public game had the off-mark cars, the crosswalk gaps, the double-drawn gun and the mid-play freezes — Dec 22, 2026
 - [ ] Horde Night still reads small (nearest zombie 14% of the screen height, median) — Dec 22, 2026
 
 - [ ] Performance next: per-stop visibility lists (hide what a stop can't see), static moon shadows baked or cast only near the camera, merged facade windows; target under 8 ms a frame — Dec 20, 2026
