@@ -196,7 +196,7 @@ function fpGroup(scene, grip = 0.3, roll = 0) {
   return { g: g2, tip };
 }
 function buildVM() {
-  S.add(cam); cam.add(VM); VMR.root = VM; VM.add(VMH); VMH.rotation.order = 'YXZ'; VMH.rotation.y = Math.PI / 2;  // the guns are built barrel-along +X; this turns them to face -Z
+  S.add(cam); VMR.rig.add(VM); VMR.root = VM; VM.add(VMH); VMH.rotation.order = 'YXZ'; VMH.rotation.y = Math.PI / 2;  // the guns are built barrel-along +X; this turns them to face -Z
   const add = (k, o, len) => { if (!o) return; const g = o.g; g.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; m.renderOrder = 5 } });
     const b = new THREE.Box3().setFromObject(g), L = b.max.x - b.min.x; if (L > 0) g.scale.multiplyScalar(len / L); g.visible = k === 'rifle'; VMH.add(g);
     VMG[k] = { g, tip: o.tip } };

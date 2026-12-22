@@ -12,7 +12,7 @@ const V3 = THREE.Vector3;
 /* every prop is a real model: Sketchfab (CC BY, see CREDITS.md) and Poly Haven (CC0), Draco and 512 px WebP */
 const FILES = { counter: 'diner/counter', booth: 'diner/booth', table: 'diner/table', stool: 'diner/stool', jukebox: 'diner/jukebox', door: 'diner/door',
   fridge: 'diner/fridge', stove: 'diner/stove', fryer: 'diner/fryer', cabinets: 'diner/cabinets', fence: 'diner/fence', crate: 'diner/crate', pcrate: 'diner/pcrate',
-  seclight: 'diner/seclight', fireescape: 'diner/fireescape', gutter: 'diner/gutter', shutter: 'diner/shutter', pendant: 'diner/pendant', tube: 'diner/tube', rack: 'diner/rack',
+  seclight: 'diner/seclight', fireescape: 'diner/fireescape', shutter: 'diner/shutter', pendant: 'diner/pendant', tube: 'diner/tube', rack: 'diner/rack',
   dumpster: 'ph/dumpster', trashbag: 'ph/trashbag', box: 'ph/cardboard_box_01', aircon: 'ph/exterior_aircon_unit', rshut: 'ph/rollershutter_window_01',
   streetlight: 'kit/streetlight', stoveb: 'lo/env_barrel_stove', trash: 'lo/env_metal_trash_can' };
 
@@ -156,9 +156,9 @@ export async function buildDiner() {
     put('shutter', 23.6, -0.5, -Math.PI / 2, { len: 5, box: false }); addBox(24, -0.5, 0.4, 3, 0, 4);
     fence('z', -31, -3, 2, 2.4);
     block(-40, -31, -40, -16, 9, brickD);  /* the cross alley past the fence stays open (x -40..-31, z -16..2) for the horde */
-    // dressing on the alley walls: fire escapes, gutters, AC units, a duct, security lights over the doors
+    // dressing on the alley walls: fire escapes, AC units, a duct, security lights over the doors
     put('fireescape', -1, -3.45, Math.PI, { h: 6, y: 2.6, box: false, cast: true }); put('fireescape', 18, -3.45, Math.PI, { h: 6, y: 2.6, box: false, cast: true });
-    put('gutter', -14.2, -3.15, 0, { h: 8, box: false }); put('gutter', 12.2, -3.15, 0, { h: 8, box: false });
+    /* 0.14.1: the two drainpipes are gone. The model is a whole sheet of gutter parts in one mesh, so at 8 m tall it hung giant pipes across the alley and through the camera */
     for (const [x, z, r] of [[-20, -3.25, 0], [16, -3.25, 0], [-8, 2.3, Math.PI]]) put('aircon', x, z, r, { len: 1, y: 1.9, box: false });
     for (const [x, z, r] of [[6, 2.25, Math.PI], [-9, -3.25, 0], [-22, 2.25, Math.PI], [16, 2.25, Math.PI]]) { put('seclight', x, z, r, { len: 0.4, y: 2.9, box: false }); lamp(x, 2.85, z + (z > 0 ? -0.5 : 0.5)) }
     lamp(-36, 4.2, -6);
