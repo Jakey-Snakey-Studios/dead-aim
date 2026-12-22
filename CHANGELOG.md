@@ -1,5 +1,17 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.15.0 (Dec 22, 2026) Quick Draw (Test Page Only, Working Name)
+Jacob: "what have we done here? poorly placed assets? low framerate?" and "This game needs to play like the others." 0.14.0 brought over the others' effects but kept Hollis's own loop, a held trigger into a swarm. This changes the loop to Steel Badge's and Dead Man's Hand's.
+- **One shot per pull.** A service pistol replaces the rifle: 8 rounds, 0.55 s reload (off the screen, or when it runs dry), head 1 shot, body 2. It is Steel Badge's hands-and-pistol model. Crate guns still hold to fire. In a horde, a new crate lands when a heavy gun runs dry.
+- **Staged zombies.** They come in groups of three or four; the next group comes when one is left. Each takes a mark 3.6 to 6.4 m out, winds up under a closing ring (1.45 s, runners 1.25 s), then lunges. Any hit breaks the wind-up. At most two wind up at once.
+- **Five lives** (Easy: seven), 1.2 s of safety after a hit. A health pickup is an extra life.
+- **Shorter fights.** About 60% of the zombies per beat, story hordes 110/70/70 to 60/40/40, nothing jumps you while the camera moves. Horde Night keeps its numbers.
+- **The view follows the crosshair** up to 2.9 degrees. Grenades go off on their own only against a horde or on your last life.
+- **Placement.** Car centring had been switched off since 0.1.0 by a `//` note mid-line, so every car stood off its mark and into its neighbours. Cars, cones, barrels, bins and barriers now stand on the road or the walk (they were sunk or floating). The police car and taxi sit level with a shadow under them. A 3 m gap in the road under all four crosswalks is closed. Blank white shop fronts show rooms. The tyre lies flat. Rosie's alley lost two drainpipes that were a whole parts sheet blown up to 8 m, across the camera.
+- **Freezes.** The first bullet hole (0.2 s) and the first burning car (0.5 s) built their shaders mid-play. Both now reuse shaders built while loading.
+- **Speed.** The held gun has its own small scene (it used to run the whole street through the renderer twice). One shadow shape per block instead of one per material. Median about 9 ms; 95% of frames under 10.6 ms (0.14.0: 12.1), one run each at 1920x1080 on a shared GPU.
+- **The tab crash was most likely the test setup, not the game.** The crash files show the browser's processes exiting the way a console signal closes them, and in a console of their own every run has passed.
+
 ## 0.14.0 (Dec 22, 2026) Arcade Pass (Test Page Only)
 Jacob: "Hollis street needs the enhancements to gameplay we've made to the other shooters". Brought over from Steel Badge, Dead Man's Hand, Erebus and Bunker Zero. Starts from an unfinished pass of Dec 21 (branch `claude/arcade-pass`, never committed).
 - **Bigger and closer.** View 56 to 47 degrees (Dead Man's Hand's), and zombies come from about half the distance. The held gun keeps its own 56 degree view (`VMR.fov`), so it doesn't grow. The horde keeps its range, because it walks out of the haze.

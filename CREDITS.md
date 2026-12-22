@@ -118,3 +118,4 @@ Dead Aim reuses Major Invasion's world, characters, effects and sounds; the cred
 - Wall relief: ambientCG Bricks105, PaintedPlaster013 and Concrete046 normal maps (CC0), assets/tex/*_n.webp.
 - Bullet hole: made in-house from an ambientCG Concrete042C photo (CC0), assets/street/bullet_hole.webp. The instanced decal idea follows mohsenheydari/three-fps BulletDecals (MIT); no code was copied.
 
+- Held pistol and gloved hands (0.15.0, test page): "FPS pistol animations" by Cransh (@ccransh), CC BY 4.0, Sketchfab: https://sketchfab.com/3d-models/fps-pistol-animations-0d7a343dcb6f401197a73c91aee93f6d (textures re-encoded as WebP). The same model as Steel Badge.

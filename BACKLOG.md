@@ -7,7 +7,7 @@ Stage: Vertical Slice   Current version: 0.13.4
 **Paused (Jacob, Dec 20, 2026).** Steel Badge is the lead light gun game and is finished to 1.0 first. This game takes no new features until then; only fixes Jacob reports. (Jacob asked for the other shooters' gameplay upgrades on Dec 22, 2026: 0.14.0.) When it restarts, it gets the shared cabinet layer from Steel Badge (`steel-badge/docs/cabinet-layer.md`: two players, coin/start, attract mode, high scores, calibration) and a locked 1.0 checklist.
 
 ## P1 (Fix Now)
-- [ ] Browser tab crash seen in hidden tests of live 0.13.3 and 0.14.0 on Dec 22 (0xC0000005, 7 to 27 s into play), then not again in the same tests; cause not found. Ask Jacob if he has ever seen it — Dec 22, 2026
+- [x] Browser tab crash in hidden tests: most likely the shared test console closing the browser, not the game (checked Dec 22, 2026). Run long browser tests in their own console
 - [x] 0.13.3 phone and iPad memory fix: works on Jacob's phone, live. Still to check on a real iPad — Dec 22, 2026
 - [ ] Level 2 (Rosie's Diner) peaks at 271 MB of graphics memory on a phone; the budget is 200 MB — Dec 22, 2026
 
@@ -16,7 +16,8 @@ Stage: Vertical Slice   Current version: 0.13.4
 - [ ] Shot collision: some buildings (the street-edge kit fronts, the laundromat kiosk, the distant canyon buildings) have no shot box, so rounds pass through them and leave no hole — Dec 21, 2026
 - [ ] World upgrade, still open: KTX2 textures, N8AO ambient occlusion, recorded night ambience, Kenney Road Block Kit 2.0 and Quaternius Zombie Apocalypse Kit (need a person to download) — Dec 21, 2026
 - [ ] X-Gunner lightgun check when it arrives: button map (trigger, reload, side buttons), off-screen reload, calibration screen — Dec 20, 2026
-- [ ] 0.14.0 Arcade Pass is on the test page: Jacob to play it, then make it live — Dec 22, 2026
+- [ ] 0.15.0 Quick Draw is on the test page (plays like the others): Jacob to play it, pick its name, then make it live — Dec 22, 2026
+- [ ] The public game (0.13.4) still has the off-mark cars, the crosswalk gaps, the double-drawn gun and the mid-play freezes — Dec 22, 2026
 - [ ] Horde Night still reads small (nearest zombie 14% of the screen height, median) — Dec 22, 2026
 
 - [ ] Performance next: per-stop visibility lists (hide what a stop can't see), static moon shadows baked or cast only near the camera, merged facade windows; target under 8 ms a frame — Dec 20, 2026

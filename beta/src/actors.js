@@ -364,8 +364,8 @@ function fragBlast(x, z) {
 // ---------- enemies ----------
 export const EN = [];
 const DEF = {
-  walker: { tpl: ['worker', 'officer', 'cop'], hp: 70, sp: [1.8, 2.5], r: 0.42, reach: 1.7, tell: 0.9, dmg: 9, cool: 1.1, alien: false, score: 10 },
-  runner: { tpl: ['runner'], hp: 45, sp: [4.4, 5.0], r: 0.4, reach: 1.9, tell: 0.7, dmg: 8, cool: 1.0, alien: false, score: 15 },
+  walker: { tpl: ['worker', 'officer', 'cop'], hp: 70, sp: [1.8, 2.5], r: 0.42, reach: 1.7, mark: 4.4, tell: 1.45, dmg: 9, cool: 1.5, alien: false, score: 10 },
+  runner: { tpl: ['runner'], hp: 45, sp: [4.4, 5.0], r: 0.4, reach: 1.9, mark: 5.6, tell: 1.25, dmg: 8, cool: 1.4, alien: false, score: 15 },
   stalker: { tpl: ['stalker'], hp: 55, sp: [5.6, 6.4], r: 0.5, reach: 9, tell: 0.55, dmg: 18, cool: 2.4, alien: true, score: 25 },
   trooper: { tpl: ['trooper'], hp: 110, sp: [2.4, 2.8], r: 0.45, reach: 15, tell: 0.8, dmg: 7, cool: 2.4, alien: true, score: 30 },
   drone: { tpl: ['drone'], hp: 60, sp: [4, 4.6], r: 0.55, reach: 12, tell: 0.7, dmg: 8, cool: 2.8, alien: true, score: 25, fly: 3 },
@@ -404,7 +404,7 @@ export function clearEnemies() { for (const e of EN) freeRig(e.key, e.c); EN.len
 let G_HS = () => false; export const setHeadQuery = f => G_HS = f;
 /* 0.14.0 Easy and Normal: tell = how long a swipe is telegraphed, wind = how many wind up at once, grace = seconds in view before
    the first swipe, hit = hit area, inv = safety after a hit, dmg = damage taken */
-export const DIFF = { tell: 1, wind: 2, grace: 1.6, hit: 1, inv: 1, dmg: 1 };
+export const DIFF = { tell: 1, wind: 2, grace: 0.7, hit: 1, inv: 1.2, dmg: 1 };
 export const tellOf = e => e.D.tell * DIFF.tell;
 /* 0.14.0 hits land on the part they strike (Steel Badge's springs): the struck bone is kicked and springs back, on top of the clip.
    The clip's own pose is put back before the mixer runs, because the mixer only rewrites a bone when its clip value changes */
@@ -435,6 +435,7 @@ export function damage(e, dmg, dx, dz, kb = 1, blast = false) {
   /* 0.8.0 every hit reads: a jolt back through the whole body (Dead Man's Hand flinch), plus a short stagger */
   if (e.type !== 'boss') { e.jolt = Math.min(0.9, (e.jolt || 0) + (G_HS() ? 0.55 : 0.35) * Math.min(1.5, kb)); e.flinch = Math.max(e.flinch, 0.12) }
   if (e.type !== 'boss') { e.vx += dx * 1.6 * kb; e.vz += dz * 1.6 * kb; if (Math.random() < (kb > 1 ? 0.6 : 0.3) && e.state === 'move') { e.flinch = 0.18; if (e.c.acts.hit) play(e.c, 'hit', { once: true, ts: 2.2, fade: 0.05 }) } }
+  if (e.state === 'wind' && e.D.mark) { e.state = 'move'; e.cool = Math.max(e.cool, 0.9) }  /* 0.15.0 a hit breaks the attack */
   if (e.state === 'wind' && e.type === 'trooper' && Math.random() < 0.5) { e.state = 'move'; e.cool = 0.8 }  // a hit breaks the aim
   impact(e.type === 'drone' || e.type === 'boss' ? 'metal' : e.D.alien ? 'alien' : 'flesh', e.x, e.z);
   if (e.hp <= 0) kill(e, dx, dz, blast);
@@ -476,7 +477,7 @@ function stepBolts(dt) {
     if (b.life <= 0) BOLTS.splice(i, 1) }
 }
 export function hurtPlayer(dmg, dx = 0, dz = 0) {
-  if (P.inv > 0 || P.dead) return; dmg *= DIFF.dmg; P.hp -= dmg; P.taken += dmg; P.hurtT = 0.35; P.inv = 0.25; P.vx += dx * 4; P.vz += dz * 4;
+  if (P.inv > 0 || P.dead) return; P.hp -= 1;  /* 0.15.0 lives: every hit costs one */ P.taken += 1; P.hurtT = 0.35; P.inv = 0.25; P.vx += dx * 4; P.vz += dz * 4;
   shake(0.25 + dmg / 60); snd('hurt', { vol: 0.7, gap: 0.15 }); hitFX(P.x, 1.2, P.z, dx, dz, false); HOOK.onPlayerHit(dmg);
   if (P.hp <= 0) { P.hp = 0; P.dead = true; play(P.c, Math.abs(angDiff(P.body || 0, Math.atan2(-dx, -dz))) < 1.6 ? 'R Death From The Front' : 'R Death From The Back', { once: true, fade: 0.1 }); HOOK.onPlayerDown() }
 }
@@ -557,8 +558,8 @@ export function stepEnemies(dt, sdt) {
 // walk the flow field, or go straight when the path is clear and close
 function seek(e, dist, ux, uz) { if (dist < 7 && los(e.x, e.z, P.x, P.z)) return [ux, uz]; const f = flowDir(e.x, e.z); if (f.x || f.z) return [f.x, f.z]; return [ux, uz] }
 const BRAIN = {
-  walker(e, dt, dist, ux, uz) { return melee(e, dt, dist, ux, uz, false) },
-  runner(e, dt, dist, ux, uz) { return melee(e, dt, dist, ux, uz, true) },
+  walker(e, dt, dist, ux, uz) { return stand(e, dt, dist, ux, uz, false) },
+  runner(e, dt, dist, ux, uz) { return stand(e, dt, dist, ux, uz, true) },
   horde(e, dt, dist, ux, uz) { return melee(e, dt, dist, ux, uz, true) },
   stalker(e, dt, dist, ux, uz) {
     if (e.state === 'move') { const [mx, mz] = seek(e, dist, ux, uz), w = Math.sin(e.t * 3 + e.wob) * 0.6; if (e.c.mx) play(e.c, 'run', { ts: 1.6 });
@@ -607,6 +608,20 @@ const BRAIN = {
 const _vs = new THREE.Sphere(new THREE.Vector3(), 0.01);
 const seenNow = e => { _vs.center.set(e.x, 1.2, e.z); return FRU.intersectsSphere(_vs) };
 const winding = () => { let n = 0; for (const o of EN) if (o.alive && o.state === 'wind') n++; return n };
+/* 0.15.0 street zombies fight like the other shooters' crooks: come in, take a mark a few metres out where you can see all of them, wind up
+   under a closing ring, then lunge. Shoot it before the ring closes and the lunge never comes. The horde still walks right up (melee, below) */
+function stand(e, dt, dist, ux, uz, fast) {
+  const c = e.c, M = e.mk || (e.mk = e.D.mark + (Math.random() * 2 - 1) * 0.8);
+  if (e.state === 'move') { const vis = seenNow(e); if (vis) e.vis = (e.vis || 0) + dt; const see = vis && los(e.x, e.z, P.x, P.z);
+    if (see && dist < M + 0.9 && e.cool <= 0 && e.vis > DIFF.grace && winding() < DIFF.wind) { e.state = 'wind'; e.t = 0; e.sw = false; snd(fast ? 'rshriek' : 'zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 1.1, gap: 0.25, max: 2 }) }
+    const back = see && dist < M - 0.9, hold = see && dist < M;
+    if (c.mx && e.flinch <= 0) play(c, !hold && (fast || dist > 9 && e.key === 'cop') ? 'run' : 'walk', { ts: fast && !hold ? 1.2 : 1 });
+    if (back) return [-ux, -uz, 1.7]; if (hold) { const s = Math.sin(e.wob + e.t * 0.8) > 0 ? 1 : -1; return [-uz * s, ux * s, 0.6] }
+    return seek(e, dist, ux, uz) }
+  if (e.state === 'wind') { const T = tellOf(e); ring(e.x + ux * 0.4, e.z + uz * 0.4, 0.9, e.t / T); if (!e.sw && e.t > T - 0.35) { e.sw = true; if (c.acts.attack) play(c, 'attack', { once: true, ts: 1.4, fade: 0.08 }) }
+    if (e.t >= T) { e.state = 'lunge'; e.t = 0; e.ls = Math.max(2, (dist - 1.7) / 0.3) } return [ux * 0.1, uz * 0.1] }
+  if (e.state === 'lunge') { if (dist < 2.2) { hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }); e.state = 'move'; e.t = 0; e.cool = e.D.cool + rnd(0, 0.8) } else if (e.t > 0.7) { e.state = 'move'; e.cool = e.D.cool } return [ux, uz, e.ls * 1.25] }
+}
 function melee(e, dt, dist, ux, uz, fast) {
   const c = e.c;
   if (e.state === 'move') { if (c.mx && e.flinch <= 0) play(c, fast || dist > 9 && e.key === 'cop' ? 'run' : 'walk', { ts: fast ? 1.2 : 1 });

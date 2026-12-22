@@ -40,6 +40,8 @@ export const cam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 1, 
 export const VMR = { root: null, near: 0.02, S: new THREE.Scene(), rig: new THREE.Group() }; VMR.rig.matrixAutoUpdate = false; VMR.S.add(VMR.rig);
 export const draw = () => { const v = VMR.root; cam.layers.set(0); if (!v || !v.visible) return R.render(S, cam);
   R.render(S, cam);
+  /* 0.15.0 the pistol and hands bring their own scene and camera (pistol.js) */
+  if (VMR.alt && VMR.alt.w) { const V = VMR.alt, ac = R.autoClear, su = R.shadowMap.needsUpdate; V.cam.aspect = cam.aspect; V.cam.updateProjectionMatrix(); R.autoClear = false; R.shadowMap.needsUpdate = false; R.clearDepth(); R.render(V.S, V.cam); R.autoClear = ac; R.shadowMap.needsUpdate = su; return }
   /* 0.14.1 the gun has its own small scene. It used to be drawn by running the whole street through the renderer a second time with a
      different set of lights, which also made every street material re-check its shader twice a frame: about half the frame */
   VMR.rig.matrix.copy(cam.matrixWorld); VMR.S.environment = S.environment; VMR.S.environmentIntensity = S.environmentIntensity; VMR.S.fog = S.fog;
