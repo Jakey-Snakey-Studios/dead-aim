@@ -11,8 +11,9 @@ import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { finishLook, bulletHole } from './look.js';
 
-export const VERSION = '0.13.1';
+export const VERSION = '0.13.2';
 export const CHANGES = [
+  ['0.13.2 Steady Glow', 'Lights, laser sights, smoke and spray look the same at any frame rate'],
   ['0.13.1 No Frame Lock', 'No more 60 fps limit: the game runs at your screen\'s refresh rate'],
   ['0.13.0 Wet Streets (Style Frame, PC High)', 'Stop 1 to Stop 2 of Hollis Street rebuilt as a style frame: a cloudy night sky over the rooftops, a wet street with puddles that mirror the lamps, cars and light bars', 'Every street lamp throws a soft cone of light through the haze and a sodium streak across wet surfaces', 'Parked cars get clear-coated paint and dark glass; a patrol car with its light bar still turning and an abandoned taxi', 'An overrun checkpoint: a work light on its generator, crates and tyres', 'Brick and plaster walls get real surface relief; walls darken where they meet the street', 'Rounds leave bullet holes in the street, cover and building fronts, and no longer fly through a building after clearing low cover', 'PC High only: Low Graphics, phones and tablets are unchanged'],
   ['0.12.2 Fire Escapes', 'Iron fire escapes climb the brick fronts around the block and down the streets, with stairs zigzagging floor to floor and a drop ladder', 'Drainpipes run down the building corners', 'Some closed shops have their roll-down shutters pulled, a few tagged with graffiti'],
@@ -606,7 +607,7 @@ function stepBot(dt) {
 // ---------- the frame ----------
 let last = performance.now(), perfT = 0, perfN = 0;
 function tick(rdt, doDraw = true) {
-  CLOCK.f = (CLOCK.f || 0) + 1;
+  CLOCK.f = (CLOCK.f || 0) + 1; CLOCK.k = Math.min(1, rdt * 60); CLOCK.h = Math.min(0.034, rdt * 2.5);
   let dt = Math.min(0.05, rdt); if (CAM.stop > 0) { CAM.stop -= dt; dt *= 0.08 } const sdt = dt * timeScale();
   CLOCK.t += sdt; stepLater(); beginFX();
   if (G.state === 'play') {

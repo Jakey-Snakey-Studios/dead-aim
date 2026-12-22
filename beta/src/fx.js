@@ -230,7 +230,7 @@ export function explosion(x, z, size = 1, { loud = true, debris = true } = {}) {
 }
 // a telegraph ring on the ground (danger zone), drawn each frame while the threat winds up
 export function ring(x, z, r, k) { const c = new THREE.Color().setRGB(1, 0.18 + 0.3 * k, 0.1); FX.rings.add(x, z, r * 2, 0, 1, c) }
-export function laser(id, ax, ay, az, bx, by, bz, k) { return FX.lasers.add({ A: [ax, ay, az], B: [bx, by, bz], life: 0.034, w: 0.05 + k * 0.08, c: [1, 0.12, 0.08], a: 0.35 + 0.65 * k }) }
+export function laser(id, ax, ay, az, bx, by, bz, k) { return FX.lasers.add({ A: [ax, ay, az], B: [bx, by, bz], life: CLOCK.h, w: 0.05 + k * 0.08, c: [1, 0.12, 0.08], a: 0.35 + 0.65 * k }) }
 /* 0.5.0: the car blast, after Scrap Dome's explode(): on top of explosion(), a white-hot core, a dust ring thrown flat along the street,
    falling embers and an orange shockwave ring that races out over the ground (drawn into the shared ring decals: no new draw) */
 const WAVES = [];

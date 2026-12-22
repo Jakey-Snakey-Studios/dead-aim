@@ -268,8 +268,8 @@ function stepRockets(dt) {
     const cov = rayCover(r.x, r.z, r.dx, r.dz, ht, 1.1); if (cov) ht = cov.t;
     const nx = r.x + r.dx * ht, nz = r.z + r.dz * ht;
     FX.lines.add({ A: [r.x, r.y, r.z], B: [nx, r.y, nz], life: 0.05, w: 0.16, c: [1, 0.78, 0.45] });
-    FX.glow.add({ x: nx, y: r.y, z: nz, life: 0.04, s0: 0.9, s1: 0.5, c: [1, 0.6, 0.25], a0: 0.8, a1: 0 });
-    FX.smoke.add({ x: r.x, y: r.y, z: r.z, vx: rnd(-0.3, 0.3), vy: 0.2, vz: rnd(-0.3, 0.3), life: rnd(0.8, 1.3), s0: 0.25, s1: 0.9, c: [0.82, 0.8, 0.78], a0: 0.4, a1: 0, fade: 0.05, drag: 2 });
+    FX.glow.add({ x: nx, y: r.y, z: nz, life: CLOCK.h, s0: 0.9, s1: 0.5, c: [1, 0.6, 0.25], a0: 0.8, a1: 0 });
+    if (Math.random() < CLOCK.k) FX.smoke.add({ x: r.x, y: r.y, z: r.z, vx: rnd(-0.3, 0.3), vy: 0.2, vz: rnd(-0.3, 0.3), life: rnd(0.8, 1.3), s0: 0.25, s1: 0.9, c: [0.82, 0.8, 0.78], a0: 0.4, a1: 0, fade: 0.05, drag: 2 });
     r.x = nx; r.z = nz; r.d += ht;
     if (hit || cov || r.d > 32) { ROCKETS.splice(i, 1); explosion(nx, nz, 1.35); HOOK.blast(nx, nz, ROCKET.r, ROCKET.dmg, null, false, false, 0.45); hitStop(0.05) } }
 }
@@ -341,9 +341,9 @@ export function previewNade(tx, tz) {
   const [vx, vy, vz, y0] = launch(P.x, P.z, tx, tz); Object.assign(_pv, { x: P.x, y: y0, z: P.z, vx, vy, vz });
   let left = FUSE - NADE.t, bounced = false, i = 0; const dt = 1 / 30, k = clamp(NADE.t / FUSE, 0, 1), c = [1, 0.75 - 0.5 * k, 0.3 - 0.2 * k];
   while (left > 0 && i < 90) { const h = nadeStep(_pv, dt); left -= dt; i++; if (h) bounced = true;
-    if (!bounced && i % 2 === 0) FX.glow.add({ x: _pv.x, y: _pv.y, z: _pv.z, life: 0.034, s0: 0.32, c, a0: 0.9, a1: 0.9 });
+    if (!bounced && i % 2 === 0) FX.glow.add({ x: _pv.x, y: _pv.y, z: _pv.z, life: CLOCK.h, s0: 0.32, c, a0: 0.9, a1: 0.9 });
     if (bounced && Math.hypot(_pv.vx, _pv.vz) < 0.2 && _pv.y <= 0.11) break }
-  ring(_pv.x, _pv.z, NR, k); FX.glow.add({ x: _pv.x, y: 0.2, z: _pv.z, life: 0.034, s0: 1.1, c, a0: 0.8, a1: 0.8 });
+  ring(_pv.x, _pv.z, NR, k); FX.glow.add({ x: _pv.x, y: 0.2, z: _pv.z, life: CLOCK.h, s0: 1.1, c, a0: 0.8, a1: 0.8 });
   return _pv;
 }
 function stepNades(dt) {
@@ -352,7 +352,7 @@ function stepNades(dt) {
     if (h || n.y <= 0.11) n.fuse = 0; // 0.34.0: impact
     else if (n.y < 2.2) for (const e of EN) if (e.alive && Math.hypot(e.x - n.x, e.z - n.z) < 0.7) { n.fuse = 0; break }
     const sp = Math.hypot(n.vx, n.vz); n.spin = n.y > 0.12 ? 14 : sp * 6; n.m.position.set(n.x, n.y, n.z); n.m.rotation.x += dt * n.spin;
-    if (n.fuse < 0.8) FX.glow.add({ x: n.x, y: n.y + 0.1, z: n.z, life: 0.034, s0: 0.5 + (Math.sin(n.fuse * 40) > 0 ? 0.3 : 0), c: [1, 0.3, 0.15], a0: 0.8, a1: 0.8 });
+    if (n.fuse < 0.8) FX.glow.add({ x: n.x, y: n.y + 0.1, z: n.z, life: CLOCK.h, s0: 0.5 + (Math.sin(n.fuse * 40) > 0 ? 0.3 : 0), c: [1, 0.3, 0.15], a0: 0.8, a1: 0.8 });
     if (n.fuse <= 0) { S.remove(n.m); NADES.splice(i, 1); explosion(n.x, n.z, 1.1); fragBlast(n.x, n.z) } }
 }
 // the frag's own punch on top of the shared explosion: a dust shockwave ring and extra hit-stop
@@ -539,7 +539,7 @@ const BRAIN = {
     if (e.state === 'move') { const [mx, mz] = seek(e, dist, ux, uz), w = Math.sin(e.t * 3 + e.wob) * 0.6; if (e.c.mx) play(e.c, 'run', { ts: 1.6 });
       if (dist < e.D.reach && dist > 3 && e.cool <= 0 && los(e.x, e.z, P.x, P.z)) { e.state = 'wind'; e.t = 0; e.tx = P.x + P.vx * 0.4; e.tz = P.z + P.vz * 0.4; snd('radio', { vol: 0.3, x: e.x, z: e.z }) }
       return [mx - mz * w, mz + mx * w] }
-    if (e.state === 'wind') { const k = e.t / e.D.tell; ring(e.tx, e.tz, 1.6, k); FX.lasers.add({ A: [e.x, 0.15, e.z], B: [e.tx, 0.15, e.tz], life: 0.034, w: 0.22, c: [0.36, 1, 0.62], a: 0.3 + 0.5 * k });
+    if (e.state === 'wind') { const k = e.t / e.D.tell; ring(e.tx, e.tz, 1.6, k); FX.lasers.add({ A: [e.x, 0.15, e.z], B: [e.tx, 0.15, e.tz], life: CLOCK.h, w: 0.22, c: [0.36, 1, 0.62], a: 0.3 + 0.5 * k });
       if (e.t >= e.D.tell) { e.state = 'leap'; e.t = 0; e.lx = e.x; e.lz = e.z; snd('swish', { vol: 0.6, x: e.x, z: e.z }) } return [0, 0, 0] }
     if (e.state === 'leap') { const k = Math.min(1, e.t / 0.42); e.x = e.lx + (e.tx - e.lx) * k; e.z = e.lz + (e.tz - e.lz) * k; e.vx = e.vz = 0; e.c.root.position.y = Math.sin(k * Math.PI) * 1.6;
       if (k >= 1) { e.state = 'move'; e.cool = e.D.cool; dust(e.x, e.z); if (Math.hypot(P.x - e.x, P.z - e.z) < 1.6) hurtPlayer(e.D.dmg, ux, uz) } return [0, 0, 0] }
@@ -552,7 +552,7 @@ const BRAIN = {
       if (dist < 8) return [-ux, -uz, 2.2];
       const s = Math.sin(e.wob + e.t * 0.7) > 0 ? 1 : -1; return [-uz * s, ux * s, 1.6] }
     if (e.state === 'wind') { const k = e.t / e.D.tell; if (e.c.mx) play(e.c, 'shoot', { ts: 0.01 });
-      const tx = P.x + P.vx * 0.15, tz = P.z + P.vz * 0.15; FX.lasers.add({ A: [e.x + ux * 0.6, 1.35, e.z + uz * 0.6], B: [tx, 1.2, tz], life: 0.034, w: 0.04 + 0.07 * k, c: [0.36, 1, 0.62], a: 0.25 + 0.7 * k });
+      const tx = P.x + P.vx * 0.15, tz = P.z + P.vz * 0.15; FX.lasers.add({ A: [e.x + ux * 0.6, 1.35, e.z + uz * 0.6], B: [tx, 1.2, tz], life: CLOCK.h, w: 0.04 + 0.07 * k, c: [0.36, 1, 0.62], a: 0.25 + 0.7 * k });
       if (!see) { e.state = 'move'; e.cool = 0.6 }
       if (e.t >= e.D.tell) { e.state = 'burst'; e.t = 0; e.burst = 3 } return [0, 0, 0] }
     if (e.state === 'burst') { if (e.t >= 0.12) { e.t = 0; e.burst--; bolt(e.x + ux * 0.7, 1.35, e.z + uz * 0.7, P.x + P.vx * 0.1 + rnd(-0.4, 0.4), P.z + P.vz * 0.1 + rnd(-0.4, 0.4), 34, e.D.dmg) }
@@ -561,7 +561,7 @@ const BRAIN = {
   drone(e, dt, dist, ux, uz) {
     const a = Math.atan2(e.x - P.x, e.z - P.z) + dt * 0.5, R = 9; const tx = P.x + Math.sin(a) * R, tz = P.z + Math.cos(a) * R, mx = tx - e.x, mz = tz - e.z, ml = Math.hypot(mx, mz) || 1;
     if (e.state === 'move') { if (e.cool <= 0 && dist < e.D.reach) { e.state = 'wind'; e.t = 0; snd('dcharge', { vol: 0.5, x: e.x, z: e.z }) } return [mx / ml, mz / ml] }
-    if (e.state === 'wind') { const k = e.t / e.D.tell; FX.glow.add({ x: e.x, y: e.fly + 0.2, z: e.z, life: 0.04, s0: 0.6 + k * 1.4, c: [0.36, 1, 0.62], a0: 0.5 + k * 0.5, a1: 0.5 });
+    if (e.state === 'wind') { const k = e.t / e.D.tell; FX.glow.add({ x: e.x, y: e.fly + 0.2, z: e.z, life: CLOCK.h, s0: 0.6 + k * 1.4, c: [0.36, 1, 0.62], a0: 0.5 + k * 0.5, a1: 0.5 });
       if (e.t >= e.D.tell) { e.state = 'move'; e.cool = e.D.cool + rnd(0, 1); bolt(e.x, e.fly, e.z, P.x, P.z, 26, e.D.dmg) } return [mx / ml * 0.3, mz / ml * 0.3] }
   },
   boss(e, dt, dist, ux, uz) {

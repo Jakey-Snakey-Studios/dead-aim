@@ -25,3 +25,4 @@ Building rules learned the hard way:
 
 - Laptop heat: the GPU is shared with other sessions. Run the stall hunter at 800x450 (a copy with a smaller viewport) and stop any test at 84 C; the 1280x720 run tripped the 85 C limit on Dec 20.
 - `fpsrate.mjs <repo>`: steps the game at 60 and 165 steps a second on the CPU; shots, zombie speed and damage taken must match. Run after any change to timing.
+- `glowrate.mjs <repo> <60|165> [__mi]`: glows and spray must count the same at both rates. Run after adding any effect that is spawned every frame.

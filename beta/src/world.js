@@ -344,7 +344,7 @@ export function stepWorld(dt, px, pz) { stepLook(dt);
   W.fireL.forEach((l, i) => { const f = near[i]; if (!f) return; l.position.set(f.x, f.y + 1, f.z); l.intensity = (TOUCH ? 7 : 10) * f.s * (0.8 + 0.2 * Math.sin(f.t * 9) * Math.sin(f.t * 5.3)) });
   if (W.creepT) W.creepT.value += dt;
   if (W.beacons) { const ph = (CLOCK.t * 2.2) % 1, red = ph < 0.5, on = (ph % 0.5) < 0.32; if (on) for (const [bx2, bz2] of W.beacons) { if (Math.hypot(bx2 - px, bz2 - pz) > 34) continue; const c = red ? [1, 0.15, 0.1] : [0.2, 0.4, 1];
-    FX.glow.add({ x: bx2, y: 2.1, z: bz2, life: 0.034, s0: 1.4, c, a0: 0.9, a1: 0.9 }); FX.glow.add({ x: bx2, y: 0.15, z: bz2, life: 0.034, s0: 7, c, a0: 0.22, a1: 0.22 }) } }
+    FX.glow.add({ x: bx2, y: 2.1, z: bz2, life: CLOCK.h, s0: 1.4, c, a0: 0.9, a1: 0.9 }); FX.glow.add({ x: bx2, y: 0.15, z: bz2, life: CLOCK.h, s0: 7, c, a0: 0.22, a1: 0.22 }) } }
   // burning wrecks burn hard for a while, then settle to a smoulder
   for (const f of W.fires) if (f.cool > 0) { f.cool -= dt; if (f.cool <= 0) { f.s = 0.5; f.emb = 0 } }
   stepCars(dt, px, pz);
@@ -503,7 +503,7 @@ export function stepProps(dt) {
   for (const p of W.lampP) if (p.fall > 0 && p.fall < 1) { p.fall = Math.min(1, p.fall + dt * (0.6 + p.fall * 3)); const a = p.fall * p.fall * 1.45;
     const q = new THREE.Quaternion().setFromAxisAngle(_v.set(Math.cos(p.dir), 0, -Math.sin(p.dir)), a).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.ry));
     W.lampK.set(p.i, _m4.compose(new THREE.Vector3(p.x, 0.18, p.z), q, new THREE.Vector3(1, 1, 1))); if (p.fall >= 1) { dustCloud(p.x + Math.sin(p.dir) * 3, p.z + Math.cos(p.dir) * 3, 4, 1); FX.chunks && burst(p.x + Math.sin(p.dir) * 4, p.z + Math.cos(p.dir) * 4, 3, METAL, 0.14, 0.5); snd('crumble', { vol: 0.35, x: p.x, z: p.z }) } }
-  for (const p of W.hydP) if (p.spray > 0) { p.spray -= dt; for (let k = 0; k < (TOUCH ? 1 : 2); k++) FX.puff.add({ x: p.x, y: 0.5, z: p.z, vx: rnd(-1, 1), vy: rnd(6, 8) * Math.min(1, p.spray / 3 + 0.3), vz: rnd(-1, 1), life: rnd(0.8, 1.2), s0: 0.25, s1: 0.9, c: [0.75, 0.85, 0.95], a0: 0.75, a1: 0, grav: 9 }); if (Math.random() < dt * 3) FX.blood.add(p.x + rnd(-1.5, 1.5), p.z + rnd(-1.5, 1.5), rnd(1, 2), rnd(0, 6), 1, new THREE.Color(0x0a1420)) }
+  for (const p of W.hydP) if (p.spray > 0) { p.spray -= dt; for (let k = 0; k < (TOUCH ? 1 : 2); k++) if (Math.random() < CLOCK.k) FX.puff.add({ x: p.x, y: 0.5, z: p.z, vx: rnd(-1, 1), vy: rnd(6, 8) * Math.min(1, p.spray / 3 + 0.3), vz: rnd(-1, 1), life: rnd(0.8, 1.2), s0: 0.25, s1: 0.9, c: [0.75, 0.85, 0.95], a0: 0.75, a1: 0, grav: 9 }); if (Math.random() < dt * 3) FX.blood.add(p.x + rnd(-1.5, 1.5), p.z + rnd(-1.5, 1.5), rnd(1, 2), rnd(0, 6), 1, new THREE.Color(0x0a1420)) }
 }
 // a blast: damage every destructible in range, scaled by distance
 export function blastProps(x, z, r, dmg, hooks, skip) {

@@ -54,7 +54,7 @@ addEventListener('resize', fitView); fitView();
 export function lowerRes() { if (PR > PR_MIN) { PR = Math.max(PR_MIN, PR - 0.15); R.setPixelRatio(PR) } }
 
 // ---------- game clock timers (never setTimeout for gameplay) ----------
-export const CLOCK = { t: 0 };
+/* k: this step as a share of a 60 fps frame (1 at 60 or slower); h: life of a glow that is re-added every frame, always two frames long, so it is as bright at 165 fps as at 60 */ export const CLOCK = { t: 0, k: 1, h: 0.034 };
 const LATER = [];
 export const later = (dt, fn) => LATER.push({ at: CLOCK.t + dt, fn });
 export function stepLater() { for (let i = LATER.length - 1; i >= 0; i--) if (LATER[i].at <= CLOCK.t) { const f = LATER[i].fn; LATER.splice(i, 1); f() } }

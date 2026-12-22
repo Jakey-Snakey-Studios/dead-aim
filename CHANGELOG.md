@@ -1,5 +1,9 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.13.2 (Dec 21, 2026) Steady Glow (Test Page Only)
+- **Glows.** Light bars, laser sights, markers and other steady glows were re-added every frame and piled up at high frame rates, about twice as bright at 165 fps. They now last two frames at any rate.
+- **Smoke and spray.** Rocket smoke and hydrant spray are timed by the clock, not the frame.
+
 ## 0.13.1 (Dec 21, 2026) No Frame Lock (Test Page Only)
 - **Frame rate.** The 60 fps cap is gone; the game draws at the screen's refresh rate.
 - **Fire rate.** Every gun keeps the rate it had at 60 fps; without this the rifle would fire about 10% faster at 165.
