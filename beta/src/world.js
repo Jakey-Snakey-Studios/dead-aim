@@ -411,7 +411,7 @@ function vig() { const v = document.getElementById('vig'); if (!v) return; v.sty
 function stepCars(dt, px, pz) {
   for (const c of W.cars) {
     if (c.jolt > 0) { c.jolt = Math.max(0, c.jolt - dt * 0.5); c.o.rotation.z = Math.sin(CLOCK.t * 55) * c.jolt * (c.dead ? 0 : 1) + (c.rz || 0) }
-    if (c.fuse > 0) { c.fuse -= dt; if (Math.random() < 0.5) { const [fx, fz] = carFront(c); FX.fire.add({ x: fx + rnd(-.4, .4), y: 1, z: fz + rnd(-.4, .4), vy: rnd(3, 5), vx: rnd(-.5, .5), vz: rnd(-.5, .5), life: rnd(0.3, 0.5), s0: rnd(1, 1.6), s1: 0.4, c: [1, 0.8, 0.5], a0: 1, a1: 0 }) } if (c.fuse <= 0) boomCar(c); continue }
+    if (c.fuse > 0) { c.fuse -= dt; if (Math.random() < dt * 30) { const [fx, fz] = carFront(c); FX.fire.add({ x: fx + rnd(-.4, .4), y: 1, z: fz + rnd(-.4, .4), vy: rnd(3, 5), vx: rnd(-.5, .5), vz: rnd(-.5, .5), life: rnd(0.3, 0.5), s0: rnd(1, 1.6), s1: 0.4, c: [1, 0.8, 0.5], a0: 1, a1: 0 }) } if (c.fuse <= 0) boomCar(c); continue }
     if (!c.dead && c.stage === 2) { c.hp -= dt * 22; if (c.hp <= 0) damageCar(c, 1, c.hooks) }
     if (!c.dead && c.stage >= 1) { c.acc = (c.acc || 0) + dt; if (c.acc > (TOUCH ? 0.14 : 0.08)) { c.acc = 0; if (Math.hypot(c.x - px, c.z - pz) > 40) continue; const [fx, fz] = carFront(c, 0.3), dk = c.stage === 2;
       (dk ? FX.smoke : FX.puff).add({ x: fx + rnd(-.3, .3), y: 1.1, z: fz + rnd(-.3, .3), vx: rnd(-.2, .3), vy: rnd(1, 1.8), vz: rnd(-.3, .2), life: rnd(2, 3), s0: 0.9, s1: dk ? 3.6 : 3.4, c: dk ? [0.2, 0.19, 0.18] : [0.72, 0.71, 0.69], a0: dk ? 0.6 : 0.5, a1: 0, fade: 0.06, vr: rnd(-.4, .4) }) } }

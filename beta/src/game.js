@@ -11,8 +11,9 @@ import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { finishLook, bulletHole } from './look.js';
 
-export const VERSION = '0.13.0';
+export const VERSION = '0.13.1';
 export const CHANGES = [
+  ['0.13.1 No Frame Lock', 'No more 60 fps limit: the game runs at your screen\'s refresh rate'],
   ['0.13.0 Wet Streets (Style Frame, PC High)', 'Stop 1 to Stop 2 of Hollis Street rebuilt as a style frame: a cloudy night sky over the rooftops, a wet street with puddles that mirror the lamps, cars and light bars', 'Every street lamp throws a soft cone of light through the haze and a sodium streak across wet surfaces', 'Parked cars get clear-coated paint and dark glass; a patrol car with its light bar still turning and an abandoned taxi', 'An overrun checkpoint: a work light on its generator, crates and tyres', 'Brick and plaster walls get real surface relief; walls darken where they meet the street', 'Rounds leave bullet holes in the street, cover and building fronts, and no longer fly through a building after clearing low cover', 'PC High only: Low Graphics, phones and tablets are unchanged'],
   ['0.12.2 Fire Escapes', 'Iron fire escapes climb the brick fronts around the block and down the streets, with stairs zigzagging floor to floor and a drop ladder', 'Drainpipes run down the building corners', 'Some closed shops have their roll-down shutters pulled, a few tagged with graffiti'],
   ['0.12.1 Arm\'s Length', 'Horde Night waves now come on from 9 to 22 m instead of 16 to 34 m, so the fight is up close', 'Zombies no longer crowd into the camera and get sliced open: nothing on foot comes nearer than 1.2 m', 'A tighter muzzle flash on every gun', 'A shot horde zombie flashes warm for a moment instead of turning white'],
@@ -369,7 +370,7 @@ function stepGun(dt) {
   const want = AIM.down || G.botFire;
   if (want && !P.dead && GS.cd <= 0 && GS.rel <= 0 && vmSwap < 0.15) {
     if (GS.w === 'rifle' && GS.mag <= 0) { if (AIM.fresh) snd('click', { vol: 0.6, gap: 0.2 }); startReload() }  // easy mode: an empty trigger pull reloads
-    else { fire(); GS.cd = GUN[GS.w].cd; if (GS.w === 'rifle') GS.mag--; else if (--GS.ammo <= 0) { setGun('rifle'); banner('Rifle', 'Heavy Gun Empty') } hudAmmo() }
+    else { fire(); GS.cd = Math.max(GS.cd, -dt) + Math.ceil(GUN[GS.w].cd * 60 - 0.01) / 60; /* 0.13.1 the fire rate each gun had at 60 fps, kept at any frame rate */ if (GS.w === 'rifle') GS.mag--; else if (--GS.ammo <= 0) { setGun('rifle'); banner('Rifle', 'Heavy Gun Empty') } hudAmmo() }
   }
   AIM.fresh = false;
 }
@@ -640,9 +641,8 @@ function stepClimb() { const C = W.boxes; for (const e of EN) { if (!e.alive || 
 function stepTitleCam() { const t = CLOCK.t * 0.05; VIEW.x = 2.8 + Math.sin(t) * 0.8; VIEW.z = 31; VIEW.tx = 0; VIEW.tz = -1;
   cam.position.set(VIEW.x, EYE + 0.4, VIEW.z); cam.lookAt(Math.sin(t * 0.7) * 4, 1.6, 0); cam.updateMatrixWorld(); CAM.x = VIEW.x; CAM.z = VIEW.z; VM.visible = false;
   const tch = W.torch; if (tch) tch.visible = false }
-/* 0.8.0 a fixed-clock 60 fps cap (studio rule), so 120-165 Hz screens run the same game and the GPU is not pushed past 60 */
-let nextF = 0;
-function frame(now) { requestAnimationFrame(frame); if (G.manual) return; if (now < nextF - 2) return; nextF = Math.max(nextF + 1000 / 60, now - 1000 / 60); const raw = (now - last) / 1000; last = now; stepPad(raw); if (G.paused) return;
+/* 0.13.1 no frame cap: the game draws at the screen's refresh rate (0.8.0 held it at 60). Everything steps by real time, so speed is the same at any rate */
+function frame(now) { requestAnimationFrame(frame); if (G.manual) return; const raw = (now - last) / 1000; last = now; stepPad(raw); if (G.paused) return;
   const n = Math.min(4, Math.max(1, Math.ceil(raw / (1 / 30) - 0.01))), st = Math.min(raw, 4 / 30) / n; for (let i = 0; i < n; i++) tick(st, i === n - 1);
   if (G.state === 'play') { VM.visible = !SET.lg && !P.dead; perfT += raw; perfN++; if (perfT > 3) { if (perfT / perfN > 1 / 45) lowerRes(); perfT = perfN = 0 } } }
 

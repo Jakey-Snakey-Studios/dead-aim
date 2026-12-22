@@ -1,5 +1,10 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.13.1 (Dec 21, 2026) No Frame Lock (Test Page Only)
+- **Frame rate.** The 60 fps cap is gone; the game draws at the screen's refresh rate.
+- **Fire rate.** Every gun keeps the rate it had at 60 fps; without this the rifle would fire about 10% faster at 165.
+- **Burning cars.** The flames before a car blows are timed by the clock instead of by the frame, so there are as many at 165 fps as at 60.
+
 ## 0.13.0 (Dec 21, 2026) Wet Streets (Style Frame, Test Page Only)
 Jacob asked for Hollis Street's world assets to be upgraded, one block first for his approval, then cars and buildings too. This is that block: Stop 1 to Stop 2 of Level 1, on PC High only. It goes street-wide only after he signs it off. Built on 0.12.3 (three.js r187, Low Graphics).
 - **Sky.** Poly Haven "Donkin Reserve" (CC0, 2026) cut above the horizon, painted clear of its monument, graded cold, with a low city glow; it fades into the fog at the skyline.
