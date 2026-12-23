@@ -24,21 +24,37 @@ export function unifyWorld(root) { const seen = new Set(); let n = 0;
     if (m.roughness < 0.45 && !m.userData.wet) m.roughness = 0.45; if (m.metalness > 0.5 && !m.userData.metal) m.metalness = 0.5; m.normalMap = null; m.needsUpdate = true } });
   return n }
 // one look for the whole cast: levelled albedo, a little desaturation toward the night grade, a coloured rim so they read on dark ground
-function look(root, rim, boost, hi = false, skin = false) {
+/* 0.21.0 (Jacob: "npcs to have them all match in quality and shading"): three of the four street zombies came with colourless grey skin and clean clothes beside a cop with real flesh and gore.
+   Their skin takes a sick flesh colour with dark sockets and bruising, and blood runs from the mouth down the chest, over the hands and in patches, placed by where each point sits on the body (vFl: 2 units tall, face to +z) */
+const BLOOD = `
+float bh(vec3 p){return fract(sin(dot(p,vec3(12.99,78.23,37.72)))*43758.55);}
+float bn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(bh(i),bh(i+vec3(1,0,0)),f.x),mix(bh(i+vec3(0,1,0)),bh(i+vec3(1,1,0)),f.x),f.y),mix(mix(bh(i+vec3(0,0,1)),bh(i+vec3(1,0,1)),f.x),mix(bh(i+vec3(0,1,1)),bh(i+vec3(1,1,1)),f.x),f.y),f.z);}
+void fleshen(inout vec3 c,float gl){float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),grey=1.-smoothstep(.14,.42,(mx-mn)/max(mx,.004));
+float hd=smoothstep(.70,.76,vFl.y),hn=smoothstep(.40,.45,abs(vFl.x))*(1.-smoothstep(.2,.3,abs(vFl.y)));
+float n1=bn(vFl*9.),n2=bn(vFl*vec3(34.,15.,34.));float sk=grey*max(max(hd,hn),.55)*smoothstep(.015,.09,gl);
+c*=mix(vec3(1.),mix(vec3(1.42,1.02,.66),vec3(1.2,.72,.62),smoothstep(.45,.75,n1)),sk);
+vec2 m=vec2(vFl.x*1.15,vFl.y-.80);float jaw=smoothstep(.095,.02,length(m))*step(.0,vFl.z);
+float run=(1.-smoothstep(.03,.17+.1*n1,abs(vFl.x)))*smoothstep(.22,.5,vFl.y)*(1.-smoothstep(.74,.82,vFl.y))*step(.0,vFl.z);
+float b=max(max(jaw*.95,run*.8),max(hn*.85,smoothstep(.6,.8,bn(vFl*4.5+3.))*.62));
+b=smoothstep(.56,.74,b*(.4+.8*n2*(.55+.9*n1)));wetB=b*.8;c=mix(c,vec3(.135,.012,.008)*(.55+.9*n2),b*.9);}`;
+function look(root, rim, boost, hi = false, skin = false, flesh = false) {
   const rc = new THREE.Color(...rim), seen = new Set(); // 0.25.0: neutral and faint (see RIM in actors.js)
-  root.traverse(o => { if (!o.isMesh || !o.material || seen.has(o.material)) return; const m = o.material; seen.add(m);
+  root.traverse(o => { if (!o.isMesh || !o.material || seen.has(o.material)) return; const m = o.material; seen.add(m); if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox, bs = new THREE.Vector4((bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2, 2 / Math.max(0.01, bb.max.y - bb.min.y));
     if (m.emissive) { m.emissive.setRGB(0, 0, 0); m.emissiveMap = null }
-    if (m.map && m.color) m.color.setScalar(skin ? clamp(0.17 / Math.max(0.05, texLum(m.map)), 0.4, 0.95) : clamp(0.34 / Math.max(0.05, texLum(m.map)), 0.7, 1.6) * boost);
-    if (m.roughness !== undefined && !hi) { m.roughnessMap = null; m.metalnessMap = null; m.metalness = 0.05; m.roughness = 0.62 }
-    if (hi) { m.metalnessMap = null; m.metalness = 0.02; m.roughnessMap = null; m.roughness = 0.55; if (m.normalMap) m.normalScale.setScalar(1.25) } else m.normalMap = null;  /* 0.16.0 PC: the street zombies keep their surface detail */
+    if (m.map && m.color) m.color.setScalar(skin ? clamp(0.2 / Math.max(0.05, texLum(m.map)), 0.5, 1.15) : clamp(0.34 / Math.max(0.05, texLum(m.map)), 0.7, 1.6) * boost);
+    if (m.roughness !== undefined && !hi) { m.roughnessMap = null; m.metalnessMap = null; m.metalness = 0; m.roughness = skin ? 0.6 : 0.84 }
+    if (hi) { m.metalnessMap = null; m.metalness = 0; m.roughnessMap = null; m.roughness = 0.74; if (m.normalMap) m.normalScale.setScalar(1.25) } else m.normalMap = null;  /* 0.16.0 PC: the street zombies keep their surface detail */
     m.transparent = false; m.depthWrite = true; m.side = THREE.FrontSide;
     m.onBeforeCompile = sh => { sh.uniforms.rimC = { value: rc }; sh.uniforms.gradeC = { value: GRADE };
-      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 rimC;uniform vec3 gradeC;\nvoid main() {')
-        .replace('#include <map_fragment>', '#include <map_fragment>\n{float gl=dot(diffuseColor.rgb,vec3(0.299,0.587,0.114));diffuseColor.rgb=mix(diffuseColor.rgb,gl*gradeC,0.14);' + (skin ? 'diffuseColor.rgb=max(vec3(0.),mix(vec3(gl),diffuseColor.rgb,1.4))*mix(1.,.55,smoothstep(.1,.45,gl))*vec3(1.,.98,.88);' : '') + '}')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rf=1.0-abs(dot(normalize(vViewPosition),normal));totalEmissiveRadiance+=rimC*rf*rf*rf*rf*0.6;}')
+      if (flesh) { sh.uniforms.uBs = { value: bs }; sh.vertexShader = sh.vertexShader.replace('void main() {', 'uniform vec4 uBs;varying vec3 vFl;\nvoid main() {\nvFl=(position-uBs.xyz)*uBs.w;') }
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 rimC;uniform vec3 gradeC;float wetB;' + (flesh ? 'varying vec3 vFl;' + BLOOD : '') + '\nvoid main() {')
+        .replace('#include <map_fragment>', '#include <map_fragment>\nwetB=0.;{float gl=dot(diffuseColor.rgb,vec3(0.299,0.587,0.114));diffuseColor.rgb=max(vec3(0.),mix(vec3(gl),diffuseColor.rgb,1.2));' + (skin ? 'diffuseColor.rgb*=mix(1.,.72,smoothstep(.12,.45,gl));' : '') + (flesh ? 'fleshen(diffuseColor.rgb,gl);' : '') + '}')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.34,wetB);')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rf=1.0-abs(dot(normalize(vViewPosition),normal));totalEmissiveRadiance+=rimC*rf*rf*rf*rf*0.07;}')
         /* 0.20.0 out past the torch a body is a dark shape; its face comes up as it reaches the light */
         .replace('#include <opaque_fragment>', 'outgoingLight*=1.-.72*smoothstep(11.,25.,length(vViewPosition));\n#include <opaque_fragment>') };
-    m.customProgramCacheKey = () => 'cast4' + (hi ? 'h' : '') + (skin ? 's' : ''); m.needsUpdate = true });
+    Object.assign(m.defines ||= {}, { NO_RELIEF: 1, CAST: 1 });  /* 0.21.0 the relief worked out from the picture turned cloth into brushed steel */
+    m.customProgramCacheKey = () => 'cast7' + (flesh ? 'f' : '') + (hi ? 'h' : '') + (skin ? 's' : ''); m.needsUpdate = true });
 }
 // load a model, measure it in its first pose and remember the scale for height h
 // which local axis of a bone's parent points up in the world (0 x, 1 y, 2 z)
@@ -59,7 +75,7 @@ export async function template(key, path, h, { rim = [0.3, 0.12, 0.08], boost = 
   if (GORE.has(key)) for (const k of await reactClips(key)) g.animations.push(k);
   const scene = g.scene; if (prepare) prepare(scene);
   scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = key === 'hero' } }); // 0.17.0: every character casts the same real shadow (one shadow look for the whole cast) // 0.16.0: the horde uses the blob shadows only (half the draw calls in a big fight)
-  look(scene, rim, boost, !!gh, GORE.has(key)); if (GORE.has(key)) dressTemplate(key, scene);
+  look(scene, rim, boost, !!gh, /^(h_)?(worker|officer|runner|cop)$/.test(key), /^(h_)?(worker|officer|runner)$/.test(key)); if (GORE.has(key)) dressTemplate(key, scene);
   const clips = {}; for (const c of g.animations) { const a = ALIAS[c.name] || c.name; if (!clips[a]) clips[a] = c; clips[c.name] = c }
   const probe = SU.clone(scene); const mx = new THREE.AnimationMixer(probe); const first = clips.idle || clips.walk || clips.run || g.animations[0];
   if (first) { mx.clipAction(first).play(); mx.update(0.01) } probe.updateMatrixWorld(true);
@@ -93,7 +109,7 @@ export function rig(t) {
   const c = { root, m, mx: Object.keys(t.clips).length ? new THREE.AnimationMixer(m) : null, acts: {}, cur: null, t };
   if (c.mx) for (const [n, clip] of Object.entries(t.clips)) c.acts[n] = c.mx.clipAction(clip);
   /* 0.8.0 own materials per animated rig (rigs are pooled, so this runs once each), so a hit can flash one body white (Dead Man's Hand bodyFlash) */
-  if (c.mx) { c.mats = []; m.traverse(o => { if (!o.isMesh || !o.material) return; o.material = Array.isArray(o.material) ? o.material.map(x => x.clone()) : o.material.clone(); for (const x of [].concat(o.material)) if (x.emissive) c.mats.push(x) }); if (GORE.has(t.key)) dressRig(c) }
+  if (c.mx) { c.mats = []; m.traverse(o => { if (!o.isMesh || !o.material) return; /* 0.21.0 clone() leaves the shader hooks behind, so no walking zombie ever wore the look the crowd did */ const cl = x => { const y = x.clone(); y.onBeforeCompile = x.onBeforeCompile; y.customProgramCacheKey = x.customProgramCacheKey; return y }; o.material = Array.isArray(o.material) ? o.material.map(cl) : cl(o.material); for (const x of [].concat(o.material)) if (x.emissive) c.mats.push(x) }); if (GORE.has(t.key)) dressRig(c) }
   return c;
 }
 export function play(c, name, { fade = 0.15, once = false, ts = 1 } = {}) {

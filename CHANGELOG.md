@@ -1,5 +1,15 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.21.0 (Dec 23, 2026) Flesh And Steel (Test Page, Working Name)
+Jacob's 26 notes on Review 3, and "polish up the environments and npcs to have them all match in quality and shading and move smoothly".
+- **Shading.** The baked street-light map knew how bright a spot was, not where the light came from, so everything took flat light. A second map (built at load, 256 px) holds the way to the light and how closed in the ground is. One block of shader gives every surface a lit and a shaded side, a highlight, dark corners and surface relief from its own picture, on every device.
+- **Buildings.** The Downtown kit's wall pieces carry their own offset, which the game dropped: every wall stood 1.5 m deep in the pavement, and the far buildings on PC were half sunk. Shopfronts are now full height. The corner shops use the same kit. Phones get the kit's three room pictures (14 KB) in place of blank panels.
+- **The dead.** Each zombie gets a copy of its material and the copy dropped the shader hooks, so walking zombies never wore the look the crowd had. Fixed. Three of the four had colourless grey skin: they now have flesh, bruising and blood, placed by body part. Light from your side reaches them, so nobody is a black shape with a lamp behind.
+- **Movement.** Climb and landing clips at the yard fences; a zombie shot on the fence falls clear of it. On the station stairs they run straight down. Feet follow the ground height on the street, kerbs included.
+- **Places.** Yard fences 6 m further back. No fence at the dead end; the horde comes round the dark corner. The Open Doors is a train horde. The Service Passage spawns only from the corridor and the tunnel. The two barriers there stand along the walls.
+- **Details.** Turnstiles, stainless train with glass (about 250 draws down to one per material), posters, menu board, shelves, kitchen hood, litter, broken window frames.
+- **Fairness.** Walls over doorways stop rounds. Nothing enters nearer than 8.5 m. A torso takes at most two open wounds.
+
 ## 0.20.1 (Dec 23, 2026) The Marauder Keeps Its Distance (Test Page)
 Found in the stage review clips. 0.20.0 asked for an entrance farther out than the map goes, so the Marauder landed on the player and hit from behind. It now enters 10 to 16 m down the street, in view, and the view turns to it when it leaves the picture. Its charge used to run right through you: it now stops at arm's length, hits, and backs off. It starts no attack while you can't see it.
 

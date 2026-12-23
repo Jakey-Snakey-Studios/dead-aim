@@ -5,7 +5,7 @@ import { VMR, glowTex, THREE, $, S, R, cam, DESK, SHOWCASE, opt, rnd, clamp, CLO
 import { preloadMusic, loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, sparks, dust, muzzleLight, impactHit } from './fx.js';
 import { LEVELS } from './levels.js';
-import { W, LV, useLevel, lightAll, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, walkDist, clearWalk, flowDir, freeOfBld, resetBarrels, warmWrecks } from './world.js';
+import { LINTEL, W, LV, useLevel, lightAll, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, walkDist, clearWalk, flowDir, freeOfBld, resetBarrels, warmWrecks } from './world.js';
 import { stepAlive, resetAlive, looseAt, shootLoose, blastLoose } from './alive.js';
 import { warmGore, initGore, stepGore, clearGore } from './gore.js';
 import { strike, react, loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, rewarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS, DIFF, tellOf, hitBones, hitZone, hitReact, joltBody } from './actors.js';
@@ -14,8 +14,9 @@ import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { loadProbe, finishLook, bulletHole } from './look.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Reload } from './pistol.js';
 
-export const VERSION = '0.20.1';
+export const VERSION = '0.21.0';
 export const CHANGES = [
+  ['0.21.0 Flesh And Steel', 'Every wall, car and zombie now has a lit side and a shaded side, with dark corners and highlights', 'The dead share one look up close and in a crowd: sick skin, blood on the mouth, chest and hands, cloth that looks like cloth', 'They climb the yard fences and drop down, run straight down the station stairs, and flood out of the train', 'The shops and brick blocks stand at full height with lit rooms behind the glass', 'New turnstiles, a steel train with glass, posters, a menu board and litter', 'The dead-end fence is gone: the horde comes round the dark corner'],
   ['0.20.1 The Marauder Keeps Its Distance', 'The Marauder walks in from down the street instead of landing on top of you, and you turn to face it if it gets round you'],
   ['0.20.0 Out Of The Dark', 'Zombies come round corners, out of the dark and off the train. None appear in front of you', 'The crowd builds: a few at first, more and more the longer a fight runs', 'They walk round cars, drums, stools and bins instead of through them', 'Nothing you cannot see can hit you', 'New cars, trucks, a bus and fuel drums, and burnt-out wrecks that look burnt', 'Street lights have real steel and concrete surfaces', 'Phones use about a third less graphics memory by the last level'],
   ['0.19.1 Quieter Rain', 'The rain sits well under the guns and the zombies now'],
@@ -430,6 +431,7 @@ function scan(o, d, g, tracerOn) {
     for (let k = 0; k < 4 && s0 < 80; k++) { const c = rayCover(o.x + ux * s0, o.z + uz * s0, ux, uz, 80 - s0, 0.05); if (!c) break; const s = s0 + c.t, tp = s / hl, yy = o.y + d.y * tp;
       if (c.box.thin) { if (yy <= c.box.h && yy > 0) { sparks(o.x + d.x * tp, yy, o.z + d.z * tp, 3, [0.42, 0.3, 0.18], 4); impact('stone', o.x + ux * s, o.z + uz * s) } s0 = s + 0.4; continue }  /* 0.19.0 board fences: a crawler behind one could be seen through the gaps but never hit */
       if (yy <= c.box.h + 0.05) { stopT = tp; prop = c.box; break } s0 = s + 2 * Math.max(c.box.hx, c.box.hz) + 0.05 } }
+  for (const l of LINTEL) { if (l.lv !== LV.cur) continue; const x = l.axis === 'x', dn = x ? d.x : d.z; if (Math.abs(dn) < 1e-5) continue; const t = (l.c - (x ? o.x : o.z)) / dn; if (t < 0.2 || t > stopT) continue; const u = x ? o.z + d.z * t : o.x + d.x * t, yy = o.y + d.y * t; if (u > l.a && u < l.b && yy > l.y0 && yy < l.y1) { stopT = t; prop = null } }
   if (d.y < 0) { const tg = -o.y / d.y; if (tg < stopT) { stopT = tg; prop = null } }
   // pickups lying on the street: shoot them to take them
   for (const p of PICK) { const tp = (p.x - o.x) * d.x + (0.55 - o.y) * d.y + (p.z - o.z) * d.z; if (tp < 0.5 || tp > stopT + 0.5 || p.t > p.life || (p.kind === 'gun' && GS.w !== 'rifle')) continue;  /* 0.2.1: a heavy gun in hand is never swapped by a stray round */
@@ -579,7 +581,7 @@ function entrance(b, far = 0) {
   const base = yawTo(b.look[0], b.look[1]) + VIEW.off, half = halfW(), max = LVL.build ? 17 : 33; let best = null, bs = -9; const few = alive() < 2;  /* with the street nearly empty the next one comes the quickest way */
   for (let i = 0; i < 46; i++) { const near = SW.n > 0 && i < 12, a = base + rnd(-1, 1) * (half + 0.75), d = rnd(7, max), x = near ? SW.x + rnd(-1.6, 1.6) : VIEW.x + Math.sin(a) * d, z = near ? SW.z + rnd(-1.6, 1.6) : VIEW.z + Math.cos(a) * d;
     if (Math.abs(x) > 38.5 || Math.abs(z) > 38.5 || blocked(x, z)) continue; const wd = walkDist(x, z), dd = Math.hypot(x - VIEW.x, z - VIEW.z); if (wd > 60 || wd > dd * 1.9 + 6 || dd < 6) continue;
-    const u = unseen(x, z); if (!u || unseen(x, z, base) === '') continue;
+    const u = unseen(x, z); if (!u || unseen(x, z, base) === '' || u === 'off' && dd < 8.5) continue;  /* 0.21.0 one just past the edge of the picture was at your elbow the moment you turned */
     /* walk its route until it shows */
     let px = x, pz = z, t = 0, ok = u === 'dark'; const lim = (far ? 14 : 8); while (!ok && t < lim) { const f = flowDir(px, pz); if (!f.x && !f.z) break; px += f.x * 0.7; pz += f.z * 0.7; t += 0.7; if (!unseen(px, pz, base)) ok = true } if (!ok) continue;
     const sd = Math.hypot(px - VIEW.x, pz - VIEW.z); if (sd < 4.6 && !far) continue;
@@ -594,7 +596,7 @@ function enter(type, p) { const e = spawn(type, p[0], p[1]); e.way = p[2]; if (p
 function stepShow(dt) { if ((SW.ht = (SW.ht || 0) - dt) <= 0) { SW.ht = 0.2; for (const e of EN) if (e.alive && !e.lie && e.type !== 'boss' && !e.D.horde) { const u = unseen(e.x, e.z); e.hidK = u === 'hid' || u === 'off' && Math.hypot(e.x - VIEW.x, e.z - VIEW.z) > 5 } } for (const e of EN) if (e.shT !== undefined) { e.shT += dt / 1.3; const k = Math.min(1, e.shT); if (e.c.gore) e.c.gore.u.uSh.value = k; if (k >= 1) e.shT = undefined } }
 /* the first few of a wave you have to turn round for: already out there, walking, when your eyes arrive */
 function waiting(b, n, ox = VIEW.x, oz = VIEW.z) { const base = Math.atan2(b.look[0] - ox, b.look[1] - oz), half = halfW(); let c = 0;
-  for (let i = 0; i < 70 && c < n; i++) { const a = base + rnd(-0.85, 0.85) * half, d = rnd(LVL.build ? 6 : 9, LVL.build ? 12 : 17), x = ox + Math.sin(a) * d, z = oz + Math.cos(a) * d; if (blocked(x, z) || walkDist(x, z) > 60 || unseen(x, z) !== 'off' || tall(ox, oz, x, z) || EN.some(e => e.alive && Math.hypot(e.x - x, e.z - z) < 1.6)) continue; spawn('walker', x, z); c++ } return c }
+  for (let i = 0; i < 70 && c < n; i++) { const a = base + rnd(-0.85, 0.85) * half, d = rnd(LVL.build ? 8.5 : 10, LVL.build ? 13 : 18), x = ox + Math.sin(a) * d, z = oz + Math.cos(a) * d; if (blocked(x, z) || walkDist(x, z) > 60 || unseen(x, z) !== 'off' || tall(ox, oz, x, z) || EN.some(e => e.alive && Math.hypot(e.x - x, e.z - z) < 1.6)) continue; spawn('walker', x, z); c++ } return c }
 /* bodies lying ahead: put down while you look elsewhere, so they have always been there */
 function plan(x, z) { BODIES.push([x, z, 0]) }
 function planNext(from) { BODIES.length = 0; if (LVL.mode) return; const nx = ROUTE[STOPS[from + 1]], s0 = from < 0 ? 0 : ROUTE[STOPS[from]].s; if (!nx) return; const len = nx.s - s0;
@@ -629,7 +631,7 @@ function startBeat(i) {
   /* 0.20.0 when you have to turn for it, the front of the wave is already on its way */
   { let n = Math.max(0, G.pre || 0); G.pre = 0; if (!n && !b.horde && !b.boss && !b.train && !b.from && Math.abs(wrapA(yawTo(b.look[0], b.look[1]) - VIEW.yw)) > halfW() * 1.3) n = waiting(b, 3); for (; n > 0; n--) { const j = G.q.indexOf('walker'); if (j < 0) break; G.q.splice(j, 1) } }
   /* 0.2.1: the beat's crate waits until the heavy gun in hand is spent */
-  const crate = () => { if (G.state === 'end' || G.state === 'title') return; if (GS.w !== 'rifle') return later(1, crate); const a = Math.atan2(b.look[0] - VIEW.x, b.look[1] - VIEW.z) + rnd(-0.3, 0.3); dropGun(VIEW.x + Math.sin(a) * 7.5, VIEW.z + Math.cos(a) * 7.5, b.crate) }; if (b.crate) later(0.6, crate);
+  const crate = () => { if (G.state === 'end' || G.state === 'title') return; if (GS.w !== 'rifle') return later(1, crate); /* 0.21.0 only where a shot from your eye reaches it: it could land behind a turnstile, glowing and out of reach */ const a0 = Math.atan2(b.look[0] - VIEW.x, b.look[1] - VIEW.z); let cx = 0, cz = 0; for (let i = 0; i < 24; i++) { const a = a0 + rnd(-0.3, 0.3), L = i < 10 ? 7.5 : 7.5 - (i - 9) * 0.27, sx = Math.sin(a), sz = Math.cos(a); cx = VIEW.x + sx * L; cz = VIEW.z + sz * L; if (!blocked(cx, cz) && !rayCover(VIEW.x, VIEW.z, sx, sz, L - 0.3, 0.45)) break } dropGun(cx, cz, b.crate) }; if (b.crate) later(0.6, crate);
   if (b.boss) later(1.2, () => { /* 0.20.1 the map ends about 16 m past this stop: asking for 23 m or more always failed and the fallback put it on top of you. Now: as far out as the street allows, never nearer than 10 m */
     let p = null; for (let k = 0; k < 6 && !p; k++) { const q = spawnPoint({ look: b.look, d: [Math.max(10, 15 - k), 15] }, 'boss'); if (q && Math.hypot(q[0] - VIEW.x, q[1] - VIEW.z) > 9.5) p = q }
     if (!p) { const a = Math.atan2(b.look[0] - VIEW.x, b.look[1] - VIEW.z); let d = 16; while (d > 10 && blocked(VIEW.x + Math.sin(a) * d, VIEW.z + Math.cos(a) * d)) d -= 0.5; p = [VIEW.x + Math.sin(a) * d, VIEW.z + Math.cos(a) * d] }  /* 0.5.1: the boss enters in plain view, never behind cover */ const e = spawn('boss', p[0], p[1]); e.hp = e.max = 2800; if (e.c.gore) { e.shT = 0; e.c.gore.u.uSh.value = 0 } G.boss = e; $('boss').classList.add('on'); music('boss'); banner('The Marauder', 'Shoot The Red Ring'); shake(0.4) });
@@ -829,13 +831,13 @@ function tick(rdt, doDraw = true) {
 /* 0.6.0 zombies climbing over fences, dumpsters, window sills and the serving hatch: those boxes hide them and stop bullets but
    don't block their path, so the body is lifted over the top as it crosses */
 function stepClimb() { const C = W.boxes; for (const e of EN) { if (!e.alive || e.fly || e.state === 'rise') continue; let y = 0;
-  for (const b of C) { if (!b.climb || !b.on) continue; const dx = e.x - b.cx, dz = e.z - b.cz;
+  if (e.cl) continue; for (const b of C) { if (!b.climb || !b.on || !b.ramp && !e.D.horde) continue; const dx = e.x - b.cx, dz = e.z - b.cz;
     /* 0.8.1 stairs: a ramp lifts a zombie in step with how far up it is (b.ramp is the climb direction; [0, 0] is a flat landing) */
     if (b.ramp) { if (Math.abs(dx) > b.hx + 0.05 || Math.abs(dz) > b.hz + 0.05) continue; const [ax, az] = b.ramp;
-      const t = ax ? (dx / b.hx * ax + 1) / 2 : az ? (dz / b.hz * az + 1) / 2 : 1; y = Math.max(y, b.h * Math.min(1, Math.max(0, t))); continue } if (Math.abs(dx) > b.hx + b.hz + 1 || Math.abs(dz) > b.hx + b.hz + 1) continue;
+      const t = ax ? (dx / b.hx * ax + 1) / 2 : az ? (dz / b.hz * az + 1) / 2 : 1; y = Math.max(y, b.h * Math.min(1, Math.max(0, t)) + (t > 0.03 && t < 0.98 ? 0.09 : 0)); continue } if (Math.abs(dx) > b.hx + b.hz + 1 || Math.abs(dz) > b.hx + b.hz + 1) continue;
     const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c, ex = Math.max(0, Math.abs(lx) - b.hx), ez = Math.max(0, Math.abs(lz) - b.hz), m = 0.6; if (ex > m || ez > m) continue;
     y = Math.max(y, b.h * Math.sin((1 - Math.max(ex, ez) / m) * Math.PI / 2)) }
-  if (y > 0) e.c.root.position.y = y } }
+  if (y > 0) e.c.root.position.y = e.ry = e.ry === undefined ? y : e.ry + (y - e.ry) * 0.35; else e.ry = undefined } }
 // the title screen: a slow look down Hollis Street
 function stepTitleCam() { const t = CLOCK.t * 0.05; VIEW.x = 2.8 + Math.sin(t) * 0.8; VIEW.z = 31; VIEW.tx = 0; VIEW.tz = -1;
   cam.position.set(VIEW.x, EYE + 0.4, VIEW.z); cam.lookAt(Math.sin(t * 0.7) * 4, 1.6, 0); cam.updateMatrixWorld(); CAM.x = VIEW.x; CAM.z = VIEW.z; VM.visible = false;

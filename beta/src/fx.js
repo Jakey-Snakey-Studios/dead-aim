@@ -1,6 +1,6 @@
 // Effects, all batched: billboard sprite sheets, tracers and sparks, ground decals, blob shadows, debris.
 // Each batch is one draw call however many are alive.
-import { THREE, S, cam, TOUCH, rnd, fxTex, glowTex, shake, hitStop, CLOCK } from './core.js';
+import { FLOOR, THREE, S, cam, TOUCH, rnd, fxTex, glowTex, shake, hitStop, CLOCK } from './core.js';
 import { snd , blastSound } from './audio.js';
 
 // ---------- billboard sprite sheets ----------
@@ -90,7 +90,7 @@ class Decals {
     this.cap = cap; this.i = 0; this.y = y; S.add(this.im); this.o = new THREE.Object3D();
   }
   add(x, z, s, r = rnd(0, 6.28), sx = 1, color = null) {
-    const o = this.o; o.position.set(x, this.y + (this.i % 7) * 0.0006, z); o.rotation.set(0, r, 0); o.scale.set(s * sx, 1, s); o.updateMatrix();
+    const o = this.o; o.position.set(x, this.y + FLOOR.y(x, z) + (this.i % 7) * 0.0006, z); o.rotation.set(0, r, 0); o.scale.set(s * sx, 1, s); o.updateMatrix();
     const k = this.i % this.cap; this.im.setMatrixAt(k, o.matrix); if (color) { this.im.setColorAt(k, color); this.im.instanceColor.needsUpdate = true }
     this.im.count = Math.min(this.cap, this.i + 1); this.i++; this.im.instanceMatrix.needsUpdate = true;
   }
@@ -131,7 +131,7 @@ class Blobs {
     this.im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.o = new THREE.Object3D(); this.n = 0; S.add(this.im);
   }
   begin() { this.n = 0 }
-  put(x, z, s) { const o = this.o; o.position.set(x, 0.04, z); o.scale.set(s, 1, s); o.updateMatrix(); this.im.setMatrixAt(this.n++, o.matrix) }
+  put(x, z, s) { const o = this.o; o.position.set(x, 0.04 + FLOOR.y(x, z), z); o.scale.set(s, 1, s); o.updateMatrix(); this.im.setMatrixAt(this.n++, o.matrix) }
   end() { this.im.count = this.n; this.im.instanceMatrix.needsUpdate = true }
 }
 

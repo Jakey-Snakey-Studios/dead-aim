@@ -3,7 +3,8 @@
 // Layout (x east, z south, the rail runs north): the street (z 22-36), the dining room (x -10..10, z 10..22), the kitchen (z 2..10),
 // then the back alley (z -3..2) running west to a tall board fence at x -31. Yards behind fences open off the alley's north side.
 import { THREE, S, PBR, opt, HOLD, glowTex, rnd } from './core.js';
-import { W, addBox, levelBuild, regLevel, bake, boxUV, grime } from './world.js';
+import { W, addBox, levelBuild, regLevel, bake, boxUV, grime, lintel } from './world.js';
+import { steel, poster } from './detail.js';
 import { unifyWorld } from './cast.js';
 
 const H = 3.4, WT = 0.3;  /* ceiling height and wall thickness */
@@ -45,6 +46,7 @@ function wall(axis, c, a, b, holes, matA, matB, kA = 0.5, kB = 0.5, h = H) {
   let u = a; for (const [u0, u1, y0, y1, kind] of holes.slice().sort((p, q) => p[0] - q[0])) {
     seg(u, u0, 0, h); box(u, u0, h, false);
     seg(u0, u1, 0, y0); seg(u0, u1, y1, h);
+    lintel('diner', axis === 'x' ? 'z' : 'x', c, u0, u1, y1, h);  /* 0.21.0 the wall over an opening stops a round */
     if (kind === 'window') box(u0, u1, y0, true); else if (kind === 'hatch') box(u0, u1, y0, true);
     u = u1 }
   seg(u, b, 0, h); box(u, b, h, false) }
@@ -75,7 +77,7 @@ export async function buildDiner() {
     const brickD = PBR('Bricks105', [1, 1], { rough: 0.95, col: 0x6e665e }); grime(brickD, { key: 'd_brickd', dirt: 0.6 });
     const plaster = PBR('DinerWall', [1, 1], { col: 0xc4b08c, rough: 0.9 });                 /* the dining room: warm cream, nicotine-yellowed (Poly Haven concrete_wall_001) */
     const plasterR = PBR('DinerWall', [1, 1], { col: 0x8c2a20, rough: 0.85 });                /* Rosie's red wall behind the counter */
-    const ceil = PBR('DinerWall', [1, 1], { col: 0x5c5850, rough: 1 });
+    const ceil = PBR('DinerWall', [1, 1], { col: 0x8a8478, rough: 1 });
     const ktile = PBR('KitchenTile', [1, 1], { col: 0xa8a49a, rough: 0.55 });
     const dfloor = PBR('DinerFloor', [1, 1], { col: 0xb0aaa0, rough: 0.5 }); grime(dfloor, { key: 'd_floor', dirt: 0.35, wet: true });
     const kfloor = PBR('KitchenFloor', [1, 1], { col: 0x9a8a80, rough: 0.6 }); grime(kfloor, { key: 'd_kfloor', dirt: 0.55, wet: true });
@@ -83,6 +85,9 @@ export async function buildDiner() {
     const concrete = PBR('Concrete046', [1, 1], { rough: 0.8, col: 0x666159 }); grime(concrete, { key: 'd_walk', dirt: 0.6, ws: true, joints: 1.5, wet: true });
     const lot = PBR('Concrete046', [1, 1], { rough: 0.85, col: 0x4e4a44 }); grime(lot, { key: 'd_lot', dirt: 0.7, ws: true, wet: true });
 
+    /* 0.21.0 the kitchen's fridge and stoves had no surface at all; the chrome trim is the same metal */
+    for (const k of ['fridge', 'stove']) if (M[k]) M[k].scene.traverse(m => { if (m.isMesh) for (const q of [].concat(m.material)) if (q.isMeshStandardMaterial && !q.transparent) steel(q, { key: 'kit' + k, tint: 0.85, rough: 0.36, metal: 0.55, low: 0.35, keep: true }) });
+    const chrome = steel(new THREE.MeshStandardMaterial({ color: 0xaeb4b8 }), { key: 'chrome', low: 0.05, rough: 0.24 }), dark = new THREE.MeshStandardMaterial({ color: 0x1a1512, roughness: 0.6 }), woodF = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.5 });
     // ---------- ground ----------
     floor(-10, 10, 10, 22, dfloor).material.map.repeat.set(20 / 3, 12 / 3);
     floor(-10, 10, 2, 10, kfloor).material.map.repeat.set(20 / 2.26, 8 / 2.26);
@@ -102,6 +107,18 @@ export async function buildDiner() {
     // the back wall (z 2): the back door to the alley
     wall('x', 2, -10, 10, [[5.15, 6.85, 0, 2.3, 'door']], brick, ktile, 0.5, 0.79);
 
+    /* 0.21.0 (Jacob: "better assets/textures? shading? details?"): the room is dressed. Skirting, a chrome rail at table height, window frames, pictures, the menu over the hatch */
+    for (const [ax, c, a, b, sd] of [['x', 21.83, -10, 1.9, -1], ['x', 21.83, 4.1, 10, -1], ['z', -9.83, 10.2, 21.8, 1], ['z', 9.83, 10.2, 21.8, -1], ['x', 10.17, -9.8, 5.05, 1], ['x', 10.17, 6.95, 9.8, 1]]) { const t = (y0, y1, d, mt) => ax === 'x' ? slab(a, b, y0, y1, Math.min(c, c + sd * d), Math.max(c, c + sd * d), mt, 0.5, false) : slab(Math.min(c, c + sd * d), Math.max(c, c + sd * d), y0, y1, a, b, mt, 0.5, false); t(0, 0.14, 0.025, dark); if (!(ax === 'x' && c < 11 && a < 0)) t(0.76, 0.82, 0.03, chrome) }
+    /* frames in the big windows: posts, a cross rail and a sill, with a few teeth of glass left */
+    const glassM = new THREE.MeshStandardMaterial({ color: 0x0c1216, roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false }), teeth = [];
+    const win = (ax, c, a, b) => { const n = Math.max(2, Math.round((b - a) / 1.6)), P = (u0, u1, y0, y1, d = 0.05) => ax === 'x' ? slab(u0, u1, y0, y1, c - d, c + d, dark, 0.5, false) : slab(c - d, c + d, y0, y1, u0, u1, dark, 0.5, false); P(a, b, 0.85, 0.9, 0.2); P(a, b, 2.49, 2.55); for (let i = 0; i <= n; i++) { const u = a + (b - a) * i / n; if (i === 0 || i === n) P(u - 0.035, u + 0.035, 0.9, 2.5); else P(u - 0.02, u + 0.02, 2.05, 2.5) } P(a, b, 2.03, 2.07, 0.03);
+      for (let u = a + 0.05; u < b - 0.1;) { const w = rnd(0.12, 0.4), top = Math.random() < 0.55, h = rnd(0.1, 0.42), y = top ? 2.05 : 0.9, s = top ? -1 : 1; const v = ax === 'x' ? (p, q) => [p, q, c] : (p, q) => [c, q, p]; teeth.push(...v(u, y), ...v(u + w, y), ...v(u + w * rnd(0.2, 0.8), y + s * h)); u += w + rnd(0, 0.35) } };
+    win('x', 22, -9.2, -4.4); win('x', 22, -3.8, 1.4); win('x', 22, 5, 9.2); win('z', -10, 12.6, 20.6); win('z', 10, 14.5, 19.5);
+    { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(teeth, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(teeth.length / 3 * 2), 2)); g.computeVertexNormals(); const m = new THREE.Mesh(g, glassM); m.renderOrder = 2; ROOT.add(m) }
+    poster(ROOT, 5, -3.75, 2.62, 10.16, 0, 1.5, 1.0, chrome); poster(ROOT, 2, 1.0, 1.75, 10.16, 0, 0.8, 1.05, woodF); poster(ROOT, 6, 3.1, 1.8, 10.16, 0, 0.75, 1.0, woodF, 0.05); poster(ROOT, 2, 9.84, 1.75, 11.2, -Math.PI / 2, 0.7, 0.9, woodF); poster(ROOT, 4, 9.84, 1.7, 20.7, -Math.PI / 2, 0.6, 0.78); poster(ROOT, 6, -9.84, 1.8, 11.4, Math.PI / 2, 0.8, 1.05, woodF, -0.04); poster(ROOT, 3, 4.55, 1.6, 21.84, Math.PI, 0.45, 0.6);
+    /* bottles and glasses on two shelves behind the counter */
+    for (const y of [1.5, 1.95]) slab(-9.2, -6.3, y - 0.03, y, 10.16, 10.42, chrome, 0.5, false);
+    { const gl = [0x3a2410, 0x1c3a24, 0x40341c, 0x5a1c14].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.12, metalness: 0.1 })); for (const y of [1.5, 1.95]) for (let x = -9.05; x < -6.4; x += rnd(0.12, 0.24)) { if (Math.random() < 0.2) continue; const h = rnd(0.2, 0.32), b = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.04, 0], [0.042, h * 0.62], [0.016, h * 0.8], [0.016, h], [0, h]].map(p => new THREE.Vector2(...p)), 8), gl[Math.random() * 4 | 0]); b.position.set(x, y, 10.28 + rnd(-0.04, 0.04)); ROOT.add(b) } }
     // ---------- the dining room ----------
     // the counter: four pieces in a line, stools in front, Rosie's red wall behind
     for (let i = 0; i < 4; i++) put('counter', -8 + i * 2 + 1, 12.6, 0, { len: 2, box: false, cast: true });
@@ -122,6 +139,8 @@ export async function buildDiner() {
     for (const [x, z] of [[-5, 13], [-1, 13], [3.5, 13], [-6.5, 18.5], [6.5, 17.5], [0.5, 18.5]]) { glowy(put('pendant', x, z, 0, { h: 0.85, y: H - 0.85, box: false }), /glass/i, 0xffd8a0, 1.6); lamp(x, 2.75, z) }
 
     // ---------- the kitchen ----------
+    /* the hood over the range, a steel shelf along the back wall and a rail of hanging pans */
+    slab(-8.1, -3.2, 2.15, 2.7, 2.15, 3.25, chrome, 0.5, true); slab(-8.2, -3.1, 2.05, 2.15, 2.12, 3.35, chrome, 0.5, true); slab(-6.2, -5.2, 2.7, H, 2.2, 2.8, chrome, 0.5, false); slab(-1.9, 3, 1.55, 1.59, 2.15, 2.5, chrome, 0.5, false); poster(ROOT, 1, 4.3, 1.7, 2.16, 0, 0.55, 0.7);
     put('stove', -7.2, 2.95, 0, { len: 1.45, box: true, cast: true }); put('stove', -5.6, 2.95, 0, { len: 1.45, box: true, cast: true });
     put('fryer', -4.1, 2.75, 0, { h: 1.15, box: true }); put('fryer', -3.6, 2.75, 0, { h: 1.15, box: true });
     put('fridge', -9.3, 3.4, Math.PI / 2, { h: 2.0, box: true, cast: true }); put('fridge', -9.3, 8.6, Math.PI / 2, { h: 2.0, box: true, cast: true });
@@ -149,20 +168,24 @@ export async function buildDiner() {
 
     // ---------- the back alley ----------
     // north side, west to east: building, Yard A (fence), building, Yard B (fence and a dumpster in the gap), building
-    block(-40, -14, -16, -3, 9, brick); block(-4, 2, -16, -3, 9, brick); block(12, 24, -16, -3, 9, brick);
-    for (const [x0, x1] of [[-14, -4], [2, 12]]) { slab(x0, x1, 0, 3, -12.3, -12, brickD); addBox((x0 + x1) / 2, -12.15, (x1 - x0) / 2, 0.15, 0, 3); }
-    fence('x', -3, -14, -4);
-    fence('x', -3, 2, 8.6); put('dumpster', 10.3, -3, 0, { len: 2, box: 1.3, climb: true });
+    block(-35, -14, -16, -3, 9, brick);  /* the alley's far end turns north, out of sight */ block(-4, 2, -16, -3, 9, brick); block(12, 24, -16, -3, 9, brick);
+    /* 0.21.0 (Jacob: "can we push the fence back more?"): the fences stood 2.5 m from your face. They are now 8.7 m off across the yard, and you see all of whoever comes over */
+    const FZ = -9.2; for (const [x0, x1] of [[-14, -4], [2, 12]]) { slab(x0, x1, 0, 4.6, -16.3, -16, brickD); addBox((x0 + x1) / 2, -16.15, (x1 - x0) / 2, 0.15, 0, 4.6) }
+    fence('x', FZ, -14, -4);
+    fence('x', FZ, 2, 8.6); put('dumpster', 10.3, FZ, 0, { len: 2, box: 1.3, climb: true });
+    for (const [x, z, r] of [[-13.2, -5.2, 0.2], [2.8, -6.6, -0.2]]) put('crate', x, z, r, { len: 0.8, box: true }); for (const [x, z] of [[-4.8, -7.6], [11.3, -4.6], [2.7, -4.4]]) { put('trashbag', x, z, rnd(0, 6), { len: 0.8, box: false }); addBox(x, z, 0.24, 0.24, 0, 0.5) }
+    put('trash', 11.4, -6.8, 0, { h: 0.9, box: true }); put('aircon', -13.6, -7, Math.PI / 2, { len: 1, y: 2.6, box: false }); poster(ROOT, 4, 2.02, 1.7, -5.4, Math.PI / 2, 0.6, 0.8); poster(ROOT, 3, -4.02, 1.6, -6, -Math.PI / 2, 0.45, 0.6);
+    lamp(11.4, 3.1, -6); lamp(-13.4, 3.1, -6.2); lamp(7, 3.6, -13.5); lamp(-9, 3.6, -13.5);
     // the east end: a garage shutter closes the alley; the west end: the tall board fence (the dead end)
     put('shutter', 23.6, -0.5, -Math.PI / 2, { len: 5, box: false }); addBox(24, -0.5, 0.4, 3, 0, 4);
-    fence('z', -31, -3, 2, 2.4);
-    block(-40, -31, -40, -16, 9, brickD);  /* the cross alley past the fence stays open (x -40..-31, z -16..2) for the horde */
+    /* 0.21.0 (Jacob: "remove the fence, make the horde come out of the dark alley"): nothing across it now. The alley runs on into the dark and turns the corner at x -35; one lamp round that corner throws them forward as shapes */
+    block(-40, -31, -40, -16, 9, brickD); block(-44, -40, -16, 2, 9, brickD);  /* the alley's west side was open sky */
     // dressing on the alley walls: fire escapes, AC units, a duct, security lights over the doors
     put('fireescape', -1, -3.45, Math.PI, { h: 6, y: 2.6, box: false, cast: true }); put('fireescape', 18, -3.45, Math.PI, { h: 6, y: 2.6, box: false, cast: true });
     /* 0.14.1: the two drainpipes are gone. The model is a whole sheet of gutter parts in one mesh, so at 8 m tall it hung giant pipes across the alley and through the camera */
     for (const [x, z, r] of [[-20, -3.25, 0], [16, -3.25, 0], [-8, 2.3, Math.PI]]) put('aircon', x, z, r, { len: 1, y: 1.9, box: false });
-    for (const [x, z, r] of [[6, 2.25, Math.PI], [-9, -3.25, 0], [-22, 2.25, Math.PI], [16, 2.25, Math.PI]]) { put('seclight', x, z, r, { len: 0.4, y: 2.9, box: false }); lamp(x, 2.85, z + (z > 0 ? -0.5 : 0.5)) }
-    lamp(-36, 4.2, -6);
+    for (const [x, z, r] of [[6, 2.25, Math.PI], [-22, 2.25, Math.PI], [16, 2.25, Math.PI]]) { const s = put('seclight', x, z, r, { len: 0.4, y: 2.9, box: false }); lamp(x, 2.9, z + (z > 0 ? -0.24 : 0.24)) }
+    lamp(-38, 3.4, -8.5);
     // dumpsters, bins and junk along both walls (cover the zombies use)
     put('dumpster', 14.6, 1.1, Math.PI, { len: 1.9, box: true }); put('dumpster', -2.8, -2.2, 0, { len: 1.9, box: true }); put('dumpster', -19, -2.2, 0, { len: 1.9, box: true });
     put('dumpster', -26.5, 1.1, Math.PI, { len: 1.9, box: true });
@@ -170,7 +193,6 @@ export async function buildDiner() {
     for (const [x, z] of [[3.6, 1.35], [-15.6, 1.4]]) put('crate', x, z, rnd(-0.3, 0.3), { len: 0.8, box: true });
     for (const [x, z] of [[-6.4, 1.5], [-29.2, 1.4]]) put('pcrate', x, z, rnd(0, 6), { len: 0.6, box: 0.6 });
     put('stoveb', -15.2, -2.3, 0, { h: 1, box: true }); W.fires.push({ x: -15.2, z: -2.3, y: 1.05, t: 0, acc: 0, s: 0.3 });  /* a barrel fire in the alley */
-    put('stoveb', -36, 0.5, 0, { h: 1, box: true }); W.fires.push({ x: -36, z: 0.5, y: 1.05, t: 0, acc: 0, s: 0.3 });
 
     // lamp glows (the light itself is the baked lamp map)
     { const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(W.lampHeads, 3));
@@ -181,6 +203,6 @@ export async function buildDiner() {
   });
   unifyWorld(out); bake(out); out.visible = false; S.add(out);
   /* moody: a dimmer sky than the street, warm tungsten pools under the lamps, short reach so the corners stay dark */
-  regLevel('diner', out, st, { hemi: 0.3, moon: 0.45, fog: 0x070a10, lamp: { I: 13, R: 9, col: [1, 0.8, 0.56] } });
+  regLevel('diner', out, st, { hemi: 0.3, moon: 0.45, fog: 0x070a10, lamp: { I: 15, R: 9.5, col: [1, 0.8, 0.56], fill: 0.42 } });
   return out;
 }

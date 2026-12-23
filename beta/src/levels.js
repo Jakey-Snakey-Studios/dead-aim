@@ -47,36 +47,36 @@ export const LEVELS = [
         { look: [-10, 5.8], waves: [['walker', 6], ['runner', 2]], d: [6, 14] },
         { look: [6, -4], waves: [['walker', 7], ['runner', 3]], d: [6, 13] }] } },
       { p: [6, -0.5], stop: { name: 'The Back Door', beats: [
-        { look: [6, -10], waves: [['walker', 6], ['runner', 2]], d: [5, 12] },
+        { look: [6, -10], waves: [['walker', 6], ['runner', 2]], d: [5, 12], from: [[3.4, -11.6], [5.2, -12.4], [7.2, -11.8], [9.4, -12.2]], fromK: 0.85 },
         { look: [-24, -0.5], waves: [['walker', 7], ['runner', 3]], d: [8, 18], crate: 'hmg' }] } },
       { p: [-9, -0.5], stop: { name: 'The Fences', beats: [
-        { look: [-9, -10], waves: [['walker', 7], ['runner', 3]], d: [5, 12] },
+        { look: [-9, -10], waves: [['walker', 7], ['runner', 3]], d: [5, 12], from: [[-12.4, -11.8], [-10.4, -12.4], [-8, -11.8], [-5.8, -12.4]], fromK: 0.85 },
         { look: [-30, -0.5], waves: [['walker', 8], ['runner', 4]], d: [8, 18] }] } },
       { p: [-21, -0.5], stop: { name: 'Dead End', beats: [
-        { look: [-40, -0.5], waves: [['horde', 40]], d: [10, 18], horde: true, crate: 'mini' }] } }
+        { look: [-40, -0.5], waves: [['horde', 40]], d: [10, 18], horde: true, crate: 'mini', from: [[-37.5, -6.5], [-37, -8.5], [-38.5, -8.5], [-37.5, -11], [-36.5, -13], [-38.6, -13]], fromK: 1 }] } }
     ] },
   /* Level 3: down the stairs into the ticket hall, through the turnstiles to the platform, a train pulls in full of them, then west
      along the platform to the service passage. Zombies come down the street stairs, climb the turnstiles and benches, pour out of the
      train's doors and come round the passage's corner. Entrances from the Blender layout (stairs tops: west 6,19; east 38,19) */
   { id: 'subway', name: 'Hollis St Station', full: 'Hollis St Station', place: 'Hollis St Station', time: 'Night', clear: 'Station Cleared', build: buildSubway,
-    beat: b => { if (b.train) TRAIN.arrive() }, step: dt => TRAIN.step(dt), reset: () => TRAIN.reset(),
+    beat: b => { if (b.call) TRAIN.hold = b.call;  /* 0.21.0 it sets off during the fight before, so you see it pull in without standing about */ if (b.train) TRAIN.arrive() }, step: dt => TRAIN.step(dt), reset: () => TRAIN.reset(),
     route: [
       { p: [22, 24.2] },
       { p: [22, 19.6], stop: { name: 'The Turnstiles', beats: [
-        { look: [8, 19], waves: [['walker', 6], ['runner', 1]], d: [5, 12], from: [[6.2, 19], [7.4, 18.2], [7.4, 19.8]] },
-        { look: [36, 19], waves: [['walker', 6], ['runner', 2]], d: [5, 12], from: [[37.8, 19], [36.6, 18.2], [36.6, 19.8]] },
+        { look: [8, 19], waves: [['walker', 6], ['runner', 1]], d: [5, 12], from: [[6.1, 18.2], [6.1, 19], [6.1, 19.8]], fromK: 0.9 },
+        { look: [36, 19], waves: [['walker', 6], ['runner', 2]], d: [5, 12], from: [[37.9, 18.2], [37.9, 19], [37.9, 19.8]], fromK: 0.9 },
         { look: [21, 6], waves: [['walker', 7], ['runner', 2]], d: [6, 14], crate: 'shotgun' }] } },
       { p: [22, 12.6] },
       { p: [20, 6.6], stop: { name: 'The Platform', beats: [
-        { look: [-8, 7], waves: [['walker', 7], ['runner', 2]], d: [8, 16] },
-        { look: [13, -1.5], waves: [['walker', 9], ['runner', 3]], d: [4, 12], train: true, wait: 9.5, from: () => TRAIN.doorPts(), fromK: 0.9 }] } },
+        { look: [-8, 7], waves: [['walker', 7], ['runner', 2]], d: [8, 16], call: 3.5 },
+        { look: [13, -1.5], waves: [['walker', 9], ['runner', 3]], d: [4, 12], train: true, wait: 1, from: () => TRAIN.doorPts(13, 8.5), fromK: 1 }] } },
       { p: [8, 7.8] },
       { p: [-6, 7.8], stop: { name: 'The Open Doors', beats: [
-        { look: [-6, -1.5], waves: [['walker', 7], ['runner', 3]], d: [4, 12], from: () => TRAIN.doorPts(), fromK: 0.8, crate: 'hmg' },
+        /* 0.21.0 (Jacob: "This could be a good horde spot. they flood out of the train") */ { look: [-4, -1.5], waves: [['horde', 44]], d: [4, 12], from: () => TRAIN.doorPts(-4.5, 7.5), fromK: 1, crate: 'hmg', horde: true, cap: () => 16 },
         { look: [-24, 7], waves: [['walker', 7], ['runner', 3]], d: [8, 16] }] } },
       { p: [-14, 7.6], stop: { name: 'The Service Passage', beats: [
         { look: [-34, 7], waves: [['horde', 40]], d: [10, 18], horde: true, crate: 'mini',
-          from: [[-35, 10.5], [-35, 13], [-35, 15.5], [-35, 18], [-35, 20.5], [-34, 22.5]], fromK: 0.85 }] } }
+          from: [[-35, 10.5], [-35, 13], [-35, 15.5], [-35, 18], [-34.4, 11.8], [-35.6, 14.2], [-33, -1.8], [-35, -1.2]], fromK: 1 }] } }
     ] },
   /* 0.9.0 Horde Night (a mode, not a story level): on the Block's street. Ride in to Hollis & 9th, 10 s to get ready with a shotgun
      crate in the street, then six waves that grow, each down one street (north, east, west, back up Hollis, north, east). How many are

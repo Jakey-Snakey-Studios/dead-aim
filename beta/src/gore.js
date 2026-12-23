@@ -4,7 +4,7 @@
    - lost parts: head, forearms and shins are weighted per vertex, so one number takes a part off cleanly at the joint
    - shards: the head's own triangles, split into skull caps, face, jaw and back, fly off as solid pieces; a shot-off arm is that arm
    - blood: glossy sheets thrown from the wound that tear into ropes and fall, moved entirely on the graphics card */
-import { THREE, S, TOUCH, rnd, clamp, CLOCK, later } from './core.js';
+import { FLOOR, THREE, S, TOUCH, rnd, clamp, CLOCK, later } from './core.js';
 import { FX } from './fx.js';
 import { snd } from './audio.js';
 
@@ -82,7 +82,7 @@ export function chunks(x, y, z, dx, dz, n, pow = 1) { if (!LUMP) return; for (le
 export function stepGore(dt) { if (!SHEET) return; SHEET.material.uniforms.uT.value = CLOCK.t;
   for (let i = LOOSE.length - 1; i >= 0; i--) { const L = LOOSE[i]; L.t += dt; L.v.y -= 13 * dt; L.o.position.addScaledVector(L.v, dt); _q.setFromAxisAngle(_a.copy(L.w).normalize(), L.w.length() * dt); L.o.quaternion.premultiply(_q);
     if (L.v.y > -4 && (L.drip -= dt) < 0 && L.t < 0.6) { L.drip = 0.05; FX.puff.add({ x: L.o.position.x, y: L.o.position.y, z: L.o.position.z, vx: 0, vy: 0, vz: 0, life: 0.3, s0: 0.09, s1: 0.03, c: [0.3, 0.015, 0.012], a0: 0.9, a1: 0.4, grav: 9 }) }
-    if (L.o.position.y < L.r && L.v.y < 0) { L.o.position.y = L.r; if (L.v.y < -2.2) { L.v.y *= -0.32; FX.splat.add(L.o.position.x, L.o.position.z, rnd(0.35, 0.7)); snd('flesh', { vol: 0.25, x: L.o.position.x, z: L.o.position.z, gap: 0.08, rate: 0.8 }) } else L.v.y = 0; L.v.x *= 0.5; L.v.z *= 0.5; L.w.multiplyScalar(0.35) }
+    const fy = L.v.y < 0 && L.o.position.y < 0.6 ? FLOOR.y(L.o.position.x, L.o.position.z) : 0; if (L.o.position.y < L.r + fy && L.v.y < 0) { L.o.position.y = L.r + fy; if (L.v.y < -2.2) { L.v.y *= -0.32; FX.splat.add(L.o.position.x, L.o.position.z, rnd(0.35, 0.7)); snd('flesh', { vol: 0.25, x: L.o.position.x, z: L.o.position.z, gap: 0.08, rate: 0.8 }) } else L.v.y = 0; L.v.x *= 0.5; L.v.z *= 0.5; L.w.multiplyScalar(0.35) }
     if (L.t > L.life - 0.4) L.o.scale.multiplyScalar(Math.max(0.01, 1 - dt * 7)); if (L.t > L.life) { S.remove(L.o); LOOSE.splice(i, 1) } }
   LUMP.step(dt) }
 export function clearGore() { for (const L of LOOSE) S.remove(L.o); LOOSE.length = 0; if (LUMP) for (const p of LUMP.P) p.on = false; if (SHEET) { for (const o of [SHEET, DROPS]) { o.geometry.attributes.iT.array.fill(-99); o.geometry.attributes.iT.needsUpdate = true } } }
@@ -144,7 +144,7 @@ void main(){float y=vS.y,x=vS.x/(1.-.35*max(0.,-y)*1.4),r=x*x+y*y;float w=fwidth
   const lg = new THREE.IcosahedronGeometry(1, 1), lp = lg.attributes.position; for (let i = 0; i < lp.count; i++) { _a.fromBufferAttribute(lp, i); const k = 0.7 + 0.5 * Math.abs(Math.sin(_a.x * 5.1 + _a.y * 3.7) * Math.cos(_a.z * 4.3)); lp.setXYZ(i, _a.x * k * 1.3, _a.y * k * 0.75, _a.z * k) } { const ln = lg.attributes.normal; for (let i = 0; i < lp.count; i++) { _a.fromBufferAttribute(lp, i).normalize(); ln.setXYZ(i, _a.x + 0.7 * Math.sin(_a.y * 9), _a.y + 0.7 * Math.sin(_a.z * 8), _a.z + 0.7 * Math.sin(_a.x * 7)) } }
   const N = TOUCH ? 40 : 140, im = new THREE.InstancedMesh(lg, new THREE.MeshStandardMaterial({ color: 0x220303, roughness: 0.62, envMapIntensity: 0.3, flatShading: false, metalness: 0 }), N); im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.count = 0; S.add(im);
   const P = Array.from({ length: N }, () => ({ on: false })), o = new THREE.Object3D(); let ni = 0;
-  LUMP = { P, free: () => P[ni++ % N], step(dt) { let n = 0; for (const L of P) { if (!L.on) continue; L.t += dt; if (L.t > L.life) { L.on = false; continue } if (!L.hit) { L.vy -= 14 * dt; L.x += L.vx * dt; L.y += L.vy * dt; L.z += L.vz * dt; L.rx += L.w * dt; if (L.y < 0.03) { L.y = 0.03; L.hit = true; if (Math.random() < 0.3) FX.splat.add(L.x, L.z, rnd(0.15, 0.4)) } }
+  LUMP = { P, free: () => P[ni++ % N], step(dt) { let n = 0; for (const L of P) { if (!L.on) continue; L.t += dt; if (L.t > L.life) { L.on = false; continue } if (!L.hit) { L.vy -= 14 * dt; L.x += L.vx * dt; L.y += L.vy * dt; L.z += L.vz * dt; L.rx += L.w * dt; if (L.y < 0.3 && L.y < 0.03 + FLOOR.y(L.x, L.z)) { L.y = 0.03 + FLOOR.y(L.x, L.z); L.hit = true; if (Math.random() < 0.3) FX.splat.add(L.x, L.z, rnd(0.15, 0.4)) } }
       const k = L.s * Math.min(1, (L.life - L.t) * 3); o.position.set(L.x, L.y, L.z); o.rotation.set(L.rx, L.rx * 0.7, 0); o.scale.set(k, k, k); o.updateMatrix(); im.setMatrixAt(n++, o.matrix) } im.count = n; im.instanceMatrix.needsUpdate = true } } }
 /* a splash from a wound. dx, dz: the way the round was going. Like the Remake, it goes across the screen more than away from you, so you see all of it */
 export function burst(x, y, z, dx, dz, pow = 1, up = 0.55) { if (!SHEET) return; const G = SHEET.geometry.attributes, sd = Math.random() < 0.5 ? -1 : 1, k = rnd(0.55, 1), ax = dx * 0.3 - dz * sd * k, az = dz * 0.3 + dx * sd * k, ns = TOUCH || pow < 0.6 ? 1 : 3;

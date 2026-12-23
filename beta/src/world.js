@@ -1,7 +1,7 @@
 // The level: Hollis & 9th, a night crossroads. Static props are merged per material at load (bake);
 // collision is a list of rotated boxes plus a 1 m nav grid with a flow field toward the player.
 import { initAlive } from './alive.js';
-import { THREE, S, TOUCH, DESK, HIFX, ARENA, rnd, clamp, PBR, tex, glowTex, load, opt, _v, _m4, CLOCK, shake, later } from './core.js';
+import { FLOOR, THREE, S, TOUCH, DESK, HIFX, ARENA, rnd, clamp, PBR, tex, glowTex, load, opt, _v, _m4, CLOCK, shake, later } from './core.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FX, explosion, flash, carBlast } from './fx.js';
 import { snd } from './audio.js';
@@ -44,6 +44,8 @@ export function rayCover(x, z, dx, dz, len, y = 1.1) {
   }
   return best ? { t: bt, box: best } : null;
 }
+/* 0.21.0 the wall over a doorway, a window or a stair opening: nothing walks into it, but it stops a round. Each: level, axis it faces, its plane, from, to, bottom, top */
+export const LINTEL = []; export const lintel = (lv, axis, c, a, b, y0, y1) => LINTEL.push({ lv, axis, c, a, b, y0, y1 });
 export const los = (ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz); return !rayCover(ax, az, dx / d, dz / d, d, 1.2) };
 
 // ---------- nav grid and flow field (1 m cells, BFS from the player) ----------
@@ -95,7 +97,7 @@ function carKitsOf(...files) { const out = {}; for (const g of files) if (g) { g
       m.material.customProgramCacheKey = () => 'cargrade2' } m.material.userData.wet = m.material.userData.metal = true });  /* keeps its shine: wet paint and chrome */
     out[k] = { scene: c, key: k } } } return out }
 /* 0.20.0 the street light keeps its shape and gets a surface: galvanised steel with rain streaks and rust low down, on a concrete footing, with smooth sides */
-function steelLamp(g) { if (!g) return; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (!o.isMesh) return; const m = o.material = o.material.clone(); o.geometry.computeBoundingBox(); m.color.setHex(0xffffff); m.roughness = 0.55; m.metalness = 0.35;
+function steelLamp(g) { if (!g) return; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (!o.isMesh) return; const m = o.material = o.material.clone(); o.geometry.computeBoundingBox(); m.color.setHex(0xffffff); m.roughness = 0.55; m.metalness = 0.35; m.side = THREE.DoubleSide;  /* a fallen one shows the inside of its base */
     const uL = { value: o.matrixWorld.clone() }; m.onBeforeCompile = sh => { sh.uniforms.uL = uL; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uL;varying vec3 vLp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLp=(uL*vec4(position,1.)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vLp;float lh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}float ln(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(lh(i),lh(i+vec2(1.,0.)),f.x),mix(lh(i+vec2(0.,1.)),lh(i+vec2(1.,1.)),f.x),f.y);}`)
@@ -106,6 +108,9 @@ function place(g, x, y, z, ry = 0, s = 1, parent = STATIC) { const o = prep(g.sc
 /* 0.14.1: height of the kit road or sidewalk under a point (road 0.09, walks 0.24), so street furniture and cars stand on it instead of sinking in */
 const _gr = new THREE.Raycaster(); let GM = [];
 function gy(x, z) { if (!GM.length) return 0; _gr.set(new THREE.Vector3(x, 3, z), new THREE.Vector3(0, -1, 0)); _gr.far = 4; const h = _gr.intersectObjects(GM, false)[0]; return h ? h.point.y : 0 }
+/* the ground under everybody's feet, looked up once for each half metre and remembered */
+const GH = new Map(); FLOOR.y = (x, z) => { if (!GM.length || LV.cur && LV.cur !== 'block') return 0; const fx = x * 2 - 0.5, fz = z * 2 - 0.5, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, at = (a, b) => { const k = (a + 200) * 1000 + b + 200; let h = GH.get(k); if (h === undefined) GH.set(k, h = gy((a + 0.5) / 2, (b + 0.5) / 2)); return h };
+  return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v };
 function piece(g, name, x, y, z, ry, parent) { const src = g.scene.getObjectByName(name); if (!src) return null; const o = src.clone(true); o.position.set(x, y, z); o.rotation.set(src.rotation.x, src.rotation.y + ry, src.rotation.z); prep(o, false); parent.add(o); return o }
 function fitTo(o, len, axis = 'h') { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o), s = b.getSize(_v); const k = len / (axis === 'y' ? s.y : Math.max(s.x, s.z)); o.scale.multiplyScalar(k); o.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(o); o.position.y -= b2.min.y; return o }
 /* 0.14.1: a copied material keeps the street-light patch and its glow map slot, so it reuses the car's own shader. It used to build new ones on the spot: a half-second freeze when the first car caught fire */
@@ -123,19 +128,59 @@ const GN = `uniform sampler2D tNoise;float gf(vec2 p){return texture2D(tNoise,p*
 // the walls, the cast and the horde all pick up the same warm pools; puddles catch it as a wet sheen.
 const LF = { N: 256, X0: -48, S: 96, K: 4, on: [] };
 LF.tex = new THREE.DataTexture(new Uint8Array(LF.N * LF.N * 4), LF.N, LF.N); LF.tex.magFilter = LF.tex.minFilter = THREE.LinearFilter; LF.tex.generateMipmaps = false; LF.tex.needsUpdate = true;
-{ const u = { value: [LF.tex] }; // an array value, so every material's uniform copy still points at the one texture
-  for (const k of ['standard', 'physical', 'lambert', 'phong', 'toon']) if (THREE.ShaderLib[k]) THREE.ShaderLib[k].uniforms.lampTex = u;
+/* 0.21.0 (Jacob: "why does everything look so flat?"): the lamp field knew how bright a spot was but not where its light came from, so
+   every face of a wall, a car or a zombie took the same light. A second map holds the way to the light (x, up, z) and how closed in the
+   ground is (alpha). With it one cheap block of shader gives every surface in the game, on every device, a lit side and a shaded side, a
+   highlight, dark corners, and relief taken from its own picture. LK: lamp height, highlight, relief, fill (set per level) */
+LF.dir = new THREE.DataTexture(new Uint8Array(LF.N * LF.N * 4).fill(255), LF.N, LF.N); LF.dir.magFilter = LF.dir.minFilter = THREE.LinearFilter; LF.dir.generateMipmaps = false; LF.dir.needsUpdate = true;
+const LK = new THREE.Vector4(5.2, HIFX ? 0 : 1, 1, 0.3);
+{ const u = { value: [LF.tex, LF.dir] }, uk = { value: [LK] }; // an array value, so every material's uniform copy still points at the one texture
+  for (const k of ['standard', 'physical', 'lambert', 'phong', 'toon']) if (THREE.ShaderLib[k]) { THREE.ShaderLib[k].uniforms.lampTex = u; THREE.ShaderLib[k].uniforms.lampK = uk }
   const C = THREE.ShaderChunk;
   C.shadowmap_pars_vertex = '#define LAMP_FIELD\nvarying vec3 vLampW;\n' + C.shadowmap_pars_vertex;
   C.worldpos_vertex += '\n#ifdef LAMP_FIELD\n{vec4 lw=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nlw=instanceMatrix*lw;\n#endif\nvLampW=(modelMatrix*lw).xyz;}\n#endif\n';
-  C.lights_pars_begin = 'varying vec3 vLampW;\nuniform sampler2D lampTex[1];\n' + C.lights_pars_begin;
+  C.lights_pars_begin = 'varying vec3 vLampW;\nuniform sampler2D lampTex[2];uniform vec4 lampK[1];\n' + C.lights_pars_begin;
+  /* relief from the picture: darker is deeper (mortar, seams, cloth folds). No extra texture; gone past 16 m, where it would shimmer */
+  C.normal_fragment_maps += `
+#if defined(USE_MAP) && !defined(USE_NORMALMAP) && !defined(USE_BUMPMAP) && !defined(NO_RELIEF)
+{float rd=length(vViewPosition),rk=lampK[0].z*smoothstep(16.0,4.0,rd);if(rk>0.01){float rh=sqrt(max(dot(diffuseColor.rgb,vec3(0.3,0.6,0.1)),0.0));
+vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);
+vec2 dh=clamp(vec2(dFdx(rh),dFdy(rh)),-0.12,0.12)*0.022*rk;vec3 gr=sign(dt)*(dh.x*r1+dh.y*r2);normal=normalize(max(abs(dt),1e-9)*normal+gr);}}
+#endif
+`;
   C.lights_fragment_end += `
-{vec3 lf=texture2D(lampTex[0],(vLampW.xz+${(-LF.X0).toFixed(1)})/${LF.S.toFixed(1)}).rgb;lf*=lf*${LF.K.toFixed(1)};
-vec3 lnW=inverseTransformDirection(normal,viewMatrix);
-lf*=(0.3+0.7*clamp(lnW.y*0.5+0.5,0.0,1.0))*clamp(1.0-(vLampW.y-4.5)/3.5,0.0,1.0);
-reflectedLight.indirectDiffuse+=diffuseColor.rgb*lf;
+{vec3 lnW=inverseTransformDirection(normal,viewMatrix);
+vec2 luv=(vLampW.xz+lnW.xz*0.45+${(-LF.X0).toFixed(1)})/${LF.S.toFixed(1)};
+vec3 lf=texture2D(lampTex[0],luv).rgb;lf*=lf*${LF.K.toFixed(1)};vec4 ld=texture2D(lampTex[1],luv);
+vec3 lD=ld.xyz*2.0-1.0;float lH=lampK[0].x,up=max(lD.y,0.12),one=clamp(length(lD),0.0,1.0);
+/* the spot on the ground knows its lamp; from up here the same lamp is nearer and lower */
+vec2 lh=lD.xz/up*lH;float hh=dot(lh,lh);vec3 lv=vec3(lh.x,lH-vLampW.y,lh.y);float l2=max(dot(lv,lv),0.6),g2=hh+lH*lH;vec3 lw=lv*inversesqrt(l2);
+float cg=max(lH*inversesqrt(g2),0.3),nl=max(dot(lnW,lw),0.0);
+float dirK=min(nl/cg*min(g2/l2,2.6),3.2);
+float ao=mix(ld.a,1.0,smoothstep(0.0,1.7,vLampW.y)*(1.0-0.35*step(abs(lnW.y),0.5)));
+float fill=lampK[0].w*(0.8+0.2*lnW.y);
+vec3 lE=lf*mix(fill+0.55,dirK*0.86+fill*0.5,one)*(1.0-smoothstep(lH+1.0,lH+5.5,vLampW.y));
+reflectedLight.indirectDiffuse*=ao;reflectedLight.directDiffuse*=mix(1.0,ao,0.6);reflectedLight.indirectDiffuse+=diffuseColor.rgb*lE*ao;
+#ifdef CAST
+/* light off the walls and floor behind you reaches the side of a body that faces you: without it anyone with a lamp at his back was a black shape with a chalk outline */
+{float fv=max(dot(lnW,normalize(cameraPosition-vLampW)),0.0);reflectedLight.indirectDiffuse+=diffuseColor.rgb*(lf*0.65+vec3(0.18,0.185,0.2))*(0.2+0.8*fv)*(1.0-0.45*dirK/3.2);}
+#endif
 #ifdef STANDARD
-float lwet=pow(1.0-roughnessFactor,6.0);reflectedLight.indirectSpecular+=lf*lwet*max(lnW.y,0.0)*${HIFX ? '0.1' : '1.2'};
+if(lampK[0].y>0.0){vec3 lV=normalize(cameraPosition-vLampW),hv=normalize(lw+lV);float r1=max(roughnessFactor,0.12),a1=r1*r1,a2=a1*a1,nh=max(dot(lnW,hv),0.0),dd=nh*nh*(a2-1.0)+1.0,nv=max(dot(lnW,lV),0.0);
+vec3 f0=mix(vec3(0.04),diffuseColor.rgb*1.4+0.12,metalnessFactor);float fr=pow(1.0-nv,5.0);
+reflectedLight.directSpecular+=lf*min(g2/l2,2.6)*nl*min(a2/(dd*dd)*0.25/max(0.12,nv+0.25),6.0)*
+#ifdef CAST
+f0*0.8
+#else
+(f0+(1.0-f0)*pow(1.0-max(dot(hv,lV),0.0),5.0))
+#endif
+*one*ao*lampK[0].y;
+#if !defined(USE_ENVMAP) && !defined(CAST)
+/* what a night street puts in a shiny surface: dark ground, a lit band along the horizon, cold sky */
+vec3 rv=reflect(-lV,lnW);float gl=1.0-r1;gl*=gl;vec3 ev=mix(vec3(0.012,0.011,0.010),vec3(0.03,0.042,0.065),smoothstep(-0.05,0.35,rv.y))+(lf*0.55+0.012)*exp(-abs(rv.y-0.06)*7.0);
+reflectedLight.indirectSpecular+=ev*(f0+(1.0-f0)*fr*gl)*(gl*2.2+metalnessFactor*0.5)*ao*lampK[0].y;
+#endif
+}
 #endif
 }
 ` }
@@ -160,7 +205,7 @@ const SODIUM = [1.0, 0.62, 0.3];
 // the bake: a heightfield of every solid box, then each texel adds the lamps it can see (a short march toward each head).
 // 0.33.1: given a spot (a lamp that just fell), only the texels its light reached are rebaked: the whole map cost 50-70 ms on
 // a desktop, a visible hitch on an iPad. The window carries a margin so the spread and blur at its edge match the full bake
-export function bakeLamps(at = null) { if (!W.lampHeads) return; const { N, X0, S: SZ, K } = LF, cs = SZ / N, hf = new Float32Array(N * N), D = new Float32Array(N * N * 3), heads = W.lampHeads;
+export function bakeLamps(at = null) { if (!W.lampHeads) return; const { N, X0, S: SZ, K } = LF, cs = SZ / N, hf = new Float32Array(N * N), D = new Float32Array(N * N * 3), V = new Float32Array(N * N * 3), heads = W.lampHeads;
   const C = LF.cfg || {}, R = C.R ?? 11.5, I = C.I ?? 80, COL = C.col || SODIUM, M = 7, full = !at, wi = v => Math.floor((v - X0) / cs);
   const o0 = full ? 0 : Math.max(0, wi(at[0] - R) - 1), o1 = full ? N - 1 : Math.min(N - 1, wi(at[0] + R) + 1), p0 = full ? 0 : Math.max(0, wi(at[1] - R) - 1), p1 = full ? N - 1 : Math.min(N - 1, wi(at[1] + R) + 1); // texels written
   const a0 = Math.max(0, o0 - M), a1 = Math.min(N - 1, o1 + M), b0 = Math.max(0, p0 - M), b1 = Math.min(N - 1, p1 + M);                                       // texels computed
@@ -176,14 +221,19 @@ export function bakeLamps(at = null) { if (!W.lampHeads) return; const { N, X0, 
       const dy = hy - 0.3, d2 = h2 + dy * dy, w = 1 - (h2 / (R * R)) ** 2, cos = dy / Math.sqrt(d2); let e = I * cos * cos * cos * w * w / d2;
       const n = Math.ceil(Math.sqrt(h2) / (cs * 1.2)); for (let k = 1; k < n; k++) { const t = k / n, y = 0.3 + dy * t, ii = Math.floor((x + dx * t - X0) / cs), jj = Math.floor((z + dz * t - X0) / cs);
         if (hf[jj * N + ii] > y) { e = 0; break } }
-      if (e > 0) { D[q * 3] += e * COL[0]; D[q * 3 + 1] += e * COL[1]; D[q * 3 + 2] += e * COL[2] } } }
+      if (e > 0) { D[q * 3] += e * COL[0]; D[q * 3 + 1] += e * COL[1]; D[q * 3 + 2] += e * COL[2]; const l1 = e / Math.sqrt(d2); V[q * 3] += dx * l1; V[q * 3 + 1] += dy * l1; V[q * 3 + 2] += dz * l1 } } }
   // solid texels take the light of the open ground beside them (so a wall facing a lamp is lit at its foot)
   const c0 = Math.max(1, a0), c1 = Math.min(N - 2, a1), d0 = Math.max(1, b0), d1 = Math.min(N - 2, b1);
-  for (let pass = 0; pass < 3; pass++) { const src = D.slice(); for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) { const q = j * N + i; if (!hf[q]) continue;
+  for (let pass = 0; pass < 3; pass++) { const src = D.slice(), sv = V.slice(); for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) { const q = j * N + i; if (!hf[q]) continue; let bo = -1, bv = D[q * 3]; for (const o of [q - 1, q + 1, q - N, q + N]) if (src[o * 3] > bv) { bv = src[o * 3]; bo = o } if (bo >= 0) for (let c = 0; c < 3; c++) V[q * 3 + c] = sv[bo * 3 + c];
     for (const o of [q - 1, q + 1, q - N, q + N]) for (let c = 0; c < 3; c++) if (src[o * 3 + c] > D[q * 3 + c]) D[q * 3 + c] = src[o * 3 + c] } }
   // soften the shadow edges (two box-blur passes)
-  for (let pass = 0; pass < 2; pass++) { const src = D.slice(); for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) for (let c = 0; c < 3; c++) { let s = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) s += src[((j + v) * N + i + u) * 3 + c]; D[(j * N + i) * 3 + c] = s / 9 } }
+  for (let pass = 0; pass < 2; pass++) { const src = D.slice(); for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) for (let c = 0; c < 3; c++) { let s = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) s += src[((j + v) * N + i + u) * 3 + c]; D[(j * N + i) * 3 + c] = s / 9 } const sv = V.slice(); for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) for (let c = 0; c < 3; c++) { let s = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) s += sv[((j + v) * N + i + u) * 3 + c]; V[(j * N + i) * 3 + c] = s / 9 } }
   const px = LF.tex.image.data; for (let j = p0; j <= p1; j++) for (let i = o0; i <= o1; i++) { const q = j * N + i; for (let c = 0; c < 3; c++) px[q * 4 + c] = Math.round(Math.sqrt(Math.min(1, D[q * 3 + c] / K)) * 255); px[q * 4 + 3] = 255 }
+  { const pd = LF.dir.image.data, kn = []; for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) { const r = Math.hypot(u, v); if (r <= 3.2) kn.push([v * N + u, Math.exp(-r * r / 4.5)]) } let kw = 0; for (const k of kn) kw += k[1];
+    for (let j = p0; j <= p1; j++) for (let i = o0; i <= o1; i++) { const q = j * N + i, L = Math.hypot(V[q * 3], V[q * 3 + 1], V[q * 3 + 2]), E = (D[q * 3] / COL[0]) || 0; const k = E > 1e-5 ? Math.min(1, L / E) / (L || 1) : 0;
+      for (let c = 0; c < 3; c++) pd[q * 4 + c] = Math.round((k ? V[q * 3 + c] * k : c === 1 ? 0.6 : 0) * 127.5 + 127.5);
+      let s = 0; if (i > 2 && j > 2 && i < N - 3 && j < N - 3) for (const [o, w] of kn) if (hf[q + o] > 0.6) s += w * Math.min(1, hf[q + o] / 1.4); pd[q * 4 + 3] = Math.round(255 * (1 - 0.72 * Math.min(1, s / kw * 1.5))) }
+    LF.dir.needsUpdate = true; let hy = 0; for (let l = 0; l < heads.length / 3; l++) hy += heads[l * 3 + 1]; if (heads.length) LK.x = clamp(hy / (heads.length / 3), 2, 8) }
   LF.tex.needsUpdate = true; W.lampTex = LF.tex; W.LF = LF }
 // 0.30.0: a thin ground mist drifting through the block, lit by the same street-light map (one transparent plane)
 function mist() {
@@ -228,13 +278,16 @@ function kitPrep(g) { if (!g) return g; g.scene.traverse(o => { if (o.isMesh && 
    cornice. Two styles alternate (red brick over dark metal shopfronts; pale brick over green-trim shopfronts). One window in five
    is lit (the kit's own room-behind-glass picture made emissive); glass panes are dropped (hundreds of blended draws for a pane
    you can't see at night). Every third street-floor module is a breakable storefront, as before. */
-let KF = null;
+let KF = null; const _ko = new THREE.Vector3();
 function kitFaceMats(g) { if (KF) return KF; const lit = [], seen = new Set(); let fake = null;
   g.scene.traverse(o => { if (!o.isMesh) return; const m = o.material; if (seen.has(m)) return; seen.add(m); if (m.name === 'MI_FakeInterior') fake = m; m.side = THREE.FrontSide });
   if (fake) for (const c of [0xffb070, 0xa8c8ff]) { const l = fake.clone(); l.emissive = new THREE.Color(c); l.emissiveMap = fake.map; l.emissiveIntensity = 1.1; lit.push(l) }
   if (fake) fake.color.multiplyScalar(0.35);  /* unlit rooms read dark at night */
   return KF = { lit, fake } }
-function kitPiece(g, name, x, y, z, ry, gp, litM) { const o = piece(g, name, x, y, z, ry, gp); if (!o) return null;
+/* 0.21.0 each piece of this kit carries its own offset (its middle, 1.5 m up). piece() dropped it, so every wall stood 1.5 m deep in the pavement: squat shopfronts, doors cut in half */
+const _kv = new THREE.Vector3(), _ky = new THREE.Vector3(0, 1, 0);
+function kitPiece(g, name, x, y, z, ry, gp, litM, sx = 1, sy = 1) { const o = piece(g, name, x, y, z, ry, gp); if (!o) return null;
+  const s0 = g.scene.getObjectByName(name); o.position.add(_kv.copy(s0.position).multiply(_ko.set(sx, sy, 1)).applyAxisAngle(_ky, ry)); if (sx !== 1 || sy !== 1) o.scale.set(o.scale.x * sx, o.scale.y * sy, o.scale.z);
   const drop = []; o.traverse(m => { if (!m.isMesh) return; const n = m.material.name; if (n === 'MI_Glass') drop.push(m); else if (litM && n === 'MI_FakeInterior') m.material = litM });
   for (const m of drop) m.parent.remove(m); return o }
 function kitFace(g, gp, sx, sz, ux, uz, ry, nx, nz, len, floors, k0, red) { const F = kitFaceMats(g), n = Math.floor(len / 2), off = (len - n * 2) / 2, fz = kitFront(g);
@@ -242,26 +295,28 @@ function kitFace(g, gp, sx, sz, ux, uz, ry, nx, nz, len, floors, k0, red) { cons
     : { shop: 'Trim_FirstFloor_Window001', wall: 'Trim_FirstFloor_Wall', win: ['Brick_Window_Square_Single', 'Brick_Window_Trim_Single', 'Brick_Window_Square_Single'], top: 'Cornice_Brick_Center' };
   for (let i = 0; i < n; i++) { const a = off + i * 2 + 1, x = sx + ux * a, z = sz + uz * a, h = (i * 7 + k0 * 13) % 11;
     const door = i % 6 === 3, breakable = !door && i % 3 === 1, g0 = breakable ? new THREE.Group() : gp; if (breakable) { S.add(g0); W.fronts.push(g0) }
-    if (door) { kitPiece(g, 'DoorFrame_Trim', x, 0, z, ry, gp); kitPiece(g, 'Door_2', x + ux * 0.5, 0, z + uz * 0.5, ry, gp); kitPiece(g, 'Door_2', x + ux * 0.5, 0, z + uz * 0.5, ry + Math.PI, gp) }
-    else kitPiece(g, h === 5 ? S1.wall : S1.shop, x, 0, z, ry, g0, h % 4 === 1 ? F.lit[0] : null);
+    if (door) { kitPiece(g, 'DoorFrame_Trim', x, 0, z, ry, gp); kitPiece(g, 'Door_2', x + ux * 0.5, 0, z + uz * 0.5, ry, gp) }
+    else kitPiece(g, h === 5 || h === 8 ? S1.wall : !breakable && h % 3 === 0 ? 'Brick_Plain_3' : S1.shop, x, 0, z, ry, g0, h % 3 === 1 || h === 6 ? F.lit[0] : null);  /* 0.21.0 a street of dark glass bays read as a building with no ground floor: brick, lit shops and pulled shutters in turn */
     if (!door && !breakable && (h === 5 || h === 8)) shutter(gp, x + nx * fz, z + nz * fz, ry, (i + k0) % 2);
     if (breakable) storefront(g0, x - nx * 0.4, z - nz * 0.4, ry, nx, nz);
     kitPiece(g, 'Brick_Ornament_Horizontal', x, 3, z, ry, gp);
     for (let f = 1; f <= floors; f++) { const k = (i + f * 2 + k0) % 3, lit = (i * 5 + f * 3 + k0 * 7) % 5 === 0;
       kitPiece(g, (i + f + k0) % 9 === 4 ? 'Brick_Plain_3' : S1.win[k], x, f * 3, z, ry, gp, lit ? F.lit[(i + f) % 2] : null) }
     kitPiece(g, S1.top, x, floors * 3 + 3, z, ry, gp) }
+  /* the strip left over at each end of a wall was an open black slot at every corner */
+  if (off > 0.02) for (const a of [off / 2, len - off / 2]) for (let f = 0; f <= floors; f++) kitPiece(g, 'Brick_Plain_3', sx + ux * a, f * 3, sz + uz * a, ry, gp, null, off / 2);
   if (DR) { const ae = off + 2 * (2 + (k0 * 5) % Math.max(1, n - 5)) + 1; fireEscape(gp, sx + ux * ae + nx * fz, sz + uz * ae + nz * fz, ry, 1, floors, true);
     for (const a of [0.15, len - 0.15]) downpipe(gp, sx + ux * a + nx * fz, sz + uz * a + nz * fz, ry, floors * 3 + 3) } }
 let KFZ = null; /* how far the kit's wall modules stand out from their origin (their street face) */
-function kitFront(g) { if (KFZ !== null) return KFZ; const s = g.scene.getObjectByName('Brick_Window_Square_Single'); if (!s) return KFZ = 0; const o = s.clone(true); o.position.set(0, 0, 0); o.updateMatrixWorld(true); return KFZ = new THREE.Box3().setFromObject(o).max.z }
+function kitFront(g) { if (KFZ !== null) return KFZ; const s = g.scene.getObjectByName('Brick_Window_Square_Single'); if (!s) return KFZ = 0; const o = s.clone(true); o.updateMatrixWorld(true); return KFZ = new THREE.Box3().setFromObject(o).max.z }
 /* 0.11.0 the streets beyond the block, desktop only: the kit's three finished buildings (5 to 9 storeys) line every arm from the
    block's edge into the haze, fronts on the sidewalk, so looking down a street shows a city instead of black boxes and sky.
    Outside the play area (spawns stay inside 38.5 m), so nothing walks into them; they cast no shadow (outside the moon's box). */
 function canyon(g, gf) { if (!g) return; const F = gf ? kitFaceMats(gf) : { lit: [] }, IN = {}, names = ['Building_Medium_2001', 'Building_Large_2', 'Building_Small_1'];
   /* 0.14.1 the facade kit's room panels ship without a picture and read as blank white boards: they borrow this kit's room pictures */
   g.scene.traverse(o => { if (o.isMesh && /^MI_FakeInterior_[234]$/.test(o.material.name)) IN[o.material.name.slice(-1)] = o.material.map });
-  [[F.lit[0], IN[2]], [F.lit[1], IN[4]], [F.fake, IN[3]]].forEach(([m, t]) => { if (!m || !t || m.map) return; m.map = t; if (m !== F.fake) { m.emissiveMap = t; m.emissiveIntensity = 0.8 } m.needsUpdate = true });
-  g.scene.traverse(o => { if (!o.isMesh) return; const m = o.material; m.side = THREE.FrontSide; if (/^MI_FakeInterior_[24]$/.test(m.name) && m.map) { if (!m.userData.lit) { m.userData.lit = 1; m.emissive = new THREE.Color(m.name.endsWith('2') ? 0xffb070 : 0xa8c8ff); m.emissiveMap = m.map; m.emissiveIntensity = 0.8; m.needsUpdate = true } } else if (/FakeInterior/.test(m.name) && !m.userData.dim) { m.color.multiplyScalar(0.35); m.userData.dim = 1 } });
+  [[F.lit[0], IN[2]], [F.lit[1], IN[3]], [F.fake, IN[4]]].forEach(([m, t]) => { if (!m || !t || m.map) return; m.map = t; if (m !== F.fake) { m.emissiveMap = t; m.emissiveIntensity = 0.55 } m.needsUpdate = true });
+  g.scene.traverse(o => { if (!o.isMesh) return; const m = o.material; m.side = THREE.FrontSide; if (/^MI_FakeInterior_[23]$/.test(m.name) && m.map) { if (!m.userData.lit) { m.userData.lit = 1; m.emissive = new THREE.Color(m.name.endsWith('2') ? 0xffb070 : 0xa8c8ff); m.emissiveMap = m.map; m.emissiveIntensity = 0.8; m.needsUpdate = true } } else if (/FakeInterior/.test(m.name) && !m.userData.dim) { m.color.multiplyScalar(0.35); m.userData.dim = 1 } });
   let q = 0;
   for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const sv of [-1, 1]) { let u = E + 2;
     while (u < 80) { const name = names[q++ % 3], src = g.scene.getObjectByName(name); if (!src) break;
@@ -271,7 +326,8 @@ function canyon(g, gf) { if (!g) return; const F = gf ? kitFaceMats(gf) : { lit:
       const uc = u + wAlong / 2, front = sv * (SW + 0.4);
       if (ax) o.position.set(ax * uc - ca, 0, front - face); else o.position.set(front - face, 0, az * uc - ca);
       o.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = true } }); STATIC.add(o);
-      const at = s => ax ? [ax * s, front] : [front, az * s], hb = b.max.y;
+      o.position.y = -b.min.y;  /* these stood half sunk as well */
+      const at = s => ax ? [ax * s, front] : [front, az * s], hb = b.max.y - b.min.y;
       if (DR && q % 3 === 1 && u < 62) { const [X, Z] = at(uc + wAlong * 0.18 * (q % 2 ? 1 : -1)); fireEscape(STATIC, X, Z, ry, 1, Math.min(6, Math.floor((hb - 3.5) / 3)), false) }
       if (DR && u < 70) { const [X, Z] = at(u + 0.2); downpipe(STATIC, X, Z, ry, hb - 0.6) }
       u += wAlong + 0.6 } } }
@@ -563,6 +619,7 @@ export async function buildLevel() {
   const pre = new Set(S.children);  /* 0.6.0: everything added from here on belongs to the block (level 1) */
   K.lamp = K.streetlight; steelLamp(K.lamp);
 
+  KW = K.dtf || null; K.trashbin = K.trash;  /* 0.21.0 the scanned steel bin; the plain green one had no surface */
   // ground: dirt and gravel blended in world space, roads, lane paint, sidewalks and curbs
   const gm = PBR('Ground037', [1, 1], { rough: 0.95, col: 0x6f6a62 }); const tB = tex('Gravel043_c', [1, 1], true), tG = tex('Grass004_c', [1, 1], true);
   gm.onBeforeCompile = sh => { sh.uniforms.tB = { value: tB }; sh.uniforms.tG = { value: tG }; sh.uniforms.tNoise = { value: NOISE };
@@ -575,8 +632,8 @@ export async function buildLevel() {
      sidewalks with real curbs and gutters, manholes and drains. Same layout as before (12 m road, 3 m walks), set 16.5 cm up so the
      asphalt sits 1.5 cm over the ground. The old flat road planes, painted strips and box curbs stay as the fallback if it fails. */
   if (K.dtb) canyon(K.dtb, K.dtf);
-  /* 0.17.0 phones never load the room pictures, so their windows are dark glass or a dim glow, not blank boards */
-  else if (K.dtf) { const F = kitFaceMats(K.dtf); if (F.fake && !F.fake.map) { F.fake.color.setHex(0x0c1016); F.fake.roughness = 0.35; for (const l of F.lit) { l.color.setHex(0x14100c); l.emissiveIntensity = 0.1 } } }
+  /* 0.21.0 phones get the three room pictures on their own (50 KB) instead of the whole buildings file */
+  else if (K.dtf) { const F = kitFaceMats(K.dtf); if (F.fake && !F.fake.map) { F.fake.map = tex('room_dark_c', [1, 1], true); F.fake.needsUpdate = true; F.lit.forEach((l, i) => { l.map = l.emissiveMap = tex(i ? 'room_lit_b_c' : 'room_lit_a_c', [1, 1], true); l.emissiveIntensity = 0.5; l.needsUpdate = true }) } }
   GM = []; if (K.street) { const n0 = STATIC.children.length; streetKit(K.street); for (const c of STATIC.children.slice(n0)) if (!/^Prop_/.test(c.name)) { c.updateMatrixWorld(true); c.traverse(m => { if (m.isMesh) GM.push(m) }) } } else {
     const roadM = PBR('Asphalt031', [1, 1], { rough: 0.62, col: 0x7c8088 }); grime(roadM, { cracks: tex('AsphaltDamage001_c', [1, 1], true), wet: true, key: 'road', ws: true, dirt: 0.16 });
     // one plane per street piece (the crossing used to be covered twice: dark seams where the two planes fought)
@@ -648,10 +705,10 @@ export async function buildLevel() {
   for (const x of [-32, -20, -10.5, 10.5, 20, 32]) for (const z of [-RW - 0.7, RW + 0.7]) LP.push([x, z, z > 0 ? -Math.PI / 2 : Math.PI / 2]); // 0.17.0: plus the crossroads corners
   for (const z of [-32, -20, 20, 32]) for (const x of [-RW - 0.7, RW + 0.7]) LP.push([x, z, x > 0 ? 0 : Math.PI]);
   W.lampK = kit(K.lamp, LP.length, false); const lb = W.lampK.box; // 0.22.0: lamp heads cast no shadow (lamp-head shadows fell on the road from off screen; cheaper on iPad)
-  LP.forEach(([x, z, ry], i) => { const q = new THREE.Quaternion().setFromAxisAngle(_v.set(0, 1, 0), ry); W.lampK.set(i, _m4.compose(new THREE.Vector3(x, 0.0, z), q, new THREE.Vector3(1, 1, 1)));
+  LP.forEach(([x, z, ry], i) => { const q = new THREE.Quaternion().setFromAxisAngle(_v.set(0, 1, 0), ry); W.lampK.set(i, _m4.compose(new THREE.Vector3(x, gy(x + Math.cos(ry) * 0.75, z - Math.sin(ry) * 0.75) - 0.2, z), q, new THREE.Vector3(1, 1, 1)));
     const hx = x, hz = z, top = lb.max.y;
     // 0.30.0: measured on the model: the pole stands 0.75 m along its own x, the one light hangs at the arm's end 1.45 m the other way, 6.25 m up
-    const c = Math.cos(ry), sn = Math.sin(ry), lx = hx - c * 1.42, lz = hz + sn * 1.42; W.lampHeads.push(lx, 6.15, lz); lamp(i, x, z, ry, lx, lz, top, x + c * 0.75, z - sn * 0.75) });
+    const c = Math.cos(ry), sn = Math.sin(ry), lx = hx - c * 1.08, lz = hz + sn * 1.08; W.lampHeads.push(lx, 6.03 + gy(x + c * 0.75, z - sn * 0.75), lz); lamp(i, x, z, ry, lx, lz, top, x + c * 0.75, z - sn * 0.75) });
   // hydrants on the corners
   if (K.hyd) { const HP = [[7.6, -12], [-7.6, 12], [12, 7.6], [-12, -7.6], [7.6, 26], [-26, -7.6]]; W.hyd = kit(K.hyd, HP.length); const hb = W.hyd.box, hs = 1;
     HP.forEach(([x, z], i) => { W.hyd.set(i, _m4.compose(new THREE.Vector3(x, -hb.min.y * hs + (gy(x, z) || 0.1), z), new THREE.Quaternion(), new THREE.Vector3(hs, hs, hs))); hydrant(i, x, z) }) }
@@ -765,11 +822,11 @@ export function levelBuild(fn) { const keep = {}; for (const k of LVK) { keep[k]
 export function useLevel(id) { if (LV.cur === id) return; const cur = LV.all[LV.cur], L = LV.all[id]; if (!L) return;
   if (cur) { for (const k of LVK) cur.st[k] = W[k]; cur.lfOn = LF.on; cur.root.visible = false }
   for (const k of LVK) W[k] = L.st[k] ?? (ARR.has(k) ? [] : undefined); LF.on = L.lfOn; L.root.visible = true; LV.cur = id;
-  const m = L.mood; if (W.hemi) W.hemi.intensity = m.hemi; if (W.moon) W.moon.intensity = m.moon; if (S.fog) S.fog.color.setHex(m.fog); if (S.background && S.background.isColor) S.background.setHex(m.fog); LF.cfg = m.lamp;
+  const m = L.mood; if (W.hemi) W.hemi.intensity = m.hemi; if (W.moon) W.moon.intensity = m.moon; if (S.fog) S.fog.color.setHex(m.fog); if (S.background && S.background.isColor) S.background.setHex(m.fog); LF.cfg = m.lamp; LK.w = m.lamp && m.lamp.fill || 0.3; LK.y = HIFX && id === 'block' ? 0 : 1;
   W.dirty = true; bakeLamps(); if (TOUCH && cur) offCard(cur.root) }
 /* 0.20.0 phones: the level you left gives its models and pictures back to the graphics memory (they stay in the page and load again if you go back). All three levels used to pile up there */
 function offCard(root) { root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh || o.isBatchedMesh) o.dispatchEvent({ type: 'dispose' }); if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.isRenderTargetTexture && t.image) t.dispose() } }) }
-export { bake, prep, boxUV, grime, boxOf };
+export { bake, prep, boxUV, grime, boxOf, NOISE, GN, bx };
 
 
 // ---------- street clutter (0.18.0): Poly Haven props (CC0) where people left things ----------
@@ -907,6 +964,7 @@ const mrand = s => () => { s = (s * 16807) % 2147483647; return (s - 1) / 214748
 const OPEN = { solid: null, window: [-0.75, 0.75, 0.9, 2.2], door: [-0.9, 0.9, 0, 2.45], wide: [-1.35, 1.35, 0, 2.8] };
 // one wall piece in its local frame (length along x, outward normal +z), for a state and a height cap (cutaway)
 function wallGeo(type, state, seed, wall, trim, capH) {
+  if (state === 9) { const k = []; bx(k, -1.5, 1.5, WALL_H - 0.18, WALL_H + 0.02, -WT / 2 - 0.06, WT / 2 + 0.1, trim); return k[0].index ? k[0].toNonIndexed() : k[0] }  /* the kit draws this bay (kitWalls); only the coping is ours */
   const L = [], r = mrand(seed * 7919 + 13), H = Math.min(WALL_H, capH), o = OPEN[type], hz = WT / 2;
   const dark = new THREE.Color(wall).multiplyScalar(0.55).getHex(), glass = 0x2c3a44, shutter = 0x6a6e70, rub = new THREE.Color(wall).multiplyScalar(0.7).getHex();
   // a column profile: kept height per 0.5 m column
@@ -1054,13 +1112,22 @@ function stepDoors(dt, force = false) {
 function collapse(B) { B.fallen = true; B.roof.visible = false; const { cx, cz, W2, D2 } = B; const col = new THREE.Color(0x4a4744);
   for (let i = 0; i < (TOUCH ? 3 : 5); i++) { const x = cx + rnd(-W2 / 2 + 1, W2 / 2 - 1), z = cz + rnd(-D2 / 2 + 1, D2 / 2 - 1); burst(x, z, TOUCH ? 4 : 7, col, 0.45, 0.6, 3.2); dustCloud(x, z, TOUCH ? 3 : 5, 2.2, [0.45, 0.43, 0.4]) }
   FX.scorch.add(cx, cz, Math.max(W2, D2) * 0.8); snd('crumble', { vol: 1, x: cx, z: cz }); W.shake && W.shake(0.6) }
+/* 0.21.0 (Jacob: "Do we have better building assets to use?"): the corner shops wear the same Downtown City MegaKit pieces as the blocks around them (CC0): real brick, framed shop
+   windows with a room behind, doors and shutters, in place of our own plain slabs. A bay that a blast breaks still falls back to our broken wall */
+let KW = null; const KPAINT = new Map();
+function kitWalls(B) { if (!KW) return; if (B.kg) { S.remove(B.kg); for (const m of B.kg.children) m.geometry.dispose() } const gp = new THREE.Group(), F = kitFaceMats(KW), fz = kitFront(KW), brick = /Bricks/.test(B.b.tex), sy = (WALL_H - 0.1) / 3;
+  B.pieces.forEach((p, i) => { if (p.state) return; const x = p.x - p.nx * (fz - WT / 2 - 0.03), z = p.z - p.nz * (fz - WT / 2 - 0.03), front = p.nz === (B.b.front === 'n' ? -1 : 1), add = (n, lit) => kitPiece(KW, n, x, 0, z, p.ry, gp, lit, 1.5, sy);
+    if (p.type === 'window') add(front ? (brick ? 'Trim_FirstFloor_Window001' : 'Metal_FirstFloor_Window') : 'Brick_Window_Trim_Single', F.lit[front ? 0 : 1]); else if (p.type === 'door') add('DoorFrame_Trim'); else if (p.type === 'wide') { add('Metal_FirstFloor_Wall'); if (DR) dp('rollershutter_door', gp, x + p.nx * fz, z + p.nz * fz, p.ry, 0, 0, 0, 1.75, 1.15) } else add(i % 4 === 2 ? 'Brick_RedWhite_DoubleWindow' : 'Brick_Plain_3') });
+  gp.updateMatrixWorld(true); const by = new Map(); gp.traverse(m => { if (!m.isMesh) return; let mt = m.material; if (!brick && mt.name === 'MI_RedBrick') { const k = B.b.wall; if (!KPAINT.has(k)) { const q = mt.clone(), c = new THREE.Color(k); q.onBeforeCompile = sh => { sh.uniforms.uPt = { value: c }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uPt;').replace('#include <map_fragment>', '#include <map_fragment>\n{float pl=dot(diffuseColor.rgb,vec3(.3,.6,.1));float wr=smoothstep(.16,.05,pl);diffuseColor.rgb=mix(uPt*(.45+pl*1.5),diffuseColor.rgb,.12+.5*wr);}') }; q.customProgramCacheKey = () => 'kpaint'; KPAINT.set(k, q) } mt = KPAINT.get(k) }
+    let g = m.geometry.clone(); for (const k of Object.keys(g.attributes)) if (!/^(position|normal|uv)$/.test(k)) g.deleteAttribute(k); if (g.index) g = g.toNonIndexed(); g.applyMatrix4(m.matrixWorld); if (!by.has(mt)) by.set(mt, []); by.get(mt).push(g) });
+  B.kg = new THREE.Group(); for (const [mt, gs] of by) { const g = mergeGeometries(gs, false); if (!g) continue; const m = new THREE.Mesh(g, mt); m.castShadow = !mt.transparent; m.receiveShadow = true; B.kg.add(m) } S.add(B.kg) }
 // rebuild one building's wall mesh after a state change or a cutaway change (a few hundred triangles, rare)
 function rebuildWalls(B) {
   const gs = [];
   for (const p of B.pieces) { const facingCam = p.nz > 0, behind = B.cut === 'behind';
     const cap = B.cut && (behind || facingCam || p.nx !== 0) ? 1.05 : WALL_H;
-    const g = wallGeo(p.type, p.state, p.seed, B.b.wall, B.b.trim, cap); g.rotateY(p.ry); g.translate(p.x, 0, p.z); gs.push(g) }
-  const g = boxUV(mergeGeometries(gs, false)); gs.forEach(x => x.dispose());
+    const g = wallGeo(p.type, p.state === 0 && KW ? 9 : p.state, p.seed, B.b.wall, B.b.trim, cap); g.rotateY(p.ry); g.translate(p.x, 0, p.z); gs.push(g) }
+  kitWalls(B); const g = boxUV(mergeGeometries(gs, false)); gs.forEach(x => x.dispose());
   if (B.mesh) { B.mesh.geometry.dispose(); B.mesh.geometry = g } else { B.mesh = new THREE.Mesh(g, B.mat); B.mesh.castShadow = true; B.mesh.receiveShadow = true; S.add(B.mesh) }
   B.dirty = false;
 }
@@ -1069,7 +1136,7 @@ export function stepBuildings(dt, px, pz) {
   if (!W.blds) return; stepDoors(dt, W.doorsDirty); W.doorsDirty = false;
   for (const B of W.blds) { const { b } = B, x1 = b.x0 + B.W2, z1 = b.z0 + B.D2;
     const inside = px > b.x0 - 0.3 && px < x1 + 0.3 && pz > b.z0 - 0.3 && pz < z1 + 0.3, behind = !inside && px > b.x0 - 1 && px < x1 + 1 && pz > b.z0 - 3.6 && pz <= b.z0 - 0.3;
-    const cut = inside ? 'in' : behind ? 'behind' : false; if (cut !== B.cut) { B.cut = cut; B.dirty = true }
+    const cut = false;  /* the cutaway was for the old overhead camera; from the street it opened up buildings you were looking at */ if (cut !== B.cut) { B.cut = cut; B.dirty = true }
     if (B.dirty) { rebuildWalls(B); W.doorsDirty = true }
     const want = cut ? 0 : 1; B.roofA += (want - B.roofA) * Math.min(1, dt * 8); if (B.roof.visible) { if (B.roofSet !== B.roofA) { B.roofSet = B.roofA; for (const m of B.roofM) { m.opacity = B.roofA; m.depthWrite = B.roofA > 0.95 } for (const o of B.roofO) o.castShadow = B.roofA > 0.5 } B.roof.visible = !B.fallen && B.roofA > 0.02 } else if (!B.fallen && B.roofA > 0.02) B.roof.visible = true; B.sign.visible = B.roofA > 0.5 && !B.fallen }
 }

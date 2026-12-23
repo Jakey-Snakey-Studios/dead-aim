@@ -134,3 +134,4 @@ Dead Aim reuses Major Invasion's world, characters, effects and sounds; the cred
 - Street cars and trucks: "Illinois '90", "Negotiator '80", "Fairheaven SW '84", "LCT 3000 '95", "Rancher '80 Lifted" and "Shvan '92 Traveller", low-poly models by Daniel Zhabotinsky (Sketchfab, CC BY 4.0). Triangles and textures reduced (assets/cars/cars.glb, built by tools/models/vehicles.mjs).
 - City bus and post van: "Generic civil service vehicles pack" by Comrade1280 (Sketchfab, CC BY 4.0), link above (assets/cars/big.glb).
 - Fuel drum: Poly Haven explosive barrel, "Barrel 01" (CC0), https://polyhaven.com (assets/cars/fuel_barrel.glb, built by tools/models/barrel.mjs).
+- Fence climb and landing (0.21.0, test page): Universal Animation Library 2 by Quaternius, CC0, put on the street zombies' own skeletons (tools/retarget/zombies.mjs). Room pictures behind the shop windows: Downtown City MegaKit by Quaternius, CC0, reduced to 256 px.

@@ -21,6 +21,8 @@ export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 export const ARENA = 40;
+/* 0.21.0 how high the ground is under a point (world.js fills it in for the street, where the road and the walks are raised). Feet, bodies, blood and shadows all stand on it */
+export const FLOOR = { y: () => 0 };
 
 // ---------- renderer ----------
 export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH, powerPreference: 'high-performance' });
@@ -112,11 +114,11 @@ export const LOWGFX = GFXQ ? GFXQ === 'low' : TOUCH;
 /* 0.13.0 style frame: the street look (sky, wet-street reflections, lamp highlights and light cones) on PC High only; ?sf=0 turns it off to compare */
 export const HIFX = DESK && !LOWGFX && Q.get('sf') !== '0';
 const TEXCAP = PHONE ? 256 : 384;  /* phones 256 px (no visible change at an iPhone's draw size), iPads 384 (0.13.3: 512 peaked at 316 MB, the budget is 250) */
-function shrink(g) {
+function shrink(g, big = 0) {  /* big: 0.21.0 what fills the screen (the dead, the train, the shopfronts) keeps a 512 px picture on phones; only its colour picture */
   if (!LOWGFX) return g; const done = new Map();
   g.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (!t || !t.isTexture || t.isDataTexture || !t.image) continue;
-    const im = t.image, w = im.width || 0, h = im.height || 0; if (Math.max(w, h) <= TEXCAP) continue;
-    let c = done.get(im); if (!c) { const s = TEXCAP / Math.max(w, h); c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+    const im = t.image, w = im.width || 0, h = im.height || 0, cap = big && k === 'map' ? big : TEXCAP; if (Math.max(w, h) <= cap) continue;
+    let c = done.get(im); if (!c) { const s = cap / Math.max(w, h); c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
       const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); done.set(im, c) }
     t.image = c; t.needsUpdate = true } });
   for (const im of done.keys()) if (im.close) im.close();  /* free the full-size decoded bitmaps now */
@@ -124,7 +126,7 @@ function shrink(g) {
 /* 0.15.2 HOLD.wait: once the game is up, a model may download at any time but is unpacked only when nobody is fighting */
 export const HOLD = { wait: null };
 const getModel = async q => { if (!HOLD.wait) return GL.loadAsync(q); const r = await fetch(q); if (!r.ok) throw new Error(q + ' ' + r.status); const b = await r.arrayBuffer(); await HOLD.wait(); return GL.parseAsync(b, THREE.LoaderUtils.extractUrlBase(q)) };
-export function load(p, keepN = false) { LOAD.req++; prog(); return retry(getModel, p).then(g => { LOAD.done++; prog(); return shrink(dequant(g, keepN)) }, e => { LOAD.done++; prog(); throw e }) }
+export function load(p, keepN = false) { LOAD.req++; prog(); return retry(getModel, p).then(g => { LOAD.done++; prog(); return shrink(dequant(g, keepN), /c_zombie|copzombie|marauder|train\.glb|_facade/.test(p) && PHONE ? 512 : 0) }, e => { LOAD.done++; prog(); throw e }) }
 export const opt = (p, keepN) => load(p, keepN).catch(e => { console.warn('optional asset skipped', p, e); return null });
 export function tex(n, rep = [1, 1], srgb = false) {
   LOAD.req++;
