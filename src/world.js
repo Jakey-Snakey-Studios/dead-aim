@@ -1,5 +1,6 @@
 // The level: Hollis & 9th, a night crossroads. Static props are merged per material at load (bake);
 // collision is a list of rotated boxes plus a 1 m nav grid with a flow field toward the player.
+import { initAlive } from './alive.js';
 import { THREE, S, TOUCH, DESK, HIFX, ARENA, rnd, clamp, PBR, tex, glowTex, load, opt, _v, _m4, CLOCK, shake, later } from './core.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FX, explosion, flash, carBlast } from './fx.js';
@@ -568,6 +569,8 @@ export async function buildLevel() {
      sidewalks with real curbs and gutters, manholes and drains. Same layout as before (12 m road, 3 m walks), set 16.5 cm up so the
      asphalt sits 1.5 cm over the ground. The old flat road planes, painted strips and box curbs stay as the fallback if it fails. */
   if (K.dtb) canyon(K.dtb, K.dtf);
+  /* 0.17.0 phones never load the room pictures, so their windows are dark glass or a dim glow, not blank boards */
+  else if (K.dtf) { const F = kitFaceMats(K.dtf); if (F.fake && !F.fake.map) { F.fake.color.setHex(0x0c1016); F.fake.roughness = 0.35; for (const l of F.lit) { l.color.setHex(0x14100c); l.emissiveIntensity = 0.1 } } }
   GM = []; if (K.street) { const n0 = STATIC.children.length; streetKit(K.street); for (const c of STATIC.children.slice(n0)) if (!/^Prop_/.test(c.name)) { c.updateMatrixWorld(true); c.traverse(m => { if (m.isMesh) GM.push(m) }) } } else {
     const roadM = PBR('Asphalt031', [1, 1], { rough: 0.62, col: 0x7c8088 }); grime(roadM, { cracks: tex('AsphaltDamage001_c', [1, 1], true), wet: true, key: 'road', ws: true, dirt: 0.16 });
     // one plane per street piece (the crossing used to be covered twice: dark seams where the two planes fought)
@@ -619,7 +622,11 @@ export async function buildLevel() {
       const fx = -nx * (E + 0.6), fz = -nz * (E + 0.6), along = side * (SW + 1 + span / 2), cx = fx + (nz ? along : 0) - nx * D / 2, cz = fz + (nx ? along : 0) - nz * D / 2;
       const x0 = fx + (nz ? along : 0) - ux * (bays * 3 / 2 + 1.5), z0 = fz + (nx ? along : 0) - uz * (bays * 3 / 2 + 1.5); if (K.dtf) kitFace(K.dtf, STATIC, x0 + ux * 1.5, z0 + uz * 1.5, ux, uz, ry, nx, nz, bays * 3, floors, k0, apt); else face(kit, K2, STATIC, x0, z0, ux, uz, ry, nx, nz, bays, floors, k0 * 3);
       const fill = new THREE.Mesh(new THREE.BoxGeometry(nz ? bays * 3 : D, top - 0.2, nz ? D : bays * 3), fillM); fill.position.set(cx - nx * 0.4, (top - 0.2) / 2, cz - nz * 0.4); STATIC.add(fill);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(nz ? bays * 3 + 0.4 : D + 0.4, 0.3, nz ? D + 0.4 : bays * 3 + 0.4), roofM); roof.position.set(cx - nx * 0.4, top + 0.05, cz - nz * 0.4); STATIC.add(roof); W.roofs.push({ x: cx - nx * 0.4, z: cz - nz * 0.4, y: top + 0.2, nx, nz, len: bays * 3, D }) } }
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(nz ? bays * 3 + 0.4 : D + 0.4, 0.3, nz ? D + 0.4 : bays * 3 + 0.4), roofM); roof.position.set(cx - nx * 0.4, top + 0.05, cz - nz * 0.4); STATIC.add(roof); W.roofs.push({ x: cx - nx * 0.4, z: cz - nz * 0.4, y: top + 0.2, nx, nz, len: bays * 3, D }) }
+    /* 0.17.0 corner blocks that close the street in: each stop is a street between buildings, not an open lot. [x0, z0, x1, z1, floors, red, faces] */
+    if (K.dtf) for (const [x0, z0, x1, z1, fl, red, faces] of [[-16, 20, -9.8, 36, 3, true, 'en'], [-16.8, -21.8, -9.8, -9.8, 4, false, 'es'], [9.8, -21.8, 17.8, -9.8, 3, true, 'ws']]) { const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, top = fl * 3 + 3;
+      for (const f of faces) { const [nx, nz, sx, sz, len] = { e: [1, 0, x1, z1, d], w: [-1, 0, x0, z0, d], s: [0, 1, x0, z1, w], n: [0, -1, x1, z0, w] }[f], ry = Math.atan2(nx, nz); kitFace(K.dtf, STATIC, sx, sz, Math.round(Math.cos(ry)), -Math.round(Math.sin(ry)), ry, nx, nz, len, fl, k0++, red) }
+      const fill = new THREE.Mesh(new THREE.BoxGeometry(w - 0.8, top - 0.2, d - 0.8), fillM); fill.position.set(cx, (top - 0.2) / 2, cz); STATIC.add(fill); const roof = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d), roofM); roof.position.set(cx, top + 0.05, cz); STATIC.add(roof); addBox(cx, cz, w / 2, d / 2, 0, top) } }
 
   // ruined brick runs: low cover
   const brick = PBR('Bricks105', [1, 1], { rough: 0.9, col: 0xb5aaa0 });
@@ -729,6 +736,11 @@ export async function buildLevel() {
   buildBuildings(K); extras(K); clutter(K); dressing();
   bake(STATIC); for (const g of W.fronts) bake(g, 99);
   const L1 = new THREE.Group(); L1.name = 'level-block'; for (const o of S.children.slice()) if (!pre.has(o)) L1.add(o); L1.add(STATIC); S.add(L1);
+  initAlive(W, L1, K, [
+    ['cone', 0.3, 25.8], ['cone', -1.0, 24.7], ['cone', 1.5, 27.1], ['barrel', -4.7, 25.4], ['ph_cardboard_box_01', 5.4, 26.7, 0.3], ['ph_cardboard_box_01', 5.9, 26.0, 1.1], ['trashbin', -6.7, 26.4], ['ph_trashbag', -7.2, 27.1], ['ph_trashbag', 6.7, 26.9, 2],
+    ['cone', 7.4, 16.3], ['cone', 8.5, 17.5], ['ph_cardboard_box_01', 9.3, 14.6, 0.5], ['ph_cardboard_box_01', 9.9, 15.1, 1.4], ['trashbin', 7.2, 12.9], ['barrel', -3.7, 16.3], ['cone', -2.3, 15.1], ['ph_cardboard_box_01', -7.0, 15.4, 0.8], ['ph_trashbag', -7.4, 14.6],
+    ['cone', 6.2, 3.7], ['cone', 7.0, -0.6], ['barrel', 8.4, 4.6], ['cone', -6.2, 0], ['ph_cardboard_box_01', -7.2, 3.9, 0.4], ['barrel', -8.6, -1.4], ['barrel', 3.4, -5.4], ['cone', 0.2, -5.6], ['ph_trashbag', -4.2, -6.3],
+    ['cone', 18.4, 4.6], ['cone', 19.2, 1.2], ['trashbin', 20.4, 5.2], ['cone', 0.6, -16.2], ['cone', 5.0, -17.1], ['barrel', -1.2, -18.4]], gy);
   if (HIFX) await streetLook(W, L1);
   regLevel('block', L1, null, { hemi: W.hemi ? W.hemi.intensity : 0.56, moon: W.moon ? W.moon.intensity : 0.8, fog: S.fog.color.getHex(), lamp: null }); LV.cur = 'block';
   return K;

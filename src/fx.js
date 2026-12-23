@@ -163,6 +163,7 @@ export function initFX() {
   FX.lines = new Lines(TOUCH ? 160 : 260);
   FX.lasers = new Lines(24);
   FX.scorch = new Decals(fxTex('assets/fx2/scorch_01.webp'), 40, 0x0b0a09, 0.92);
+  FX.splat = new Decals(fxTex('assets/gore/splat.webp'), TOUCH ? 50 : 140, 0xb09090, 0.92, false, 0.036); FX.pool = new Decals(fxTex('assets/gore/pool.webp'), TOUCH ? 16 : 40, 0xa08080, 0.94, false, 0.034);  /* 0.16.0 the studio's own blood decals */
   FX.blood = new Decals(fxTex('assets/fx2/smoke_04.webp'), TOUCH ? 60 : 120, 0x5a0606, 0.7, false, 0.032);
   FX.ichor = new Decals(fxTex('assets/fx2/smoke_04.webp'), 40, 0x0e5a46, 0.8, false, 0.033);
   FX.rings = new Decals(glowTex, 24, 0xff3020, 0.9, true, 0.06);
@@ -176,7 +177,7 @@ export function stepFX(dt) {
   { const u = MZ.userData; u.hot -= dt; u.lvl = u.hot > 0 ? Math.min(1, u.lvl + dt * 40) : Math.max(0, u.lvl - dt / 0.08); MZ.intensity = u.lvl * MZ_CAP * (0.88 + Math.random() * 0.12) }
 }
 export const beginFX = () => FX.rings.clear();
-export function clearFX() { for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'impact', 'lines', 'lasers', 'chunks', 'scorch', 'blood', 'ichor']) FX[k].clear() }
+export function clearFX() { for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'impact', 'lines', 'lasers', 'chunks', 'scorch', 'blood', 'splat', 'pool', 'ichor']) FX[k].clear() }
 
 /* 0.14.0 (from Steel Badge 0.7.0): the arcade hit spark. A 2x2 sheet of jagged starbursts: a white-hot core, long uneven yellow spikes and short
    orange ones between them, like the hit sparks of 90s light-gun cabinets. Drawn once into a canvas. */

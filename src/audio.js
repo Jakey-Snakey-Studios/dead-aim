@@ -13,10 +13,10 @@ const sfxBus = AC.createGain(); sfxBus.gain.value = 0.55; sfxBus.connect(master)
 const ambBus = AC.createGain(); ambBus.gain.value = 1; ambBus.connect(master);
 const BUF = {}, BED = {};
 const G = {
-  rifle: 6, tail: 4, shell: 4, boom: 2, hitstone: 3, hitmetal: 3, hitcar: 2, hitglass: 2, flesh: 4, goo: 4, rico: 3,
+  rifle: 6, tail: 4, shell: 4, boom: 2, hitstone: 3, hitmetal: 3, hitcar: 2, hitglass: 2, flesh: 4, gore: 5, goo: 4, rico: 3,
   zmoan: 3, zdie: 2, rshriek: 2, agrowl: 2, roar: 2, bstep: 3, ashot: 2,
 };
-const ONE = ['shotgun', 'pump', 'rocket', 'pistol', 'reload', 'rack', 'pin', 'sub', 'adie1', 'dalert', 'dcharge', 'hurt', 'swish', 'ping', 'click', 'radio', 'crumble', 'jet', 'ship', 'ambcity', 'ambhum', 'ambfire', 'ambwind', 'train'];
+const ONE = ['shotgun', 'pump', 'rocket', 'pistol', 'reload', 'rack', 'pin', 'sub', 'adie1', 'dalert', 'dcharge', 'hurt', 'swish', 'ping', 'click', 'radio', 'crumble', 'jet', 'ship', 'ambcity', 'ambhum', 'ambfire', 'ambwind', 'train', 'ambrain', 'thunder'];
 const NAMES = [...ONE, ...Object.entries(G).flatMap(([k, n]) => Array.from({ length: n }, (_, i) => k + (i + 1)))];
 export const loadSfx = () => Promise.all(NAMES.map(n => fetch('sfx/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(d => BUF[n] = d).catch(() => {})));
 const last = {}, recent = {};
@@ -81,8 +81,10 @@ let gustT = 6;
 export function ambience(on) {
   if (!on) { for (const k in BED) { try { BED[k].s.stop() } catch (e) {} } for (const k in BED) delete BED[k]; return }
   if (AC.state !== 'running') return;
-  loopOn('ambcity', 0.55); loopOn('ambhum', 0); loopOn('ambfire', 0);
+  loopOn('ambcity', 0.55); loopOn('ambhum', 0); loopOn('ambfire', 0); loopOn('ambrain', 0);
 }
+/* 0.17.0 rain on the open street only: 0 to 1 */
+export function rainBed(k) { if (BED.ambrain) BED.ambrain.g.gain.setTargetAtTime(k * 0.5, AC.currentTime, 0.4) }
 // called every frame: hum near the crash site, fire crackle near the nearest fire, the odd wind gust
 export function stepAmbience(dt, fires, crash) {
   if (!BED.ambcity) { ambience(true); return }
