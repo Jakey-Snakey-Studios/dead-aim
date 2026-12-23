@@ -10,17 +10,18 @@ import { snd } from './audio.js';
 
 const NW = 6;  /* wounds a body can carry at once; the oldest is reused */
 const PARTS = { head: /(^|rig|:)(Head|head_end|headfront|HeadTop_End|LeftEye|RightEye)$/, armL: /(^|rig|:)Left(ForeArm|Hand.*)$/, armR: /(^|rig|:)Right(ForeArm|Hand.*)$/, legL: /(^|rig|:)Left(Leg|Foot|Toe.*)$/, legR: /(^|rig|:)Right(Leg|Foot|Toe.*)$/ };
-const PK = Object.keys(PARTS), ROOTB = { head: /(^|rig|:)Head$/, armL: /(^|rig|:)LeftForeArm$/, armR: /(^|rig|:)RightForeArm$/, legL: /(^|rig|:)LeftLeg$/, legR: /(^|rig|:)RightLeg$/ };
+const PK = Object.keys(PARTS), ROOTB = { head: /(^|rig|:)Head$/, armL: /(^|rig|:)LeftForeArm$/, armR: /(^|rig|:)RightForeArm$/, legL: /(^|rig|:)LeftLeg$/, legR: /(^|rig|:)RightLeg$/, top: /(^|rig|:)Spine0?2$/ };
+const UPPER = /(^|rig|:)(Spine.*|Neck.*|neck.*|Head.*|head.*|LeftEye|RightEye|(Left|Right)(Shoulder|Arm|ForeArm|Hand.*))$/;
 const NOISE = `
 float gh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float gn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(gh(i),gh(i+vec3(1,0,0)),f.x),mix(gh(i+vec3(0,1,0)),gh(i+vec3(1,1,0)),f.x),f.y),mix(mix(gh(i+vec3(0,0,1)),gh(i+vec3(1,0,1)),f.x),mix(gh(i+vec3(0,1,1)),gh(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
 /* u: this body's own numbers. uW: wounds (centre in the bind pose, radius in metres); uCA, uCB: lost parts; uK: metres per bind unit */
-const uniforms = (k, loose = 0) => ({ uW: { value: Array.from({ length: NW }, () => new THREE.Vector4(0, 0, 0, 0)) }, uCA: { value: new THREE.Vector4(0, 0, 0, 0) }, uCB: { value: 0 }, uK: { value: k }, uL: { value: loose }, uSh: { value: 1 } });
+const uniforms = (k, loose = 0) => ({ uW: { value: Array.from({ length: NW }, () => new THREE.Vector4(0, 0, 0, 0)) }, uCA: { value: new THREE.Vector4(0, 0, 0, 0) }, uCB: { value: new THREE.Vector2(0, 0) }, uK: { value: k }, uL: { value: loose }, uSh: { value: 1 }, uMe: { value: 0 } });
 function patch(m, u, skinned = true) { m.side = THREE.DoubleSide; const was = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.onBeforeCompile = (sh, r) => { was.call(m, sh, r); Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aCA;attribute float aCB;uniform vec4 uCA;uniform float uCB;varying vec3 vBp;varying float vCut;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (skinned ? 'vBp=(bindMatrix*vec4(position,1.)).xyz;' : 'vBp=position;') + 'vCut=dot(aCA,uCA)+aCB*uCB;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uW[' + NW + '];uniform float uK,uL,uSh;varying vec3 vBp;varying float vCut;float gGore;' + NOISE)
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aCA;attribute vec2 aCB;' + (skinned ? 'attribute vec3 aBp;' : '') + 'uniform vec4 uCA;uniform vec2 uCB;varying vec3 vBp;varying float vCut;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (skinned ? 'vBp=aBp;' : 'vBp=position;') + 'vCut=min(1.,dot(aCA,uCA)+dot(aCB,uCB));');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uW[' + NW + '];uniform float uK,uL,uSh,uMe;varying vec3 vBp;varying float vCut;float gGore;' + NOISE)
       .replace('#include <map_fragment>', `#include <map_fragment>
 if(uSh<.999&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>uSh)discard;
 {vec3 gp=vBp*uK;float gn1=gn(gp*38.),gn2=gn(gp*95.);float gw=9.;
@@ -29,11 +30,13 @@ if(vCut>.001)gw=min(gw,(.5-vCut)*.32);
 gw+=(gn1-.5)*.045+(gn2-.5)*.012;
 if(gw<0.)discard;
 float gin=gl_FrontFacing?0.:1.-smoothstep(.16,.3,gw);
-float gr=max(gin,1.-smoothstep(.004,.022,gw)),gs=1.-smoothstep(.015,.075+.06*gn1,gw);if(uL>.5)gs=max(gs,smoothstep(.38,.62,gn1));
+float gr=max(gin,1.-smoothstep(.004,.022,gw)),gs=1.-smoothstep(.015,.075+.06*gn1,gw);if(uL>.5)gs=max(gs,smoothstep(.2,.46,gn1));
 vec3 gf=mix(vec3(.03,.001,.001),vec3(.13,.009,.007),gn1*gn1*1.4);gf=mix(gf,vec3(.3,.22,.15),smoothstep(.7,.8,gn2)*.4*(1.-gin));gf*=1.-.45*gin;
-diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.001,.0012),gs*.88);diffuseColor.rgb=mix(diffuseColor.rgb,gf,gr);gGore=max(gr,gs*.8);}`)
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.001,.0012),gs*.88);diffuseColor.rgb=mix(diffuseColor.rgb,gf,gr);gGore=max(gr,gs*.8);
+/* melting: the skin runs to dark wet flesh, then holes open in it until nothing is left */
+if(uMe>0.){if(gn1*.6+gn2*.4<(uMe-.42)*1.9)discard;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.05,.003,.003)*(.5+gn1),min(1.,uMe*1.5));gGore=max(gGore,min(1.,uMe*1.6));}}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.22,gGore);') };
-  m.customProgramCacheKey = () => key + 'gore2' + (skinned ? 1 : 0); m.needsUpdate = true }
+  m.customProgramCacheKey = () => key + 'gore3' + (skinned ? 1 : 0); m.needsUpdate = true }
 
 /* once per zombie model: which part each vertex belongs to, and the loose pieces cut from its own triangles */
 const PIECES = {}, SHARE = new Map();
@@ -41,30 +44,36 @@ const PIECES = {}, SHARE = new Map();
 export function warmGore() { const G = new THREE.Group(); G.visible = false; for (const P of Object.values(PIECES)) for (const L of Object.values(P)) if (Array.isArray(L)) for (const q of L) { const o = new THREE.Mesh(q.g, q.m); o.castShadow = true; G.add(o) } S.add(G) }
 export function dressTemplate(key, scene) {
   scene.updateMatrixWorld(true); const out = PIECES[key] = {}; let hc = null; const _p = new THREE.Vector3();
-  scene.traverse(o => { if (!o.isSkinnedMesh) return; const g = o.geometry, n = g.attributes.position.count, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, B = o.skeleton.bones, part = B.map(b => PK.findIndex(k => PARTS[k].test(b.name)));
-    const A = new Float32Array(n * 4), C = new Float32Array(n); for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) { const p = part[si.getComponent(i, j)], w = sw.getComponent(i, j); if (p >= 0) { if (p < 4) A[i * 4 + p] += w; else C[i] += w } }
-    g.setAttribute('aCA', new THREE.BufferAttribute(A, 4)); g.setAttribute('aCB', new THREE.BufferAttribute(C, 1));
-    const P = new Float32Array(n * 3); for (let i = 0; i < n; i++) { _p.fromBufferAttribute(g.attributes.position, i).applyMatrix4(o.bindMatrix); _p.toArray(P, i * 3) }
-    const W = (i, p) => p < 4 ? A[i * 4 + p] : C[i], ix = g.index, T = (ix ? ix.count : n) / 3, at = k => ix ? ix.getX(k) : k;
+  /* 0.22.0 the parts of a body (eyes, cap, clothes) are each packed to their own scale. All of them are measured on the biggest part's, so a wound sits in the same place on every one: the cop's burst head used to take the whole chest with it */
+  const ALL = []; scene.traverse(o => { if (o.isSkinnedMesh) ALL.push(o) }); ALL.sort((a, b) => b.geometry.attributes.position.count - a.geometry.attributes.position.count); const M0 = ALL[0], inv0 = nm => { const i = M0.skeleton.bones.findIndex(b => b.name === nm); return i < 0 ? null : M0.skeleton.boneInverses[i] };
+  ALL.forEach(o => { const g = o.geometry, n = g.attributes.position.count, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, B = o.skeleton.bones, part = B.map(b => PK.findIndex(k => PARTS[k].test(b.name)));
+    const A = new Float32Array(n * 4), C = new Float32Array(n * 2), up = B.map(b => UPPER.test(b.name)); for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) { const q = si.getComponent(i, j), p = part[q], w = sw.getComponent(i, j); if (up[q]) C[i * 2 + 1] += w; if (p >= 0) { if (p < 4) A[i * 4 + p] += w; else C[i * 2] += w } }
+    g.setAttribute('aCA', new THREE.BufferAttribute(A, 4)); g.setAttribute('aCB', new THREE.BufferAttribute(C, 2));
+    const jb = B.findIndex(b => inv0(b.name)), RM = jb < 0 ? o.bindMatrix.clone() : inv0(B[jb].name).clone().invert().multiply(o.skeleton.boneInverses[jb]).multiply(o.bindMatrix);
+    const P = new Float32Array(n * 3); for (let i = 0; i < n; i++) { _p.fromBufferAttribute(g.attributes.position, i).applyMatrix4(RM); _p.toArray(P, i * 3) } g.setAttribute('aBp', new THREE.BufferAttribute(P, 3));
+    const W = (i, p) => p < 4 ? A[i * 4 + p] : C[i * 2], ix = g.index, T = (ix ? ix.count : n) / 3, at = k => ix ? ix.getX(k) : k;
     if (!hc) { const b = new THREE.Box3(); let any = 0; for (let i = 0; i < n; i++) if (W(i, 0) > 0.6) { b.expandByPoint(_p.fromArray(P, i * 3)); any++ } if (any > 60) { hc = b.getCenter(new THREE.Vector3()); hc.h = b.max.y - b.min.y; hc.b = b } }
-    const L = {}; for (let t = 0; t < T; t++) { const a = at(t * 3), b = at(t * 3 + 1), c = at(t * 3 + 2); for (let p = 0; p < 5; p++) { if (W(a, p) + W(b, p) + W(c, p) < 1.5) continue; let nm = PK[p];
+    /* 0.22.0 the chest and upper arms, for when the whole top of a body goes: torn into quarters */
+    const tb = new THREE.Box3(); for (let i = 0; i < n; i++) if (C[i * 2 + 1] > 0.9 && A[i * 4] < 0.1 && A[i * 4 + 1] + A[i * 4 + 2] < 0.1) tb.expandByPoint(_p.fromArray(P, i * 3)); const tx = (tb.min.x + tb.max.x) / 2, ty = tb.min.y + (tb.max.y - tb.min.y) * 0.5, th = tb.max.y - tb.min.y;
+    const L = {}; for (let t = 0; t < T; t++) { const a = at(t * 3), b = at(t * 3 + 1), c = at(t * 3 + 2); if (C[a * 2 + 1] + C[b * 2 + 1] + C[c * 2 + 1] > 1.5 && W(a, 0) + W(b, 0) + W(c, 0) + W(a, 1) + W(b, 1) + W(c, 1) + W(a, 2) + W(b, 2) + W(c, 2) < 1.5) { const x = (P[a * 3] + P[b * 3] + P[c * 3]) / 3 - tx, y = (P[a * 3 + 1] + P[b * 3 + 1] + P[c * 3 + 1]) / 3 - ty, wo = Math.sin(y * 14 / th + x * 5 / th) * 0.07 * th, nm = 'tor' + (x + wo > 0 ? 'L' : 'R') + (y + wo > 0 ? 1 : 0); (L[nm] || (L[nm] = [])).push(a, b, c); continue }
+      for (let p = 0; p < 5; p++) { if (W(a, p) + W(b, p) + W(c, p) < 1.5) continue; let nm = PK[p];
         if (p === 0 && hc) { const x = (P[a * 3] + P[b * 3] + P[c * 3]) / 3 - hc.x, y = ((P[a * 3 + 1] + P[b * 3 + 1] + P[c * 3 + 1]) / 3 - hc.y) / hc.h, z = (P[a * 3 + 2] + P[b * 3 + 2] + P[c * 3 + 2]) / 3 - hc.z; const wob = Math.sin(x * 9 / hc.h + z * 7 / hc.h) * 0.05;
           nm = y + wob > 0.16 ? (x + wob * hc.h > 0 ? 'capL' : 'capR') : y + wob < -0.24 ? 'jaw' : z > 0 ? 'face' : 'back' } (L[nm] || (L[nm] = [])).push(a, b, c); break } }
-    for (const [nm, list] of Object.entries(L)) { if (list.length < 24) continue; const pn = nm in PARTS ? nm : 'head', bi = B.findIndex(b => ROOTB[pn].test(b.name)); if (bi < 0) continue; const inv = o.skeleton.boneInverses[bi], q = new THREE.BufferGeometry(), m = list.length;
-      const pos = new Float32Array(m * 3), nor = new Float32Array(m * 3), uv = new Float32Array(m * 2), nm3 = new THREE.Matrix3().getNormalMatrix(new THREE.Matrix4().multiplyMatrices(inv, o.bindMatrix)); const bb = new THREE.Box3();
+    for (const [nm, list] of Object.entries(L)) { if (list.length < 24) continue; const pn = nm in PARTS ? nm : nm.startsWith('tor') ? 'top' : 'head', bi = B.findIndex(b => ROOTB[pn].test(b.name)); if (bi < 0) continue; const inv = inv0(B[bi].name) || o.skeleton.boneInverses[bi], q = new THREE.BufferGeometry(), m = list.length;
+      const pos = new Float32Array(m * 3), nor = new Float32Array(m * 3), uv = new Float32Array(m * 2), nm3 = new THREE.Matrix3().getNormalMatrix(new THREE.Matrix4().multiplyMatrices(o.skeleton.boneInverses[bi], o.bindMatrix)); const bb = new THREE.Box3();
       for (let k = 0; k < m; k++) { const i = list[k]; _p.fromArray(P, i * 3).applyMatrix4(inv); bb.expandByPoint(_p); _p.toArray(pos, k * 3); _p.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(nm3).normalize().toArray(nor, k * 3); if (g.attributes.uv) { uv[k * 2] = g.attributes.uv.getX(i); uv[k * 2 + 1] = g.attributes.uv.getY(i) } }
       const cc = bb.getCenter(new THREE.Vector3()); for (let k = 0; k < m; k++) { pos[k * 3] -= cc.x; pos[k * 3 + 1] -= cc.y; pos[k * 3 + 2] -= cc.z }
-      q.setAttribute('position', new THREE.BufferAttribute(pos, 3)); q.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); q.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); q.setAttribute('aCA', new THREE.BufferAttribute(new Float32Array(m * 4), 4)); q.setAttribute('aCB', new THREE.BufferAttribute(new Float32Array(m), 1));
+      q.setAttribute('position', new THREE.BufferAttribute(pos, 3)); q.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); q.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); q.setAttribute('aCA', new THREE.BufferAttribute(new Float32Array(m * 4), 4)); q.setAttribute('aCB', new THREE.BufferAttribute(new Float32Array(m * 2), 2));
       const src = Array.isArray(o.material) ? o.material[0] : o.material; let mt = SHARE.get(src); if (!mt) { SHARE.set(src, mt = src.clone()); patch(mt, uniforms(hc ? 0.24 / hc.h / inv.getMaxScaleOnAxis() : 1, 1), false) } (out[nm] || (out[nm] = [])).push({ g: q, m: mt, c: cc, bone: ROOTB[pn], r: bb.getSize(new THREE.Vector3()).length() * 0.25 }) } });
   out.hc = hc }
 
 /* once per body: its own wound numbers on its own materials */
-export function dressRig(c) { let sk = null; c.m.traverse(o => { if (o.isSkinnedMesh && !sk) sk = o }); if (!sk) return; c.sk = sk; c.root.updateMatrixWorld(true);
+export function dressRig(c) { let sk = null; c.m.traverse(o => { if (o.isSkinnedMesh && (!sk || o.geometry.attributes.position.count > sk.geometry.attributes.position.count)) sk = o }); if (!sk) return; c.sk = sk; c.root.updateMatrixWorld(true);
   const find = re => sk.skeleton.bones.findIndex(b => re.test(b.name)), h = find(ROOTB.head), f = find(/(^|rig|:)Hips$/); if (h < 0 || f < 0) return;
   const bp = i => new THREE.Vector3().setFromMatrixPosition(sk.skeleton.boneInverses[i].clone().invert()), wp = i => sk.skeleton.bones[i].getWorldPosition(new THREE.Vector3());
-  const k = wp(h).distanceTo(wp(f)) / Math.max(1e-6, bp(h).distanceTo(bp(f))), u = uniforms(k); c.gore = { u, k, i: 0, lost: {}, bones: Object.fromEntries(PK.map(p => [p, sk.skeleton.bones[find(ROOTB[p])]])) };
+  const k = wp(h).distanceTo(wp(f)) / Math.max(1e-6, bp(h).distanceTo(bp(f))), u = uniforms(k); c.gore = { u, k, i: 0, lost: {}, bones: Object.fromEntries(PK.map(p => [p, sk.skeleton.bones[find(ROOTB[p])]])) }; c.gore.bones.top = sk.skeleton.bones[find(/(^|rig|:)Spine$/)] || sk.skeleton.bones[find(ROOTB.top)]; c.gore.chest = sk.skeleton.bones[find(ROOTB.top)];
   c.m.traverse(o => { if (o.isMesh && o.material) for (const m of [].concat(o.material)) patch(m, u, !!o.isSkinnedMesh) }) }
-export function cleanRig(c) { const G = c.gore; if (!G) return; for (const w of G.u.uW.value) w.set(0, 0, 0, 0); G.u.uCA.value.set(0, 0, 0, 0); G.u.uCB.value = 0; G.u.uSh.value = 1; for (const p in G.lost) G.bones[p] && G.bones[p].scale.setScalar(1); G.lost = {}; G.i = 0; G.half = false }
+export function cleanRig(c) { const G = c.gore; if (!G) return; for (const w of G.u.uW.value) w.set(0, 0, 0, 0); G.u.uCA.value.set(0, 0, 0, 0); G.u.uCB.value.set(0, 0); G.u.uSh.value = 1; G.u.uMe.value = 0; for (const p in G.lost) G.bones[p] && G.bones[p].scale.setScalar(1); G.lost = {}; G.i = 0; G.half = false }
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 /* a hole where the round went in: x, y, z in the world as the body stands now, put back into the pose the model was built in */
@@ -83,7 +92,7 @@ export function stepGore(dt) { if (!SHEET) return; SHEET.material.uniforms.uT.va
   for (let i = LOOSE.length - 1; i >= 0; i--) { const L = LOOSE[i]; L.t += dt; L.v.y -= 13 * dt; L.o.position.addScaledVector(L.v, dt); _q.setFromAxisAngle(_a.copy(L.w).normalize(), L.w.length() * dt); L.o.quaternion.premultiply(_q);
     if (L.v.y > -4 && (L.drip -= dt) < 0 && L.t < 0.6) { L.drip = 0.05; FX.puff.add({ x: L.o.position.x, y: L.o.position.y, z: L.o.position.z, vx: 0, vy: 0, vz: 0, life: 0.3, s0: 0.09, s1: 0.03, c: [0.3, 0.015, 0.012], a0: 0.9, a1: 0.4, grav: 9 }) }
     const fy = L.v.y < 0 && L.o.position.y < 0.6 ? FLOOR.y(L.o.position.x, L.o.position.z) : 0; if (L.o.position.y < L.r + fy && L.v.y < 0) { L.o.position.y = L.r + fy; if (L.v.y < -2.2) { L.v.y *= -0.32; FX.splat.add(L.o.position.x, L.o.position.z, rnd(0.35, 0.7)); snd('flesh', { vol: 0.25, x: L.o.position.x, z: L.o.position.z, gap: 0.08, rate: 0.8 }) } else L.v.y = 0; L.v.x *= 0.5; L.v.z *= 0.5; L.w.multiplyScalar(0.35) }
-    if (L.t > L.life - 0.4) L.o.scale.multiplyScalar(Math.max(0.01, 1 - dt * 7)); if (L.t > L.life) { S.remove(L.o); LOOSE.splice(i, 1) } }
+    if (L.t > L.life - 0.9) { L.o.position.y -= dt * (L.r + 0.06) * 1.25; L.o.scale.multiplyScalar(1 - dt * 0.6) }  /* it soaks away into the ground too */ if (L.t > L.life) { S.remove(L.o); LOOSE.splice(i, 1) } }
   LUMP.step(dt) }
 export function clearGore() { for (const L of LOOSE) S.remove(L.o); LOOSE.length = 0; if (LUMP) for (const p of LUMP.P) p.on = false; if (SHEET) { for (const o of [SHEET, DROPS]) { o.geometry.attributes.iT.array.fill(-99); o.geometry.attributes.iT.needsUpdate = true } } }
 
@@ -92,12 +101,19 @@ export function cutPart(c, key, part, dx, dz, pow = 1, half = false) { const G =
   if (part === 'head' && half && !G.half && L && L.hc) { G.half = true; const h = L.hc, sd = Math.random() < 0.5 ? -1 : 1; _a.set(h.x + sd * h.h * 0.16, h.y + h.h * 0.3, h.z + h.h * 0.05); G.u.uW.value[G.i++ % NW].set(_a.x, _a.y, _a.z, h.h * G.k * 0.47); for (const n of ['capL', 'capR']) for (const q of L[n] || []) throwPiece(q, b, dx, dz, 2.6 * pow, 1.1); b.getWorldPosition(_b); burst(_b.x, _b.y + 0.16, _b.z, dx, dz, 1.15 * pow); chunks(_b.x, _b.y + 0.16, _b.z, dx, dz, TOUCH ? 5 : 12, pow); return true }
   b.getWorldPosition(_b); const names = part === 'head' ? G.half ? ['face', 'jaw', 'back'] : ['capL', 'capR', 'face', 'jaw', 'back'] : [part];
   if (L) for (const n of names) for (const q of L[n] || []) throwPiece(q, b, dx, dz, (part === 'head' ? 2.6 : 1.8) * pow);
-  G.lost[part] = true; if (part === 'legR') G.u.uCB.value = 1; else G.u.uCA.value.setComponent(PK.indexOf(part), 1);
+  G.lost[part] = true; if (part === 'legR') G.u.uCB.value.x = 1; else G.u.uCA.value.setComponent(PK.indexOf(part), 1);
   const y = _b.y + (part === 'head' ? 0.08 : 0); burst(_b.x, y, _b.z, dx, dz, part === 'head' ? 1.35 * pow : 0.85 * pow); if (part === 'head') burst(_b.x, y, _b.z, dx, dz, 0.9 * pow); chunks(_b.x, y, _b.z, dx, dz, (TOUCH ? 0.4 : 1) * (part === 'head' ? 20 : 8) | 0, pow);
   snd('gore', { vol: part === 'head' ? 0.95 : 0.7, x: _b.x, z: _b.z, gap: 0.04, max: 3, rate: rnd(0.9, 1.1) });
   /* the stump pumps for a moment */
   for (let i = 1; i <= (part === 'head' ? 4 : 2); i++) later(i * 0.13, () => { if (!G.lost[part] || !c.root.parent) return; b.getWorldPosition(_b); burst(_b.x, _b.y, _b.z, rnd(-0.4, 0.4), rnd(-0.4, 0.4), 0.5 - i * 0.07, 1.6) });
   return true }
+
+/* 0.22.0 (Jacob: "everything but the legs should have blown away here. the legs would have slumped to the ground"): the head, the arms and the chest in pieces; the legs are left */
+export function cutTop(c, key, dx, dz, pow = 1) { const G = c.gore, L = PIECES[key]; if (!G || G.lost.top || !G.bones.top || !G.chest) return false; c.root.updateMatrixWorld(true); const b = G.chest; b.getWorldPosition(_b); const x = _b.x, y = _b.y, z = _b.z;
+  if (L) { for (const n of ['torL0', 'torL1', 'torR0', 'torR1']) for (const q of L[n] || []) throwPiece(q, b, dx, dz, 2.4 * pow, 0.9);
+    for (const p of ['armL', 'armR']) if (!G.lost[p]) for (const q of L[p] || []) throwPiece(q, G.bones[p], dx, dz, 2.6 * pow); if (!G.lost.head) for (const n of G.half ? ['face', 'jaw', 'back'] : ['capL', 'capR', 'face', 'jaw', 'back']) for (const q of L[n] || []) throwPiece(q, G.bones.head, dx, dz, 2.2 * pow) }
+  G.lost.top = true; G.u.uCB.value.y = 1; for (let i = 0; i < 3; i++) burst(x, y - 0.12 + i * 0.16, z, dx, dz, 1.5 * pow); chunks(x, y, z, dx, dz, TOUCH ? 12 : 34, 1.25 * pow); snd('gore', { vol: 1, x, z, gap: 0.04, max: 3, rate: 0.85 });
+  for (let i = 1; i <= 3; i++) later(i * 0.12, () => { if (!G.lost.top || !c.root.parent) return; G.bones.top.getWorldPosition(_b); burst(_b.x, _b.y, _b.z, rnd(-0.3, 0.3), rnd(-0.3, 0.3), 0.6 - i * 0.1, 1.4) }); return true }
 
 // ---------- blood ----------
 /* one draw for all of it: each splash is a flat sheet of points fired from the wound, fast at the tip and slow at the root, so it stretches; the

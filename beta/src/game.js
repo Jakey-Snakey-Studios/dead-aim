@@ -5,17 +5,20 @@ import { VMR, glowTex, THREE, $, S, R, cam, DESK, SHOWCASE, opt, rnd, clamp, CLO
 import { preloadMusic, loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, sparks, dust, muzzleLight, impactHit } from './fx.js';
 import { LEVELS } from './levels.js';
-import { LINTEL, W, LV, useLevel, lightAll, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, walkDist, clearWalk, flowDir, freeOfBld, resetBarrels, warmWrecks } from './world.js';
+import { joinStreet, LINTEL, W, LV, useLevel, lightAll, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, walkDist, clearWalk, flowDir, freeOfBld, resetBarrels, warmWrecks } from './world.js';
+import { stepStill } from './batch.js';
+import { shootFence, blastFence, resetFences, stepFences } from './fence.js';
 import { stepAlive, resetAlive, looseAt, shootLoose, blastLoose } from './alive.js';
 import { warmGore, initGore, stepGore, clearGore } from './gore.js';
-import { strike, react, loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, rewarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS, DIFF, tellOf, hitBones, hitZone, hitReact, joltBody } from './actors.js';
+import { comeIn, strike, react, loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, rewarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS, DIFF, tellOf, hitBones, hitZone, hitReact, joltBody } from './actors.js';
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { loadProbe, finishLook, bulletHole } from './look.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Reload } from './pistol.js';
 
-export const VERSION = '0.21.1';
+export const VERSION = '0.22.0';
 export const CHANGES = [
+  ['0.22.0 Meltdown', 'A big hit to the chest blows the whole top of a zombie away: the legs fold and drop', 'Bodies melt into the ground', 'They crawl in through the diner\'s windows, haul themselves up off the train tracks, and come over the roof of the train', 'Shoot the yard fences to pieces, board by board', 'The back alley is walled in and hung with bridges and cables', 'The train stands against the platform, with windows you can see into', 'Hollis Street runs about half as fast again on a PC'],
   ['0.21.1 Clear View', 'Fallen lamp posts stay out of your line of fire', 'The Marauder\'s health bar sits at the bottom, off its head', 'Steel counters in the diner kitchen', 'A lamp at the dark corner of the dead end'],
   ['0.21.0 Flesh And Steel', 'Every wall, car and zombie now has a lit side and a shaded side, with dark corners and highlights', 'The dead share one look up close and in a crowd: sick skin, blood on the mouth, chest and hands, cloth that looks like cloth', 'They climb the yard fences and drop down, run straight down the station stairs, and flood out of the train', 'The shops and brick blocks stand at full height with lit rooms behind the glass', 'New turnstiles, a steel train with glass, posters, a menu board and litter', 'The dead-end fence is gone: the horde comes round the dark corner'],
   ['0.20.1 The Marauder Keeps Its Distance', 'The Marauder walks in from down the street instead of landing on top of you, and you turn to face it if it gets round you'],
@@ -430,7 +433,7 @@ function scan(o, d, g, tracerOn) {
   /* 0.13.0: a round that clears low cover (a bench, a barrier) carries on to the wall behind it; it used to fly through the building */
   if (hl > 1e-4) { const ux = d.x / hl, uz = d.z / hl; let s0 = 0;
     for (let k = 0; k < 4 && s0 < 80; k++) { const c = rayCover(o.x + ux * s0, o.z + uz * s0, ux, uz, 80 - s0, 0.05); if (!c) break; const s = s0 + c.t, tp = s / hl, yy = o.y + d.y * tp;
-      if (c.box.thin) { if (yy <= c.box.h && yy > 0) { sparks(o.x + d.x * tp, yy, o.z + d.z * tp, 3, [0.42, 0.3, 0.18], 4); impact('stone', o.x + ux * s, o.z + uz * s) } s0 = s + 0.4; continue }  /* 0.19.0 board fences: a crawler behind one could be seen through the gaps but never hit */
+      if (c.box.thin) { if (yy <= c.box.h && yy > 0 && (!c.box.fence || shootFence(c.box.fence, o.x + d.x * tp, yy, ux, uz, GS.w))) { if (!c.box.fence) sparks(o.x + d.x * tp, yy, o.z + d.z * tp, 3, [0.42, 0.3, 0.18], 4); impact('stone', o.x + ux * s, o.z + uz * s) } s0 = s + 0.4; continue }  /* 0.19.0 board fences: a crawler behind one could be seen through the gaps but never hit */
       if (yy <= c.box.h + 0.05) { stopT = tp; prop = c.box; break } s0 = s + 2 * Math.max(c.box.hx, c.box.hz) + 0.05 } }
   for (const l of LINTEL) { if (l.lv !== LV.cur) continue; const x = l.axis === 'x', dn = x ? d.x : d.z; if (Math.abs(dn) < 1e-5) continue; const t = (l.c - (x ? o.x : o.z)) / dn; if (t < 0.2 || t > stopT) continue; const u = x ? o.z + d.z * t : o.x + d.x * t, yy = o.y + d.y * t; if (u > l.a && u < l.b && yy > l.y0 && yy < l.y1) { stopT = t; prop = null } }
   if (d.y < 0) { const tg = -o.y / d.y; if (tg < stopT) { stopT = tg; prop = null } }
@@ -531,7 +534,7 @@ function blast(x, z, r, dmg, skip = null, carChain = false, enemyFire = false) {
   let killed = 0;
   if (!enemyFire) for (const e of EN) { if (!e.alive) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < r + e.r) { const k = 1 - d / (r + e.r); damage(e, dmg * (0.35 + 0.65 * k), (e.x - x) / (d || 1), (e.z - z) / (d || 1), 3, true); if (!e.alive) killed++ } }
   const pd = Math.hypot(P.x - x, P.z - z); if (enemyFire && pd < r * 0.55) hurtPlayer((enemyFire ? dmg : dmg * 0.08) * (1 - pd / r), (P.x - x) / (pd || 1), (P.z - z) / (pd || 1));
-  blastProps(x, z, r, dmg, { blast }, skip); blastLoose(x, z, r);
+  blastProps(x, z, r, dmg, { blast }, skip); blastLoose(x, z, r); blastFence(x, z, r);
   if (killed >= 3 && CLOCK.t > (G.scT || 0)) { shotCam(x, z, 0.5); G.scT = CLOCK.t + 4 }
 }
 
@@ -576,8 +579,12 @@ const tall = (ox, oz, x, z) => { const dx = x - ox, dz = z - oz, L = Math.hypot(
 const camYaw = () => Math.atan2(-cam.matrixWorld.elements[8], -cam.matrixWorld.elements[10]);
 function unseen(x, z, yaw = camYaw(), ox = VIEW.x, oz = VIEW.z) { const dx = x - ox, dz = z - oz, d = Math.hypot(dx, dz) || 1, q = Math.abs(wrapA(Math.atan2(dx, dz) - yaw)); if (q > halfW() * 1.04 + Math.atan(0.7 / d)) return 'off';
   const sx = dz / d * 0.42, sz = -dx / d * 0.42; if (tall(ox, oz, x + sx, z + sz) && tall(ox, oz, x - sx, z - sz) && tall(ox, oz, x, z)) return 'hid'; return !LVL.build && d > 27 ? 'dark' : '' }
-function entrance(b, far = 0) {
+const DOORT = new Map(), turn = (L, gap) => { let f = null; for (const p of L) { const k = p[0].toFixed(1) + (p[2] || ''), t = DOORT.get(k) ?? -9; if (CLOCK.t - t > gap && (!f || t < f.t)) f = { p, k, t: t + Math.random() } } if (f) DOORT.set(f.k, CLOCK.t); return f && f.p };
+function entrance(b, far = 0, type = '') {
+  /* 0.22.0 up off the tracks, or over the roof of the train: one body to a place at a time */
+  if (b.top && !far && type && type !== 'horde' && Math.random() < (b.topK ?? 1)) { const T = typeof b.top === 'function' ? b.top() : b.top, p = T.length && turn(T, 1.7); return p ? [p[0] + rnd(-0.15, 0.15), p[1], p[2], p[3]] : null }
   const F = typeof b.from === 'function' ? b.from() : b.from; if (F && !F.length) return null;
+  if (F && typeof b.from === 'function') { const f = turn(F, 0.62); return f && [f[0], f[1], 'door'] }  /* 0.22.0 one through each door at a time, so they file out */
   if (F && Math.random() < (b.fromK ?? 0.75)) { const f = F[Math.random() * F.length | 0]; return [f[0] + rnd(-0.35, 0.35), f[1] + rnd(-0.35, 0.35), typeof b.from === 'function' ? 'door' : 'from'] }
   const base = yawTo(b.look[0], b.look[1]) + VIEW.off, half = halfW(), max = LVL.build ? 17 : 33; let best = null, bs = -9; const few = alive() < 2;  /* with the street nearly empty the next one comes the quickest way */
   for (let i = 0; i < 46; i++) { const near = SW.n > 0 && i < 12, a = base + rnd(-1, 1) * (half + 0.75), d = rnd(7, max), x = near ? SW.x + rnd(-1.6, 1.6) : VIEW.x + Math.sin(a) * d, z = near ? SW.z + rnd(-1.6, 1.6) : VIEW.z + Math.cos(a) * d;
@@ -593,7 +600,7 @@ function entrance(b, far = 0) {
 /* off the train: it starts beside the door inside the carriage and walks out through it */
 const OUTT = 1.5; function stepOut(dt) { for (const e of EN) { const o = e.out; if (!o) continue; o.t += dt; if (!e.alive || o.t >= OUTT) { e.out = null; continue } const k = o.t / OUTT, a = clamp(k / 0.4, 0, 1), b = clamp((k - 0.3) / 0.7, 0, 1);
   e.x = o.x + o.s * (1 - a); e.z = o.z - 2.1 * (1 - b); e.vx = 0; e.vz = b ? 1.8 : 0; e.lost = e.stuck = 0; e.face = b > 0 ? 0 : -Math.sign(o.s) * 1.57; e.c.root.position.x = e.x; e.c.root.position.z = e.z; e.c.root.rotation.y = e.face } }
-function enter(type, p) { const e = spawn(type, p[0], p[1]); e.way = p[2]; if (p[2] === 'door') { e.out = { x: p[0], z: Math.max(p[1], 1.6), s: (Math.random() < 0.5 ? -1 : 1) * rnd(0.9, 1.4), t: 0 }; stepOut(0.001); return e } if ((p[2] === 'dark' || p[2] === 'from' && !unseen(p[0], p[1])) && e.c.gore) { e.shT = 0; e.c.gore.u.uSh.value = 0 } return e }
+function enter(type, p) { const e = spawn(type, p[0], p[1]); e.way = p[2]; if (p[2] === 'ledge' || p[2] === 'roof') { comeIn(e, p[2], p[0], p[1], p[3]); return e } if (p[2] === 'door') { e.out = { x: p[0], z: Math.max(p[1], 1.6), s: (Math.random() < 0.5 ? -1 : 1) * rnd(0.9, 1.4), t: 0 }; stepOut(0.001); return e } if ((p[2] === 'dark' || p[2] === 'from' && !unseen(p[0], p[1])) && e.c.gore) { e.shT = 0; e.c.gore.u.uSh.value = 0 } return e }
 function stepShow(dt) { if ((SW.ht = (SW.ht || 0) - dt) <= 0) { SW.ht = 0.2; for (const e of EN) if (e.alive && !e.lie && e.type !== 'boss' && !e.D.horde) { const u = unseen(e.x, e.z); e.hidK = u === 'hid' || u === 'off' && Math.hypot(e.x - VIEW.x, e.z - VIEW.z) > 5 } } for (const e of EN) if (e.shT !== undefined) { e.shT += dt / 1.3; const k = Math.min(1, e.shT); if (e.c.gore) e.c.gore.u.uSh.value = k; if (k >= 1) e.shT = undefined } }
 /* the first few of a wave you have to turn round for: already out there, walking, when your eyes arrive */
 function waiting(b, n, ox = VIEW.x, oz = VIEW.z) { const base = Math.atan2(b.look[0] - ox, b.look[1] - oz), half = halfW(); let c = 0;
@@ -626,7 +633,7 @@ function cullBehind() {  // zombies left far behind the rail are dropped quietly
 }
 function startBeat(i) {
   const b = G.stopNode.stop.beats[i]; G.beat = i; G.q = []; G.beatT = b.wait ?? (b.horde ? 1.4 : 0.45); const turn = Math.max(0, Math.abs(wrapA(yawTo(b.look[0], b.look[1]) - VIEW.yw)) - 0.4) / 3; G.beatT += turn;  /* 0.19.0 nobody comes in until you have turned to face them */ LVL.beat?.(b);  /* 0.8.0 less dead air at each beat (was 2.2 / 1.1 s); 0.8.1 a beat may wait (the train) */
-  for (const [t, n] of b.waves) for (let k = 0, m = b.horde || b.boss ? n : Math.max(1, Math.round(n * 0.85)); k < m; k++) G.q.push(t);  /* 0.15.0 a few at a time, each one worth a shot (was a swarm) */ G.grp = 0; if (!b.horde) G.q.sort(() => Math.random() - 0.5);
+  for (const [t, n] of b.waves) for (let k = 0, m = b.horde || b.boss ? n : Math.max(1, Math.round(n * 0.85)); k < m; k++) G.q.push(t); if (b.top && b.horde) G.q.sort(() => Math.random() - 0.5);  /* 0.15.0 a few at a time, each one worth a shot (was a swarm) */ G.grp = 0; if (!b.horde) G.q.sort(() => Math.random() - 0.5);
   G.spFail = 0;
   G.beatA = 0; G.runN = 0; SW.n = 0;
   /* 0.20.0 when you have to turn for it, the front of the wave is already on its way */
@@ -676,7 +683,7 @@ function stepDirector(dt) {
     const b = G.stopNode.stop.beats[G.beat]; G.beatT -= dt;
     if (G.beatT <= 0 && G.q.length) { G.beatA += dt; /* 0.20.0 it builds: two or three to begin with, one more about every two seconds, up to eight on a PC and six on a phone. Only two ever swing at once */
       const cap = b.horde ? (b.cap ? b.cap() : 150) : Math.min(TOUCH ? 6 : 8, 2.6 + G.beatA * 0.5);
-      if (alive() < cap && (G.spT -= dt) <= 0) { const t = G.q.shift(), p = entrance(b, G.spFail > 1.5); if (p) { enter(t, p); G.spFail = 0; if (p[2] === 'from' && inView(p[0], p[1]) && !hidden(p[0], p[1])) G.pops = (G.pops || 0) + 1 } else { G.q.unshift(t); G.spFail += 0.25; if (G.spFail > 5) { G.q.shift(); G.spFail = 2 } }
+      if (alive() < cap && (G.spT -= dt) <= 0) { const t = G.q.shift(), p = entrance(b, G.spFail > 1.5, t); if (p) { enter(t, p); G.spFail = 0; if (p[2] === 'from' && inView(p[0], p[1]) && !hidden(p[0], p[1])) G.pops = (G.pops || 0) + 1 } else { G.q.unshift(t); G.spFail += 0.25; if (G.spFail > 5) { G.q.shift(); G.spFail = 2 } }
         G.spT = t === 'horde' ? 0.05 : !p ? 0.12 : alive() < 2 ? 0.25 : ++G.runN % 4 === 0 ? rnd(1.1, 1.9) : rnd(0.35, 0.75) } }
     /* 0.4.2 (Jacob: "it's frozen at the first round, no enemies or progression"): a stop clears only when no zombie is left near, so one stuck
        behind a car, a wall or the camera kept it waiting forever. One out of sight for 7 s walks back in from a fresh entry point; after two tries it is dropped */
@@ -718,7 +725,7 @@ async function startLevel(li, fresh) {
   const L = LEVELS[li]; if (!L) return; const me = ++LV.n; G.lv = li;
   if (L.build && !LV.all[L.id]) { G.state = 'load'; fadeTo(1, 'Loading ' + (L.full || L.name)); await lvLoad(li); if (me !== LV.n) return }
   const wid = L.world || L.id, moved = LV.cur !== wid; useLevel(wid);  /* 0.9.0: a mode can play on another level's world */ setRoute(L); L.reset?.();
-  clearEnemies(); clearPickups(); clearFX(); clearGore(); resetAlive(); clearLater(); if (resetBarrels) resetBarrels(); for (const n of NADES) S.remove(n.m); NADES.length = 0;
+  clearEnemies(); clearPickups(); clearFX(); clearGore(); resetAlive(); resetFences(); DOORT.clear(); clearLater(); if (resetBarrels) resetBarrels(); for (const n of NADES) S.remove(n.m); NADES.length = 0;
   resetPlayer(ROUTE[0].p[0], ROUTE[0].p[1]); P.c.root.visible = false; P.max = P.hp = SET.easy ? 7 : 5;  /* 0.15.0 lives, as in the others */ P.frags = fresh ? 3 : Math.max(3, P.frags);
   if (fresh) Object.assign(G, { score: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, conts: 0, taken: 0, t0: CLOCK.t, runFrom: li });
   Object.assign(G, { state: 'play', chain: 0, chainT: 0, stop: -1, beat: -1, phase: 'move', s: 0, q: [], spT: 0, stopTaken: 0, boss: null, paused: false, moveT0: CLOCK.t, speedK: 0, stopNode: null, scoreDirty: true, hpDirty: true,
@@ -826,7 +833,7 @@ function tick(rdt, doDraw = true) {
   drawHorde(sdt); stepProps(sdt); stepWorld(sdt, VIEW.x + VIEW.tx * 10, VIEW.z + VIEW.tz * 10); stepFX(sdt); stepGore(sdt); stepAlive(sdt, VIEW.x, VIEW.z, EN, G.state === 'play' && G.phase === 'move' ? VIEW : null);
   if (G.state === 'play') stepAmbience(sdt, W.fires, [-25, -25]);
   FX.blobs.begin(); for (const e of EN) if (e.alive || e.dead < 3) FX.blobs.put(e.x, e.z, e.type === 'boss' ? 3.4 : 1.2); FX.blobs.end();
-  stepXH(rdt); stepLocks();
+  stepXH(rdt); stepLocks(); stepFences(sdt); stepStill();
   if (doDraw && G.state !== 'load') {  /* nothing is drawn under the loading card: a draw would wait for the unfinished shaders */ if (CLOCK.f & 1 || !R.shadowMap.enabled) R.shadowMap.needsUpdate = true; draw() }
 }
 /* 0.6.0 zombies climbing over fences, dumpsters, window sills and the serving hatch: those boxes hide them and stop bullets but
@@ -895,6 +902,7 @@ $('ver').textContent = 'v' + VERSION; applySet();
   bakeNear();  /* 0.12.0 the near horde bakes from the street zombies, so after the cast is in */
   unifyWorld(S); bakeLamps(); bakeLamps([0, 0]); lightAll(); await finishLook();
   { let n = 0; S.traverse(o => { if (o.isMesh && /aircon/i.test(o.name + (o.parent ? o.parent.name : ''))) { o.visible = false; o.userData.never = true; n++ } }); console.log('roof units hidden', n) }  // built for the top-down camera; never seen from the street
+  joinStreet();
   R.shadowMap.autoUpdate = false;  // the moon's shadows redraw every other frame (half the shadow cost; nothing moves far in 33 ms)
   makePlayer(); W.P = P; W.EN = EN; P.c.root.visible = false; buildVM();
   warmPools({ worker: 33, officer: 33, cop: 9, runner: 34, boss: 1 });  /* 0.9.2: +22 each for horde zombies swapped to full rigs up close */

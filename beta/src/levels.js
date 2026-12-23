@@ -9,6 +9,8 @@ import { buildDiner } from './diner.js';
 import { buildSubway, TRAIN } from './subway.js';
 import { HN, hnCap, hnBeat, hnStep, hnReset } from './hordenight.js';
 
+/* 0.22.0 top: another way in for the full bodies of a beat (topK: how many take it). Here, up from the track at the tunnel's mouth, clear of the train */
+const PIT = [[-24.7, 1, 'ledge'], [-23.7, 1, 'ledge'], [-25.1, 1, 'ledge']];
 export const LEVELS = [
   { id: 'block', name: 'The Block', place: 'Hollis & 9th', time: 'Night', clear: 'Block Cleared',
     route: [
@@ -72,11 +74,11 @@ export const LEVELS = [
         { look: [13, -1.5], waves: [['walker', 9], ['runner', 3]], d: [4, 12], train: true, wait: 1, from: () => TRAIN.doorPts(13, 8.5), fromK: 1 }] } },
       { p: [8, 7.8] },
       { p: [-6, 7.8], stop: { name: 'The Open Doors', beats: [
-        /* 0.21.0 (Jacob: "This could be a good horde spot. they flood out of the train") */ { look: [-4, -1.5], waves: [['horde', 44]], d: [4, 12], from: () => TRAIN.doorPts(-4.5, 7.5), fromK: 1, crate: 'hmg', horde: true, cap: () => 16 },
-        { look: [-24, 7], waves: [['walker', 7], ['runner', 3]], d: [8, 16] }] } },
+        /* 0.21.0 (Jacob: "This could be a good horde spot. they flood out of the train") */ { look: [-4, -1.5], waves: [['horde', 38], ['walker', 6]], d: [4, 12], from: () => TRAIN.doorPts(-4.5, 7.5), fromK: 1, top: () => TRAIN.roofPts(-6, 7), crate: 'hmg', horde: true, cap: () => 16 },
+        { look: [-24, 7], waves: [['walker', 7], ['runner', 3]], d: [8, 16], top: PIT, topK: 0.45 }] } },
       { p: [-14, 7.6], stop: { name: 'The Service Passage', beats: [
-        { look: [-34, 7], waves: [['horde', 40]], d: [10, 18], horde: true, crate: 'mini',
-          from: [[-35, 10.5], [-35, 13], [-35, 15.5], [-35, 18], [-34.4, 11.8], [-35.6, 14.2], [-33, -1.8], [-35, -1.2]], fromK: 1 }] } }
+        { look: [-34, 7], waves: [['horde', 34], ['walker', 7]], d: [10, 18], horde: true, crate: 'mini', top: PIT,
+          from: [[-35, 10.5], [-35, 13], [-35, 15.5], [-35, 18], [-34.4, 11.8], [-35.6, 14.2]], fromK: 1 }] } }
     ] },
   /* 0.9.0 Horde Night (a mode, not a story level): on the Block's street. Ride in to Hollis & 9th, 10 s to get ready with a shotgun
      crate in the street, then six waves that grow, each down one street (north, east, west, back up Hollis, north, east). How many are

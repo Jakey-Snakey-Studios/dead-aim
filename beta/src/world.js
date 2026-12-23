@@ -2,6 +2,7 @@
 // collision is a list of rotated boxes plus a 1 m nav grid with a flow field toward the player.
 import { initAlive } from './alive.js';
 import { FLOOR, THREE, S, TOUCH, DESK, HIFX, ARENA, rnd, clamp, PBR, tex, glowTex, load, opt, _v, _m4, CLOCK, shake, later } from './core.js';
+import { batchStill, shadowOnly, prune } from './batch.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FX, explosion, flash, carBlast } from './fx.js';
 import { snd } from './audio.js';
@@ -375,15 +376,19 @@ function bake(root, chunk = 40) {
     const g0 = o.geometry; g0.computeBoundingBox(); const c = g0.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(o.matrixWorld);
     let g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv', 'color']) { const a = g0.attributes[k]; if (!a) continue; const n = a.count, sz = a.itemSize, f = new Float32Array(n * sz);
       for (let i = 0; i < n; i++) { f[i * sz] = a.getX(i); if (sz > 1) f[i * sz + 1] = a.getY(i); if (sz > 2) f[i * sz + 2] = a.getZ(i) } g.setAttribute(k, new THREE.BufferAttribute(f, sz)) }
-    if (g0.index) g.setIndex(Array.from(g0.index.array)); g.applyMatrix4(_lm.multiplyMatrices(inv, o.matrixWorld)); if (g.index) g = g.toNonIndexed();
+    if (g0.index) g.setIndex(Array.from(g0.index.array)); g.applyMatrix4(_lm.multiplyMatrices(inv, o.matrixWorld)); if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));  /* 0.22.0 corners stay shared between triangles: about a third of the points to work out, and of the memory */
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); if (!g.attributes.normal) g.computeVertexNormals();
     const key = o.material.uuid + '|' + o.castShadow + '|' + Math.floor(c.x / chunk) + '|' + Math.floor(c.z / chunk);
     if (!groups.has(key)) groups.set(key, { m: o.material, cast: o.castShadow, gs: [] }); groups.get(key).gs.push(g); drop.push(o) });
   for (const o of drop) o.parent.remove(o);
+  prune(root);
+  /* 0.22.0 cutting the street into squares only pays for heavy materials. A light one was up to sixteen draws for a few thousand corners: now it is one or four */
+  { const tot = new Map(), n = G => G.gs.reduce((a, g) => a + g.attributes.position.count, 0), mk = k => k.split('|').slice(0, 2).join('|'); for (const [k, G] of groups) tot.set(mk(k), (tot.get(mk(k)) || 0) + n(G));
+    for (const [k, G] of [...groups]) { const [u, c, x, z] = k.split('|'), t = tot.get(mk(k)); if (t > (HIFX ? 160000 : 40000)) continue; const q = t < (HIFX ? 45000 : 12000) ? [u, c, 0, 0] : [u, c, +x < 0 ? -1 : 0, +z < 0 ? -1 : 0], nk = q.join('|'); if (nk === k) continue; groups.delete(k); const T = groups.get(nk); if (T) T.gs.push(...G.gs); else groups.set(nk, G) } }
   /* 0.14.1: one shadow shape per block instead of one per material (shadows only need the outline). It draws in the shadow pass and is empty in the picture itself */
   const sh = new Map(); for (const [key, G] of groups) { if (!G.cast || G.m.alphaTest > 0 || G.m.alphaMap || G.m.shadowSide != null) continue; const k = G.m.side + key.slice(key.indexOf('|')); if (!sh.has(k)) sh.set(k, []); sh.get(k).push(G) }
-  for (const l of sh.values()) { if (l.length < 2) continue; let n = 0; for (const G of l) for (const g of G.gs) n += g.attributes.position.count; const P = new Float32Array(n * 3); let at = 0; for (const G of l) { G.cast = false; for (const g of G.gs) { P.set(g.attributes.position.array, at); at += g.attributes.position.count * 3 } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: l[0].m.side, colorWrite: false, depthWrite: false })); mesh.name = 'shadow-shape'; mesh.castShadow = true; mesh.matrixAutoUpdate = false; mesh.userData.shadowOnly = true; mesh.raycast = () => {};
+  for (const l of sh.values()) { if (l.length < 2) continue; let n = 0; for (const G of l) for (const g of G.gs) n += g.attributes.position.count; const P = new Float32Array(n * 3), X = []; let at = 0; for (const G of l) { G.cast = false; for (const g of G.gs) { P.set(g.attributes.position.array, at); const v0 = at / 3; for (const i of g.index.array) X.push(v0 + i); at += g.attributes.position.count * 3 } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(X); g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: l[0].m.side, colorWrite: false, depthWrite: false })); mesh.name = 'shadow-shape'; mesh.castShadow = true; mesh.matrixAutoUpdate = false; mesh.userData.shadowOnly = true; mesh.raycast = () => {};
     mesh.onBeforeRender = () => { g.drawRange.count = 0 }; mesh.onBeforeShadow = () => { g.drawRange.count = Infinity }; mesh.onAfterRender = () => { g.drawRange.count = Infinity }; root.add(mesh) }
   for (const { m, cast, gs } of groups.values()) { const g = mergeGeometries(gs, false); if (!g) continue; g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; root.add(mesh) }
 }
@@ -826,6 +831,8 @@ export function useLevel(id) { if (LV.cur === id) return; const cur = LV.all[LV.
   W.dirty = true; bakeLamps(); if (TOUCH && cur) offCard(cur.root) }
 /* 0.20.0 phones: the level you left gives its models and pictures back to the graphics memory (they stay in the page and load again if you go back). All three levels used to pile up there */
 function offCard(root) { root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh || o.isBatchedMesh) o.dispatchEvent({ type: 'dispose' }); if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.isRenderTargetTexture && t.image) t.dispose() } }) }
+/* 0.22.0 the street's still pieces, joined into shared draws once their materials are final (batch.js) */
+export function joinStreet() { if (/[?&]nojoin\b/.test(location.search)) return; const L = LV.all.block.root, own = []; for (const o of L.children) if (o === STATIC) own.push(...STATIC.children); else if (!o.isLight && !o.isSprite && !o.isPoints && !o.isInstancedMesh && o.visible) own.push(o); const n = batchStill(L, own); shadowOnly(S, W.moon); console.log('still pieces joined', n) }
 export { bake, prep, boxUV, grime, boxOf, NOISE, GN, bx };
 
 

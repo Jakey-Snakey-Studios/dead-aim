@@ -15,8 +15,10 @@ let ROOT = null;
 
 /* the train: three R142-type cars (Sketchfab, CC BY; prepared by tools/blender/r142_build.py) that roll in from the east tunnel,
    stop along the platform and open their doors */
-const TZ = -1.75, FAR = 170, RUN = 7.5;
-export const TRAIN = { g: null, cars: 3, len: 18.6, gap: 0.25, leaf: 0.73, doors: [], x: FAR, stopX: 6, t: 0, state: 'away', open: 0, pts: [], doorMeshes: [],
+/* 0.22.0 (Jacob: "they aren't filing out of the doors realistically"): it stood 1.4 m from the platform with its floor a step below, so they walked out on air. The track now runs beside the platform, and
+   the car is 12% bigger: floor level with the platform, side 9 cm from the edge, and a doorway a body fits through */
+const K = 1.12, TRACK = 1.15, UP = 0.1, TZ = -1.75 + TRACK, FAR = 170, RUN = 7.5;
+export const TRAIN = { g: null, cars: 3, len: 18.6, gap: 0.25, leaf: 0.73, doors: [], x: FAR, stopX: 9, top: 2.8, side: TZ + 1.35 * K, t: 0, state: 'away', open: 0, pts: [], doorMeshes: [],
   hold: 0,
   reset() { this.hold = 0; this.state = 'away'; this.x = FAR; this.t = 0; this.open = 0; this.pts = []; if (this.g) { this.g.visible = false; this.g.position.x = FAR; this.slide(0) } },
   arrive() { if (!this.g || this.state !== 'away') return; this.state = 'in'; this.t = 0; this.g.visible = true; snd('train', { vol: 1, det: 0 }) },
@@ -30,6 +32,8 @@ export const TRAIN = { g: null, cars: 3, len: 18.6, gap: 0.25, leaf: 0.73, doors
       if (this.open >= 1 && !this.pts.length) { this.state = 'open'; this.pts = this.doors.map(dx => [this.x + dx, 1.5]) } } }
     if (this.g) this.g.position.x = this.x },
   /* near: 0.21.0 only the doors within this many metres of x along the train, the ones you can see: from all twelve they ran in from both ends of the platform, out of the picture */
+  /* places along the roof to come over: between the doors */
+  roofPts(x, near) { return this.state === 'open' ? this.pts.filter(p => Math.abs(p[0] - x) < near).map(p => [p[0] + 2.2 * K, this.side, 'roof', this.top]) : [] },
   doorPts(x = null, near = 99) { return this.state === 'open' ? x === null ? this.pts : this.pts.filter(p => Math.abs(p[0] - x) < near) : [] }
 };
 
@@ -52,7 +56,7 @@ export async function buildSubway() {
         if (/diffuser|signtxt|street/.test(n) && mt.emissive) m.userData.glow = true } });
     ROOT.add(gl.scene);
     dress(gl.scene);
-    for (const b of lay.boxes) { if (b[1] === 14 && b[2] === 0.16 || b[0] === -27.4 || b[0] === -29) continue; const x = addBox(b[0], b[1], b[2], b[3], 0, b[4], null, !!b[5]); if (b[6]) x.ramp = b[6] }
+    for (const b of lay.boxes) { if (b[1] === 14 && b[2] === 0.16 || b[0] === -27.4 || b[0] === -29 || b[0] === -23.5 || b[0] === -24.2) continue; const x = addBox(b[0], b[1], b[2], b[3], 0, b[4], null, !!b[5]); if (b[6]) x.ramp = b[6] }
     for (const [x, y, z] of lay.lamps) W.lampHeads.push(x, y, z);
     { const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(W.lampHeads, 3));
       ROOT.add(new THREE.Points(hg, new THREE.PointsMaterial({ map: glowTex, color: 0xd8e6ff, size: 0.8, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))) }
@@ -66,9 +70,12 @@ export async function buildSubway() {
 }
 
 /* 0.21.0 the station's plain parts (Jacob: "plain? untextured?", "details? fill empty space? design pass?") */
-function moveTris(o, test, fn) { const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, ix = g.index, inv = o.matrixWorld.clone().invert(), v = new THREE.Vector3(), q = new THREE.Vector3(), seen = new Set(), keep = [], N = ix ? ix.count : p.count; let cut = 0;
+function moveTris(o, test, fn) { const g = o.geometry; /* 0.22.0 packed corners can't leave the model's own bounds: two drums came out as a smear */ if (fn) for (const k of ['position', 'normal']) { const a = g.attributes[k]; if (a.array instanceof Float32Array && !a.isInterleavedBufferAttribute) continue; const f = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { f[i * 3] = a.getX(i); f[i * 3 + 1] = a.getY(i); f[i * 3 + 2] = a.getZ(i) } g.setAttribute(k, new THREE.BufferAttribute(f, 3)) }
+  const p = g.attributes.position, n = g.attributes.normal, ix = g.index, inv = o.matrixWorld.clone().invert(), v = new THREE.Vector3(), q = new THREE.Vector3(), seen = new Set(), keep = [], hit = [], N = ix ? ix.count : p.count; let cut = 0;
   for (let t = 0; t < N; t += 3) { const I = [0, 1, 2].map(k => ix ? ix.getX(t + k) : t + k), c = new THREE.Vector3(); for (const i of I) c.add(v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)); c.divideScalar(3);
-    if (!test(c)) { keep.push(...I); continue } if (!fn) { cut++; continue } keep.push(...I); for (const i of I) { if (seen.has(i)) continue; seen.add(i); v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); q.fromBufferAttribute(n, i); fn(v, q); v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z); n.setXYZ(i, q.x, q.y, q.z) } }
+    if (!test(c)) { keep.push(...I); continue } if (!fn) { cut++; continue } keep.push(...I); hit.push(...I) }
+  /* 0.22.0 choose every triangle first, then move: corners are shared, and moving as it went tore the drums in half */
+  { for (const i of hit) { if (seen.has(i)) continue; seen.add(i); v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); q.fromBufferAttribute(n, i); fn(v, q); v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z); n.setXYZ(i, q.x, q.y, q.z) } }
   if (cut) g.setIndex(keep); p.needsUpdate = true }
 function dress(scene) { scene.updateMatrixWorld(true); const mats = {};
   scene.traverse(m => { if (!m.isMesh) return; const n = m.material.name;
@@ -76,7 +83,11 @@ function dress(scene) { scene.updateMatrixWorld(true); const mats = {};
     if (n === 'brushed') moveTris(m, c => c.x > 15.6 && c.z > 13.3 && c.z < 14.7 && (c.x < 26.85 ? c.y < 1.3 : c.x < 27.4 && c.y < 1.04 && Math.abs(c.x - 27) > 0.004));
     /* the two road barriers in the passage stood across it and the horde ran over them: now each is pushed back along its wall and there is a way through */
     if (n === 'concrete_road_barrier') for (const [bx, bz, tz] of [[-27.4, 5.9, 5.42], [-29, 8.2, 8.6]]) moveTris(m, c => Math.abs(c.x - bx) < 0.75 && Math.abs(c.z - bz) < 1.3, (v, q) => { const x = v.x - bx, z = v.z - bz; v.x = bx + z; v.z = tz - x; const a = q.x; q.x = q.z; q.z = -a });
+    /* 0.22.0 the drums by the tunnel stood where they now climb up from the track: against the wall */
+    if (/barrel/i.test(n)) for (const [bx, bz, tx, tz] of [[-23.5, 2.6, -25.5, 3.75], [-24.2, 3.4, -25.5, 4.45]]) moveTris(m, c => Math.hypot(c.x - bx, c.z - bz) < 0.42, v => { v.x += tx - bx; v.z += tz - bz });
+    if (!/gravel|tile|wall|tunnel/i.test(n)) moveTris(m, c => c.y > -1.29 && c.y < -0.9 && c.z > -3.25 && c.z < -0.25, v => { v.z += TRACK; v.y += UP });
     mats[n] = m.material });
+  addBox(-25.5, 3.75, 0.3, 0.3, 0, 0.88); addBox(-25.5, 4.45, 0.3, 0.3, 0, 0.88);
   if (mats.brushed) steel(mats.brushed, { key: 'st_brushed', seam: 0.75, low: 0.3 }); if (mats.railtop) steel(mats.railtop, { key: 'st_rail', low: 0.01 });
   if (mats.band) grime(mats.band, { key: 's_band', dirt: 0.5 }); if (mats.plate) steel(mats.plate, { key: 'st_plate', tint: 1.2, rough: 0.5, metal: 0.4 }); if (mats.yellow) grime(mats.yellow, { key: 's_yellow', dirt: 0.75 });
   if (mats.glass) { const g = mats.glass; g.transparent = true; g.opacity = 0.42; g.roughness = 0.06; g.metalness = 0.1; g.color.setHex(0x3c4c50); g.depthWrite = false }
@@ -94,19 +105,28 @@ function dress(scene) { scene.updateMatrixWorld(true); const mats = {};
   /* litter: papers blown over the floor, a dropped bag or two */
   for (let k = 0; k < 46; k++) { const hall = k < 20, x = hall ? 14.8 + Math.random() * 14.4 : -25 + Math.random() * 52, z = hall ? 14.8 + Math.random() * 9.6 : 1.6 + Math.random() * 9.4, w = 0.14 + Math.random() * 0.2, m = poster(ROOT, [1, 3, 3, 4][k % 4], 0, 0, 0, 0, w, w * 1.35); m.position.set(x, 0.012 + k * 0.0004, z); m.rotation.set(-Math.PI / 2, 0, Math.random() * 6.3, 'XYZ') } }
 
+/* 0.22.0 the inner wall on the platform side sat outside its own windows, so every window was a blank cream panel. Without it you see in: lights, poles, seats, and whoever is walking to the doors */
+function openSide(q) { const p = q.attributes.position, keep = []; for (let i = 0; i < p.count; i += 3) { if (Math.min(p.getZ(i), p.getZ(i + 1), p.getZ(i + 2)) > TZ + 1.15 * K) continue; keep.push(i, i + 1, i + 2) } const g = new THREE.BufferGeometry(); for (const k of Object.keys(q.attributes)) { const a = q.attributes[k], f = new Float32Array(keep.length * a.itemSize); keep.forEach((v, j) => { for (let s = 0; s < a.itemSize; s++) f[j * a.itemSize + s] = a.getComponent(v, s) }); g.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)) } return g }
+/* the flag and car number were a smudge in the model's texture: a clean riveted plate with the number on it goes over them */
+function numbers(g) { const n = TRAIN.cars, c = document.createElement('canvas'); c.width = 256; c.height = 340 * n; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (let i = 0; i < n; i++) { const y = 340 * i; x.fillStyle = '#aab0b3'; x.fillRect(0, y, 256, 340); x.fillStyle = '#7f1d1a'; x.fillRect(0, y + 236, 256, 30); x.fillStyle = '#24282a'; x.fillRect(0, y + 270, 256, 8); x.fillStyle = '#16181a'; x.font = '700 100px "Arial Narrow", Arial, sans-serif'; x.fillText(String(5170 + i * 2), 128, y + 124); x.strokeStyle = 'rgba(20,22,24,.75)'; x.lineWidth = 5; x.strokeRect(3, y + 3, 250, 334); x.fillStyle = 'rgba(30,34,36,.8)'; for (const a of [18, 238]) for (const b of [18, 322]) { x.beginPath(); x.arc(a, y + b, 5, 0, 7); x.fill() } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = steel(new THREE.MeshStandardMaterial({ map: t }), { key: 'tnum', keep: true, local: true, low: 0.01, rough: 0.32, metal: 0.6 }), L = [];
+  for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const q = new THREE.PlaneGeometry(0.6 * K, 0.8 * K), u = q.attributes.uv; for (let k = 0; k < u.count; k++) u.setY(k, (u.getY(k) + n - 1 - i) / n); q.translate((i - (n - 1) / 2) * (TRAIN.len + TRAIN.gap) + s * 5.45 * K, 2.22 * K - 0.93, TRAIN.side + 0.016); L.push(q) }
+  const o = new THREE.Mesh(mergeGeometries(L, false), m); o.userData.dyn = true; o.receiveShadow = true; g.add(o) }
+
 /* 0.21.0 the train (Jacob: "clean up the doors and textures, sharpen them up, add shading and metal/glass"): ribbed stainless with panel joints, dark door glass that catches the platform lights, rubber edges on the doors.
    It was also drawn as 250 separate pieces; every fixed part is now one piece per material, and all the doors move as two */
-function buildTrain(tr, tj, out) { const g = new THREE.Group(); g.name = 'train'; const car = tr.scene; car.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(car), c = bb.getCenter(new THREE.Vector3()); TRAIN.len = bb.max.x - bb.min.x; const y0 = -bb.min.y - 1.3 + 0.27;
+function buildTrain(tr, tj, out) { const g = new THREE.Group(); g.name = 'train'; const car = tr.scene; car.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(car), c = bb.getCenter(new THREE.Vector3()); TRAIN.len = (bb.max.x - bb.min.x) * K; const y0 = -bb.min.y * K - 1.3 + 0.27 + UP;
   const M = {}, seen = new Set(); car.traverse(m => { if (!m.isMesh) return; for (const q of [].concat(m.material)) { if (seen.has(q)) continue; seen.add(q); M[q.name] = q; q.normalMap = null;
       if (q.name === 'Train') { q.color.setHex(0xc4cacd); steel(q, { key: 'train', local: true, seam: 2.35, ribs: [0.55, 1.0], base: -0.05, low: 0.45, rough: 0.28, metal: 0.8, keep: true }) }
       else if (q.name === 'Side_Doors') { q.color.setHex(0xd4d9db); steel(q, { key: 'doors', local: true, low: 0.3, rough: 0.24, metal: 0.8, keep: true }) }
       else if (q.name === 'poleM') steel(q, { key: 'pole', local: true, low: 0.01, rough: 0.16 })
-      else if (/glass/i.test(q.name)) { q.color.setHex(0x10181c); q.map = q.roughnessMap = q.metalnessMap = null; q.transparent = true; q.opacity = 0.58; q.roughness = 0.05; q.metalness = 0.1; q.depthWrite = false; q.userData.wet = true }
-      else { q.roughnessMap = q.metalnessMap = null; q.metalness = 0.1; q.roughness = q.name === 'seat' ? 0.4 : 0.75; if (q.name === 'ilight') { q.emissive = new THREE.Color(0xeaf4ff); q.emissiveIntensity = 1.3 } if (q.name === 'interior') { q.emissive = new THREE.Color(0x9aa4a8); q.emissiveIntensity = 0.16 } } q.needsUpdate = true } });
+      else if (/glass/i.test(q.name)) { q.color.setHex(0x10181c); q.map = q.roughnessMap = q.metalnessMap = null; q.transparent = true; q.opacity = 0.42; q.roughness = 0.05; q.metalness = 0.1; q.depthWrite = false; q.userData.wet = true }
+      else { q.roughnessMap = q.metalnessMap = null; q.metalness = 0.1; q.roughness = q.name === 'seat' ? 0.4 : 0.75; if (q.name === 'ilight') { q.emissive = new THREE.Color(0xeaf4ff); q.emissiveIntensity = 1.3 } if (q.name === 'interior') { q.color.setHex(0x6e7678); q.emissive = new THREE.Color(0x9aa4a8); q.emissiveIntensity = 0.1 } } q.needsUpdate = true } });
   const by = new Map(), v = new THREE.Vector3();
-  for (let i = 0; i < TRAIN.cars; i++) { const T = new THREE.Matrix4().makeTranslation(-c.x + (i - (TRAIN.cars - 1) / 2) * (TRAIN.len + TRAIN.gap), y0, TZ - c.z);
+  for (let i = 0; i < TRAIN.cars; i++) { const T = new THREE.Matrix4().makeTranslation(-c.x * K + (i - (TRAIN.cars - 1) / 2) * (TRAIN.len + TRAIN.gap), y0, TZ - c.z * K).multiply(new THREE.Matrix4().makeScale(K, K, K));
     car.traverse(m => { if (!m.isMesh) return; let side = 0; for (let o = m; o; o = o.parent) { const d = /^door_\d+[pf]_([lr])/.exec(o.name); if (d) { side = d[1] === 'l' ? -1 : 1; break } }
-      let q = m.geometry.clone(); for (const k of Object.keys(q.attributes)) if (!/^(position|normal|uv)$/.test(k)) q.deleteAttribute(k); if (!q.attributes.uv) q.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(q.attributes.position.count * 2), 2)); if (q.index) q = q.toNonIndexed(); q.applyMatrix4(m.matrixWorld).applyMatrix4(T); const k = m.material.uuid + side; if (!by.has(k)) by.set(k, { m: m.material, side, L: [] }); by.get(k).L.push(q) }) }
+      let q = m.geometry.clone(); for (const k of Object.keys(q.attributes)) if (!/^(position|normal|uv)$/.test(k)) q.deleteAttribute(k); if (!q.attributes.uv) q.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(q.attributes.position.count * 2), 2)); if (q.index) q = q.toNonIndexed(); q.applyMatrix4(m.matrixWorld).applyMatrix4(T); if (m.material.name === 'interior') q = openSide(q); const k = m.material.uuid + side; if (!by.has(k)) by.set(k, { m: m.material, side, L: [] }); by.get(k).L.push(q) }) }
   TRAIN.doorMeshes = []; for (const { m, side, L } of by.values()) { const q = mergeGeometries(L, false); if (!q) continue; const o = new THREE.Mesh(q, m); o.receiveShadow = true; o.castShadow = false; o.userData.dyn = true; if (m.transparent) o.renderOrder = 2; g.add(o); if (side) TRAIN.doorMeshes.push({ o, dir: side }) }
-  TRAIN.doors = []; for (let i = 0; i < TRAIN.cars; i++) for (const dx of (tj.doors || [-6.6, -2.3, 2.1, 6.5])) TRAIN.doors.push((i - (TRAIN.cars - 1) / 2) * (TRAIN.len + TRAIN.gap) + dx);
-  if (tj.leaf) TRAIN.leaf = tj.leaf; TRAIN.g = g; out.add(g); TRAIN.reset() }
+  TRAIN.doors = []; for (let i = 0; i < TRAIN.cars; i++) for (const dx of (tj.doors || [-6.6, -2.3, 2.1, 6.5])) TRAIN.doors.push((i - (TRAIN.cars - 1) / 2) * (TRAIN.len + TRAIN.gap) + dx * K);
+  TRAIN.leaf = (tj.leaf || TRAIN.leaf) * K; numbers(g); TRAIN.g = g; out.add(g); TRAIN.reset() }

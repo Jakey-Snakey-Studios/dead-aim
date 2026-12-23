@@ -1,5 +1,15 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.22.0 (Dec 23, 2026) Meltdown (Test Page, Working Name)
+Jacob: "speed next", and the notes on Review 4.
+- **Speed.** Still pieces that share a surface are joined into shared draws; anything shot, moved or burnt steps out of the join and back. 1080p on the RTX 4060, measured with nothing else on the card: Hollis Street 8.6 ms at the first stop and 9.2 ms median over a whole run (90th percentile 12.9), the diner 6.3 ms, the station 5.2 ms. The first stop was about 15.6 ms before, but another game's test may have shared the card for that older figure.
+- **The dead.** A big chest hit takes everything above the legs, in pieces, and the legs fold at once. Limp falls skip the stagger the death clips open with. Bodies melt into the ground (3 to 5 s after they die) instead of blinking out.
+- **Ways in.** They crawl through the diner windows and the kitchen hatch, haul themselves up off the tracks, and cross the train roof. One body to a door or a place at a time. A hit no longer breaks a fence jump halfway.
+- **Fences** break: rounds leave splintered holes, boards snap and fly.
+- **Dead End.** The open side is walled in, with two footbridges, cables, pipes, washing, bins and crates.
+- **Train.** Bigger, against the platform, floor level with it, windows you can see into, a clean number plate.
+- **Fixed on the way.** A burst head on the cop took the whole chest and painted the legs red: each part of that model is packed to its own scale, and wounds are now measured on one. Two station drums were smeared by the move that put them against the wall.
+
 ## 0.21.1 (Dec 23, 2026) Clear View (Test Page)
 Found in the Review 4 clips. A shot-down lamp post never falls across what you look at from a stop. The Marauder's name and health bar moved to the bottom of the screen, off its head. The plain green drums are scanned steel bins. The diner kitchen has steel counters. A second lamp lights the corner the dead-end horde comes round, and they start closer to it.
 

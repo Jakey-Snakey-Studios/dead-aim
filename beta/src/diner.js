@@ -4,6 +4,7 @@
 // then the back alley (z -3..2) running west to a tall board fence at x -31. Yards behind fences open off the alley's north side.
 import { THREE, S, PBR, opt, HOLD, glowTex, rnd } from './core.js';
 import { W, addBox, levelBuild, regLevel, bake, boxUV, grime, lintel } from './world.js';
+import { breakFence } from './fence.js';
 import { steel, poster } from './detail.js';
 import { unifyWorld } from './cast.js';
 
@@ -42,7 +43,7 @@ function wall(axis, c, a, b, holes, matA, matB, kA = 0.5, kB = 0.5, h = H) {
     for (const [side, mat, k] of [[-1, matA, kA], [1, matB, kB]]) { const t0 = side < 0 ? c - WT / 2 : c, t1 = side < 0 ? c : c + WT / 2;
       if (axis === 'x') slab(u0, u1, y0, y1, t0, t1, mat, k); else slab(t0, t1, y0, y1, u0, u1, mat, k) } };
   const box = (u0, u1, hh, climb) => { if (u1 - u0 < 0.01) return; const m = (u0 + u1) / 2, hl = (u1 - u0) / 2;
-    if (axis === 'x') addBox(m, c, hl, WT / 2 + 0.05, 0, hh, null, climb); else addBox(c, m, WT / 2 + 0.05, hl, 0, hh, null, climb) };
+    if (axis === 'x') addBox(m, c, hl, WT / 2 + 0.05, 0, hh, null, climb).thru = climb; else addBox(c, m, WT / 2 + 0.05, hl, 0, hh, null, climb).thru = climb };  /* 0.22.0 thru: they crawl in through it */
   let u = a; for (const [u0, u1, y0, y1, kind] of holes.slice().sort((p, q) => p[0] - q[0])) {
     seg(u, u0, 0, h); box(u, u0, h, false);
     seg(u0, u1, 0, y0); seg(u0, u1, y1, h);
@@ -55,10 +56,9 @@ function floor(x0, x1, z0, z1, mat, y = 0.005) { const g = new THREE.PlaneGeomet
 /* a solid block of building (brick outside, no inside) that also stops zombies and bullets */
 function block(x0, x1, z0, z1, h, mat) { slab(x0, x1, 0, h, z0, z1, mat, 0.5); addBox((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, 0, h) }
 /* a run of board fence along x (at z) or z (at x): zombies climb it, it hides them. 0.19.0 thin: a round punches through the boards */
-function fence(axis, c, a, b, h = 2.1) { const L = b - a, n = Math.max(1, Math.round(L / 2.4)), step = L / n;
-  for (let i = 0; i < n; i++) { const m = a + step * (i + 0.5); if (axis === 'x') put('fence', m, c, Math.PI / 2, { len: step + 0.08, sy: h / 1.226 * (2.5 / (step + 0.08)), box: false, cast: true });
-    else put('fence', c, m, 0, { len: step + 0.08, sy: h / 1.226 * (2.5 / (step + 0.08)), box: false, cast: true }) }
-  (axis === 'x' ? addBox((a + b) / 2, c, L / 2, 0.12, 0, h, null, true) : addBox(c, (a + b) / 2, 0.12, L / 2, 0, h, null, true)).thin = true }
+function fence(axis, c, a, b, h = 2.1) { const L = b - a, n = Math.max(1, Math.round(L / 2.4)), step = L / n, P = [];
+  for (let i = 0; i < n; i++) { const m = a + step * (i + 0.5); P.push(put('fence', m, c, Math.PI / 2, { len: step + 0.08, sy: h / 1.226 * (2.5 / (step + 0.08)), box: false, cast: true })) }
+  const bx = addBox((a + b) / 2, c, L / 2, 0.12, 0, h, null, true); bx.thin = true; breakFence(ROOT, P.filter(Boolean), bx, h) }
 
 /* a lamp's glass (materials whose name matches re) glows */
 function glowy(w, re, col, k) { if (!w) return; w.traverse(m => { if (!m.isMesh) return; for (const mt of [].concat(m.material)) if (re.test(mt.name)) { mt.emissive = new THREE.Color(col); mt.emissiveIntensity = k; m.userData.dyn = false } }) }
@@ -177,6 +177,21 @@ export async function buildDiner() {
     for (const [x, z, r] of [[-13.2, -5.2, 0.2], [2.8, -6.6, -0.2]]) put('crate', x, z, r, { len: 0.8, box: true }); for (const [x, z] of [[-4.8, -7.6], [11.3, -4.6], [2.7, -4.4]]) { put('trashbag', x, z, rnd(0, 6), { len: 0.8, box: false }); addBox(x, z, 0.24, 0.24, 0, 0.5) }
     put('trash', 11.4, -6.8, 0, { h: 0.9, box: true }); put('aircon', -13.6, -7, Math.PI / 2, { len: 1, y: 2.6, box: false }); poster(ROOT, 4, 2.02, 1.7, -5.4, Math.PI / 2, 0.6, 0.8); poster(ROOT, 3, -4.02, 1.6, -6, -Math.PI / 2, 0.45, 0.6);
     lamp(11.4, 3.1, -6); lamp(-13.4, 3.1, -6.2); lamp(7, 3.6, -13.5); lamp(-9, 3.6, -13.5);
+    /* 0.22.0 (Jacob: "can we fill this space in? it's too open. the scenery needs to feel tighter to be scarier"): the south side was an open lot. It is a brick wall now, with one black gap in it, and
+       things hang over the alley: two footbridges between the roofs, cables, pipes and washing left out */
+    for (const [x0, x1, h] of [[-13.4, -10.15, 5.2], [-24.2, -16, 5.2], [10.15, 24, 4.6]]) { slab(x0, x1, 0, h, 2, 2.45, brickD); slab(x0 - 0.05, x1 + 0.05, h, h + 0.14, 1.92, 2.53, dark, 0.5, false); addBox((x0 + x1) / 2, 2.22, (x1 - x0) / 2, 0.23, 0, h) }
+    slab(-16, -13.4, 2.7, 5.2, 2, 2.45, brickD); lintel('diner', 'z', 2.22, -16, -13.4, 2.7, 5.2);
+    for (const [x, y] of [[-12.2, 4.1], [-25.4, 3.9]]) { slab(x - 0.8, x + 0.8, y, y + 0.16, -3.1, 2.1, dark, 0.5, true); for (const s of [-0.8, 0.76]) { slab(x + s, x + s + 0.04, y + 1.05, y + 1.1, -3.1, 2.1, dark, 0.5, false); for (let z = -2.9; z < 2.1; z += 0.62) slab(x + s, x + s + 0.04, y + 0.16, y + 1.05, z, z + 0.04, dark, 0.5, false) } }
+    { const cab = new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.7 }), line = (x0, y0, z0, x1, y1, z1, sag, r) => { const p = []; for (let i = 0; i <= 10; i++) { const k = i / 10; p.push(new V3(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k - Math.sin(k * Math.PI) * sag, z0 + (z1 - z0) * k)) } const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 14, r, 5), cab); m.castShadow = true; ROOT.add(m) };
+      for (const [x, y, s] of [[3.2, 3.9, 0.35], [-3.4, 3.7, 0.5], [-6.5, 4.3, 0.3], [-17.6, 3.6, 0.45], [-18.4, 4.0, 0.6], [-22.6, 3.8, 0.35], [-28.8, 3.7, 0.5], [-30.2, 4.2, 0.3]]) line(x, y, 2.05, x + rnd(-1.2, 1.2), y + rnd(-0.3, 0.3), -3.05, s, 0.014);
+      for (const [x0, x1, y] of [[-24, -16.1, 3.25], [-34.8, -14.2, 2.95]]) { const zz = y > 3 ? 1.9 : -2.88; line(x0, y, zz, x1, y, zz, 0, 0.06); line(x0, y + 0.2, zz, x1, y + 0.2, zz, 0, 0.035) }
+      /* washing left out, grey with rain */
+      const cloth = [0x2e2d2a, 0x33291f, 0x262b30].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1, side: THREE.DoubleSide })); for (const [x, y] of [[-22.6, 3.5], [-6.5, 4.05]]) for (let z = -1.9; z < 1; z += rnd(0.8, 1.5)) { const w = rnd(0.45, 0.7), h = rnd(0.7, 1.15), g = new THREE.PlaneGeometry(w, h, 5, 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = 0.5 - p.getY(i) / h; p.setZ(i, Math.sin(p.getX(i) * 13 + z) * 0.07 * u); p.setX(i, p.getX(i) * (1 - 0.22 * u + 0.08 * Math.sin(z * 9 + u * 5))); p.setY(i, p.getY(i) - Math.abs(p.getX(i)) * 0.12 * u) } g.computeVertexNormals(); const m = new THREE.Mesh(g, cloth[Math.random() * 3 | 0]); m.position.set(x, y - h / 2 - 0.12, z); m.rotation.y = Math.PI / 2; m.castShadow = true; ROOT.add(m) } }
+    put('dumpster', -20.6, 1.25, Math.PI, { len: 1.9, box: true }); put('stoveb', -27.4, 1.3, 0, { h: 1, box: true }); W.fires.push({ x: -27.4, z: 1.3, y: 1.05, t: 0, acc: 0, s: 0.3 });
+    for (const [x, z, r] of [[-22.7, 1.45, 0.1], [-31.6, 1.2, -0.2], [-32.4, 1.35, 0.3], [-30.4, -2.35, 0.1], [-11.2, -2.4, 0.2]]) put('crate', x, z, r, { len: 0.85, box: true }); put('crate', -31.9, 1.25, 0.5, { len: 0.75, y: 0.8, box: false });
+    for (const [x, z] of [[-17, 1.5], [-24.4, 1.6], [-12.9, 1.35], [-33.4, -2.3], [-33.9, -1.9], [13, 1.4]]) { put('trashbag', x, z, rnd(0, 6), { len: 0.8, box: false }); addBox(x, z, 0.24, 0.24, 0, 0.5) }
+    put('fireescape', -20, 1.7, 0, { h: 5.4, y: 2.7, box: false, cast: true }); put('fireescape', -29.5, -3.45, Math.PI, { h: 6, y: 2.6, box: false, cast: true }); for (const x of [-23.2, -11.6, 14]) put('aircon', x, 1.7, Math.PI, { len: 1, y: 2.2, box: false });
+    lamp(-19.6, 2.9, 1.7);
     // the east end: a garage shutter closes the alley; the west end: the tall board fence (the dead end)
     put('shutter', 23.6, -0.5, -Math.PI / 2, { len: 5, box: false }); addBox(24, -0.5, 0.4, 3, 0, 4);
     /* 0.21.0 (Jacob: "remove the fence, make the horde come out of the dark alley"): nothing across it now. The alley runs on into the dark and turns the corner at x -35; one lamp round that corner throws them forward as shapes */
