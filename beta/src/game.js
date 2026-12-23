@@ -1,7 +1,7 @@
 // Dead Aim: an on-rails zombie lightgun shooter on Major Invasion's night block (Hollis & 9th).
 // The camera rides a set route and stops for fights; you aim at the cursor (a lightgun is a mouse) and shoot.
 // Built on Major Invasion's world, zombies, horde, effects and sound; this file is the rail, the gun and the arcade layer.
-import { VMR, glowTex, THREE, $, S, R, cam, DESK, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, LOWGFX, warmGuns, buildShaders, HOLD, warmDraw } from './core.js';
+import { VMR, glowTex, THREE, $, S, R, cam, DESK, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, LOWGFX, warmGuns, buildShaders, HOLD, warmDraw, TOUCH } from './core.js';
 import { preloadMusic, loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, sparks, dust, muzzleLight, impactHit } from './fx.js';
 import { LEVELS } from './levels.js';
@@ -13,8 +13,9 @@ import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { loadProbe, finishLook, bulletHole } from './look.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Reload } from './pistol.js';
 
-export const VERSION = '0.16.0';
+export const VERSION = '0.17.0';
 export const CHANGES = [
+  ['0.17.0 New Menus And HUD', 'A new title screen with a picture of every level', 'Settings, How To Play and Credits each have their own screen', 'Your magazine shows as rounds, lives as drops of blood and grenades as a count you can read at a glance', 'Bigger text everywhere, and it grows with your screen', 'Easy and Normal are both on the title screen: shoot the one you want', 'Shoot anywhere on the Continue screen to carry on', 'Arrow keys and Enter work in every menu'],
   ['0.16.0 Gore And Reactions', 'Heads burst on a headshot: skull, jaw and face fly apart, or only the top comes off', 'Shoot off arms and legs. A zombie with a missing leg drops and crawls at you', 'Real wounds where every round lands, and blood that whips across the street and tears into ropes', 'New stagger, spin, stumble and fall animations for each part you hit', 'Zombies stand closer, bigger and side by side'],
   ['0.15.2 Steady Hands', 'Controllers: one trigger pull is one shot and the crosshair no longer jumps, even with Steam running', 'A resting or stuck controller no longer takes the aim away from the mouse', 'No more freezes in the first seconds of a level: everything is made ready behind the loading screen', 'Smoother all round, most of all in busy scenes'],
   ['0.15.1 Faster Loading', 'The first load takes about a third of the time it did', 'The title screen no longer freezes for several seconds when it first appears, and neither does your first death'],
@@ -122,7 +123,7 @@ let escT = -1e9;
 addEventListener('keydown', e => { if (!e.isTrusted) return; if (performance.now() - PADS.btnT < ECHO || padNow().btn) { e.preventDefault(); e.stopImmediatePropagation() } else padOff() }, true);
 addEventListener('keydown', e => {
   if (e.repeat) return; const k = e.key.toLowerCase();
-  if (k === 'escape' || k === 'p') { if (G.state === 'play') { escT = performance.now(); G.paused ? resume() : pause() } return }
+  if (k === 'escape' || k === 'p') { if (sheet()) return; if (G.state === 'play') { escT = performance.now(); G.paused ? resume() : pause() } return }
   if (G.state !== 'play' || G.paused) return;
   if (k === 'r') startReload(); if (k === 'g' || k === 'q') throwNade();
 });
@@ -153,7 +154,7 @@ function stepPad(rdt) {
   if (tilt) PADS.stickT = now; if (rt || held.some(Boolean)) PADS.btnT = now;
   if (tilt || held.some((h, i) => h && !PADS.prev[i])) { PADS.mv = 0; if (!PADS.on) { PADS.on = true; document.documentElement.classList.add('padxh') } }
   if (edge(9) && now - escT > ECHO) {   // Start: pause and resume (the kit leaves Start to us), or start from the title
-    if (G.state === 'play' && !G.bot) G.paused ? resume() : pause();
+    if (sheet()) ; else if (G.state === 'play' && !G.bot) G.paused ? resume() : pause();
     else if (G.state === 'title' && $('bPlay').style.display !== 'none') { unlock(); start() }
   }
   if (PADS.on && G.state === 'play' && !G.paused && !G.bot) {
@@ -167,11 +168,12 @@ function stepPad(rdt) {
   PADS.prev = held;
 }
 window.JSS_PAD = {
+  sheet: () => sheet(),
   playing: () => G.state === 'play' && !G.paused,
   start: () => {},   // stepPad() handles Start
   anyA: () => { if (G.state === 'cont') doContinue() },
   back: () => {
-    if ($('changes').classList.contains('on')) { $('changes').classList.remove('on'); return true }
+    if (sheet()) return true;
     if (G.state === 'play' && G.paused) { resume(); return true }
     return true;   // the title, continue and end screens have nothing to go back to
   }
@@ -667,6 +669,7 @@ function toTitle() { G.state = 'title'; G.paused = false; clearEnemies(); clearP
 // ---------- HUD ----------
 let hudN = 0;
 function hudAmmo() { const am = $('am'); if (GS.w === 'rifle') { am.textContent = GS.rel > 0 ? '--' : GS.mag; $('amw').classList.toggle('empty', GS.mag === 0) } else { am.textContent = GS.ammo; $('amw').classList.remove('empty') }
+  { const r = $('rds'), n = GS.w === 'rifle' ? GUN.rifle.mag : 0; if (r.children.length !== n) r.innerHTML = '<i></i>'.repeat(n); for (let i = 0; i < n; i++) r.children[i].classList.toggle('x', i < n - GS.mag || GS.rel > 0) } $('gw').classList.toggle('none', !P.frags);
   $('wn').textContent = GUN[GS.w].name; $('gn').textContent = P.frags; $('rl').classList.toggle('on', GS.w === 'rifle' && GS.mag === 0 && GS.rel <= 0) }
 function hud(force) {
   if (G.scoreDirty || force) { $('sc').textContent = G.score.toLocaleString(); G.scoreDirty = false }
@@ -749,25 +752,37 @@ function frame(now) { requestAnimationFrame(frame); if (G.manual) return; const 
 
 // ---------- title buttons and settings ----------
 function applySet() { document.documentElement.classList.toggle('lg', SET.lg); document.documentElement.classList.toggle('noxh', !SET.xh);
-  $('bLG').textContent = 'Lightgun Mode: ' + (SET.lg ? 'On' : 'Off'); $('bXH').textContent = 'Crosshair: ' + (SET.xh ? 'On' : 'Off');
+  $('bLG').textContent = SET.lg ? 'On' : 'Off'; $('bXH').textContent = SET.xh ? 'On' : 'Off';
   if (/[?&]easy\b/.test(location.search)) SET.easy = true; else if (/[?&]normal\b/.test(location.search)) SET.easy = false;
-  Object.assign(DIFF, SET.easy ? { tell: 1.5, wind: 1, grace: 1.4, hit: 1.3, inv: 2, dmg: 1 } : { tell: 1, wind: 2, grace: 0.7, hit: 1, inv: 1.2, dmg: 1 }); $('bEZ').textContent = 'Mode: ' + (SET.easy ? 'Easy' : 'Normal');
+  Object.assign(DIFF, SET.easy ? { tell: 1.5, wind: 1, grace: 1.4, hit: 1.3, inv: 2, dmg: 1 } : { tell: 1, wind: 2, grace: 0.7, hit: 1, inv: 1.2, dmg: 1 }); for (const b of $('bEZ').children) { const on = (b.dataset.ez === '1') === SET.easy; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on) }
   try { localStorage.setItem('da_easy', SET.easy ? '1' : '0'); localStorage.setItem('da_lg', SET.lg ? '1' : '0'); localStorage.setItem('da_xh', SET.xh ? '1' : '0') } catch (e) {} }
 $('bLG').onclick = () => { SET.lg = !SET.lg; SET.xh = !SET.lg; applySet() };
 $('bXH').onclick = () => { SET.xh = !SET.xh; applySet() };
-$('bEZ').onclick = () => { SET.easy = !SET.easy; applySet() };
+$('bEZ').onclick = e => { const b = e.target.closest('[data-ez]'); if (b) { SET.easy = b.dataset.ez === '1'; applySet() } };
 /* 0.12.3 Low Graphics: model textures are sized when they load, so switching saves the choice and reloads */
-$('bGFX').textContent = 'Graphics: ' + (LOWGFX ? 'Low' : 'High');
+$('bGFX').textContent = LOWGFX ? 'Low' : 'High';
 $('bGFX').onclick = () => { try { localStorage.setItem('da_gfx', LOWGFX ? 'high' : 'low') } catch (e) {} location.reload() };
 $('bPlay').onclick = () => { unlock(); start(0) };
 $('bAgain').onclick = () => start(G.runFrom || 0);
-$('lvRow').innerHTML = LEVELS.map((L, i) => `<button class="btn g" data-lv="${i}">${L.mode ? L.name : 'Level ' + (i + 1) + ' · ' + L.name}</button>`).join('');
+$('lvRow').innerHTML = LEVELS.map((L, i) => `<button class="lv" data-lv="${i}"><img src="beta/ui/lv-${L.id}.webp?v=${VERSION}" alt=""><span><small>${L.mode ? 'Survival' : 'Level ' + (i + 1)}</small>${L.name}</span></button>`).join('');
 $('lvRow').addEventListener('click', e => { const b = e.target.closest('[data-lv]'); if (b) { unlock(); start(+b.dataset.lv) } });
-$('bNext').onclick = nextLevel; $('bMenu').onclick = toTitle; $('bCont').onclick = doContinue;
+$('bNext').onclick = nextLevel; $('bMenu').onclick = toTitle; $('cont').onclick = () => { if (G.contT < 9.2) doContinue() };   /* any shot counts, after a beat so a panicked trigger can't skip the screen */
 $('pResume').onclick = resume; $('pRestart').onclick = () => { resume(); start(G.lv || 0) }; $('pQuit').onclick = toTitle;
-$('bNew').onclick = () => $('changes').classList.toggle('on');
-$('changes').innerHTML = "<h3>What's New</h3>" + CHANGES.map(c => `<h4>${c[0]}</h4><ul>${c.slice(1).map(x => `<li>${x}</li>`).join('')}</ul>`).join('') + '<button class="btn g" id="cClose">Close</button>';
-$('changes').addEventListener('click', e => { if (e.target.id === 'cClose') $('changes').classList.remove('on') });
+/* 0.17.0 sheets (Settings, How To Play, What's New, Credits) open over the title or the pause screen; Back, B or Esc closes the one on top */
+const SHEETS = ['set', 'how', 'changes', 'cred'];
+function sheet() { const id = SHEETS.find(i => $(i).classList.contains('on')); if (!id) return false; $(id).classList.remove('on'); return true }
+document.addEventListener('click', e => { const o = e.target.closest && e.target.closest('[data-open]'); if (o) { sheet(); $(o.dataset.open).classList.add('on'); const s = $(o.dataset.open).querySelector('.scroll'); if (s) s.scrollTop = 0 } else if (e.target.closest && e.target.closest('[data-back]')) sheet() });
+/* the artists whose CC BY work is in the game (full list with links: CREDITS.md) */
+const CREDITS = [['Zombies And Moves', 'Meshy; Adobe Mixamo; "Umbra Marauder Rig" by DM-913'], ['Guns And Hands', '"FPS Pistol Animations" by Cransh; "Remington 870" by tris.blend; "M249 Light Machine Gun" by AK; "RPG7" by m7md_3bdh; "Scar-H First-Person" by Jainesh Pathak; "Minigun M-134" by Nik Vega; "FPS Character Animation Pack Saps-12" by DuqueCD7; "Browning M2" by Amapsis; "Machine Gun Muzzle Flash Test Effect" by maxi.ariani'],
+  ['Cars', 'Daniel Zhabotinsky; "Generic Passenger Car Pack" and "Generic Civil Service Vehicles Pack" by Comrade1280; "Generic Town Bus" by own.guest; "Ambulance" by GRIP420; "Dodge Charger Police NYPD" by David_Holiday'],
+  ['Buildings And Street', '"Realistic Chicago Buildings" and "London, Kinnaird House" by 99.Miles; "Old Apartment Building" and "Modular Apartment Building" by jimbogies; "Buildings Front" by Zambur; "Concrete Barrier" by Myjato; "Abandoned Street Lights Pack" by sergeilihandristov; "Street Asset Pack" by vmatthew; "Dumpster" by TheMadraver; "Chain Link Fence" by Kain Hunter; "Red Brick Pile" by 3DWALKABOUT; "Debris Pack" by pranavy94'],
+  ["Rosie's Diner", '"Bar Counter American Diner" by Skapeloff; "Diner Classic Leather Bench" by blinkee; "Rusty Old Diner Table" by cansuaydin; "Diner Door" by MickChambers; "Jukebox" by I_Live; "Commercial Refrigerator" by allenbranch; "Commercial Stove" by christiangadelha1; "Commercial Deep Fryer" by JaystGames; "Old Kitchen Cabinets" by GameDevNick; "Wooden Fence" by DmitriyGDS'],
+  ['Station', '"New York City Subway Car Type-R142" by yarankepang'], ['Surfaces And Effects', 'ambientCG; Poly Haven; Kenney; Quaternius (CC0)'], ['Sound And Music', 'Sonniss GDC Bundles; FunWithSound (CC0); Holst, "Mars", United States Air Force Heritage of America Band'], ['Lettering', 'Cinzel, SIL Open Font License']];
+const lst = (h, l) => `<h4>${h}</h4><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul>`;
+$('chgB').innerHTML = CHANGES.map(c => lst(c[0], c.slice(1))).join('');
+$('credB').innerHTML = CREDITS.map(c => lst(c[0], [c[1]])).join('') + '<p style="margin-top:1.4em">Sketchfab models by the named artists are used under CC BY 4.0 (creativecommons.org/licenses/by/4.0), resized and retextured for the game.</p>';
+$('pz').onclick = () => { if (G.state === 'play' && !G.paused) pause() };
+if (TOUCH) { $('bCont').textContent = 'Tap To Continue'; $('hRel').textContent = 'Tap the edge of the screen, or just run dry.'; $('hAim').textContent = 'Tap to shoot. One tap, one shot.'; $('rlH').textContent = 'Tap The Edge Of The Screen' }
 $('ver').textContent = 'v' + VERSION; applySet();
 
 // ---------- boot ----------
@@ -791,7 +806,7 @@ $('ver').textContent = 'v' + VERSION; applySet();
   warmGuns(); warmWrecks(); warmGore(); await Promise.all([buildShaders(cam), warmHud()]);  /* 0.15.1 every shader builds side by side while the page stays alive */
   R.shadowMap.needsUpdate = true; draw(); VM2.w = false; draw(); VM2.w = VM2.on;  /* both kinds of held gun are drawn once here, so neither compiles mid-play */ warmDraw();
   unwarm(); clearFX(); clearGore(); clearPickups(); for (const [k, v] of Object.entries(VMG)) v.g.visible = k === 'rifle'; vmFlash.visible = false;
-  $('ld').style.display = 'none'; $('bPlay').style.display = 'inline-block'; $('lvRow').style.display = 'flex';
+  $('ld').style.display = 'none'; $('bPlay').style.display = 'inline-block'; $('lvRow').style.visibility = 'visible'; $('title').classList.add('in');
   preloadMusic(); setTimeout(() => lvLoad(1).then(() => lvLoad(2)).catch(e => console.warn('level preload', e)), 1500);  /* Rosie's, then the station, load in the background while the title shows */ G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
   if (SHOWCASE) start();
 })().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup · Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });

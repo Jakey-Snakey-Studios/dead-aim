@@ -1,5 +1,15 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.17.0 (Dec 23, 2026) New Menus And HUD (Test Page)
+Design pass on every screen. Same logo lettering, palette and Cinzel type. The live game is unchanged.
+- **Title.** The dripping logo is one finished picture (`beta/ui/hollis-street.webp`). Every level and Survival is a picture you shoot; Easy and Normal are both visible.
+- **HUD.** Rounds, lives as drops of blood, grenades as a count. It scales with the screen, and clears off when a menu is open.
+- **Continue.** One big number, and a shot anywhere carries on.
+- **Results.** Rank first, then the figures in two columns.
+- How To Play, Settings, What's New and Credits each have their own screen, over the title and over the pause screen.
+- Arrow keys, Enter and Esc work in every menu (`jss-menu.js`).
+- A Pause button on phones and iPads, where there was no way to pause.
+
 ## 0.16.0 (Dec 22, 2026) Gore And Reactions (Test Page)
 Jacob: "Let's push this towards a modern House of the Dead shooter. More reaction animations from hit enemies? Blow off heads on head shot?" Studied from The House of the Dead 2 Remake (2025), the House of the Dead Remake and Scarlet Dawn; measurements and links are in DESIGN.md.
 - **Heads burst.** A headshot kill splits the head into skull caps, face, jaw and back, cut from the zombie's own model, or takes only the top off. Now and then the body staggers on for a moment without it.
