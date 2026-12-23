@@ -119,3 +119,7 @@ Dead Aim reuses Major Invasion's world, characters, effects and sounds; the cred
 - Bullet hole: made in-house from an ambientCG Concrete042C photo (CC0), assets/street/bullet_hole.webp. The instanced decal idea follows mohsenheydari/three-fps BulletDecals (MIT); no code was copied.
 
 - Held pistol and gloved hands (0.15.0, test page): "FPS pistol animations" by Cransh (@ccransh), CC BY 4.0, Sketchfab: https://sketchfab.com/3d-models/fps-pistol-animations-0d7a343dcb6f401197a73c91aee93f6d (textures re-encoded as WebP). The same model as Steel Badge.
+
+## Gore And Reactions (0.16.0)
+- Flesh hits (`sfx/gore1-5.mp3`): Justsoundeffects, Melee Weapons (Sonniss GDC Game Audio Bundle, royalty free).
+- Hit, stagger and death animations (`assets/anim/zombies.bin`): Adobe Mixamo, retargeted to the studio's zombies.

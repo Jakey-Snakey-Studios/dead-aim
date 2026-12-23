@@ -1,5 +1,20 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.16.0 (Dec 22, 2026) Gore And Reactions (Test Page)
+Jacob: "Let's push this towards a modern House of the Dead shooter. More reaction animations from hit enemies? Blow off heads on head shot?" Studied from The House of the Dead 2 Remake (2025), the House of the Dead Remake and Scarlet Dawn; measurements and links are in DESIGN.md.
+- **Heads burst.** A headshot kill splits the head into skull caps, face, jaw and back, cut from the zombie's own model, or takes only the top off. Now and then the body staggers on for a moment without it.
+- **Arms and legs come off.** A lost arm spins the zombie round. A lost leg drops it, and it crawls at you.
+- **Real wounds.** Every round leaves a ragged hole in the body where it landed, with wet flesh inside.
+- **New blood.** Dark liquid thrown across the screen in sheets that tear into ropes, with a spray of drops round it. It moves entirely on the graphics card, in two draws.
+- **Reactions by body part.** 16 new motion-captured clips (Mixamo, retargeted by `tools/retarget/zombies.mjs`): stagger, spin, fold, stumble and seven ways to die.
+- **Bigger and closer.** Zombies stop 2.9 m away (runners 3.4 m), side by side, and the view is tighter, so one fills about 75% of the screen height.
+- **Full-quality zombies on PC.** The four street zombies were still the iPad models (3,200 triangles, 512 px). PC now uses the full ones: about 12,500 triangles, 1024 px textures and surface detail. Low Graphics keeps the light ones.
+- **Nobody gets stuck behind a parked car.** A zombie that makes no headway goes round by the open street.
+- **The gun torch eases down up close**, so a near zombie keeps its colour.
+- **Works on phones.** Low Graphics keeps the light models with fewer drops and pieces; the burst heads, lost limbs, wounds and reactions are all there.
+- **No freeze on the first burst head.** Loose pieces are sent to the graphics card while loading.
+- Officers, workers, runners and cops have all of this. Horde zombies swap to a full body for a headshot; the boss keeps simple hits.
+
 ## 0.15.2 (Dec 22, 2026) Steady Hands (Live)
 Jacob: "poor framerate, broken controls".
 - **One hand on the crosshair.** With Steam running, its desktop layout sends an Xbox controller out twice: as a controller, and as a mouse and keyboard. One trigger pull fired two shots, the crosshair jumped between two places, and Start could pause and unpause at once. The mouse is ignored while a stick is tilted, a press seen both ways counts once, and a mouse that really moves takes over.

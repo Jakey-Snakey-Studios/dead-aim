@@ -1,5 +1,6 @@
 // Character templates: load once, normalise height, alias clip names, give the cast one look (levelled colour, rim light).
-import { THREE, load, opt, TOUCH, clamp } from './core.js';
+import { HIFX, THREE, load, opt, TOUCH, clamp } from './core.js';
+import { dressTemplate, dressRig } from './gore.js';
 import * as SU from 'three/addons/utils/SkeletonUtils.js';
 
 export const TPL = {}; window.__TPL = TPL;
@@ -23,31 +24,40 @@ export function unifyWorld(root) { const seen = new Set(); let n = 0;
     if (m.roughness < 0.45 && !m.userData.wet) m.roughness = 0.45; if (m.metalness > 0.5 && !m.userData.metal) m.metalness = 0.5; m.normalMap = null; m.needsUpdate = true } });
   return n }
 // one look for the whole cast: levelled albedo, a little desaturation toward the night grade, a coloured rim so they read on dark ground
-function look(root, rim, boost) {
+function look(root, rim, boost, hi = false, skin = false) {
   const rc = new THREE.Color(...rim), seen = new Set(); // 0.25.0: neutral and faint (see RIM in actors.js)
   root.traverse(o => { if (!o.isMesh || !o.material || seen.has(o.material)) return; const m = o.material; seen.add(m);
     if (m.emissive) { m.emissive.setRGB(0, 0, 0); m.emissiveMap = null }
-    if (m.map && m.color) m.color.setScalar(clamp(0.34 / Math.max(0.05, texLum(m.map)), 0.7, 1.6) * boost);
-    if (m.roughness !== undefined) { m.roughnessMap = null; m.metalnessMap = null; m.metalness = 0.05; m.roughness = 0.62 }
-    m.normalMap = null;
+    if (m.map && m.color) m.color.setScalar(skin ? clamp(0.17 / Math.max(0.05, texLum(m.map)), 0.4, 0.95) : clamp(0.34 / Math.max(0.05, texLum(m.map)), 0.7, 1.6) * boost);
+    if (m.roughness !== undefined && !hi) { m.roughnessMap = null; m.metalnessMap = null; m.metalness = 0.05; m.roughness = 0.62 }
+    if (hi) { m.metalnessMap = null; m.metalness = 0.02; m.roughnessMap = null; m.roughness = 0.55; if (m.normalMap) m.normalScale.setScalar(1.25) } else m.normalMap = null;  /* 0.16.0 PC: the street zombies keep their surface detail */
     m.transparent = false; m.depthWrite = true; m.side = THREE.FrontSide;
     m.onBeforeCompile = sh => { sh.uniforms.rimC = { value: rc }; sh.uniforms.gradeC = { value: GRADE };
       sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 rimC;uniform vec3 gradeC;\nvoid main() {')
-        .replace('#include <map_fragment>', '#include <map_fragment>\n{float gl=dot(diffuseColor.rgb,vec3(0.299,0.587,0.114));diffuseColor.rgb=mix(diffuseColor.rgb,gl*gradeC,0.14);}')
+        .replace('#include <map_fragment>', '#include <map_fragment>\n{float gl=dot(diffuseColor.rgb,vec3(0.299,0.587,0.114));diffuseColor.rgb=mix(diffuseColor.rgb,gl*gradeC,0.14);' + (skin ? 'diffuseColor.rgb=max(vec3(0.),mix(vec3(gl),diffuseColor.rgb,1.4))*mix(1.,.55,smoothstep(.1,.45,gl))*vec3(1.,.98,.88);' : '') + '}')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rf=1.0-abs(dot(normalize(vViewPosition),normal));totalEmissiveRadiance+=rimC*rf*rf*rf*rf*0.6;}') };
-    m.customProgramCacheKey = () => 'cast3'; m.needsUpdate = true });
+    m.customProgramCacheKey = () => 'cast3' + (hi ? 'h' : '') + (skin ? 's' : ''); m.needsUpdate = true });
 }
 // load a model, measure it in its first pose and remember the scale for height h
 // which local axis of a bone's parent points up in the world (0 x, 1 y, 2 z)
 const _uq = new THREE.Quaternion(), _uv = new THREE.Vector3();
 function upAxis(b) { if (!b.parent) return 1; b.parent.getWorldQuaternion(_uq); _uv.set(0, 1, 0).applyQuaternion(_uq.invert()); const a = [Math.abs(_uv.x), Math.abs(_uv.y), Math.abs(_uv.z)]; return a.indexOf(Math.max(...a)) }
-export async function template(key, path, h, { rim = [0.3, 0.12, 0.08], boost = 1, optional = false, prepare = null, extra = null } = {}) {
-  const [g, ex] = await Promise.all([optional ? opt(path) : load(path), extra ? fetch(extra).then(r => r.json()) : null]); if (!g) return null;
+/* 0.16.0 the street zombies' reaction, crawl and death clips (Mixamo, put on their own skeletons by tools/retarget/zombies.mjs) */
+const GORE = new Set(['worker', 'officer', 'runner', 'cop']); let RB = null;
+async function reactClips(key) { const b = await (RB ||= fetch('assets/anim/zombies.bin').then(r => { if (!r.ok) throw new Error('zombies.bin ' + r.status); return r.arrayBuffer() }).catch(e => { console.warn('reaction clips', e); return null })); if (!b) return [];
+  const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), A = new Int16Array(b, 4 + n), R = H.rigs[key]; if (!R) return []; const nb = R.bones.length;
+  return Object.entries(R.clips).map(([name, C]) => { const t = Float32Array.from({ length: C.n }, (_, i) => i / H.fps), T = [new THREE.VectorKeyframeTrack(R.bones[0] + '.position', t, Float32Array.from({ length: C.n * 3 }, (_, i) => A[C.off + i] / 32767 * C.pk))];
+    for (let j = 0; j < nb; j++) { const v = new Float32Array(C.n * 4); for (let i = 0; i < C.n; i++) for (let q = 0; q < 4; q++) v[i * 4 + q] = A[C.off + C.n * 3 + (i * nb + j) * 4 + q] / 32767; T.push(new THREE.QuaternionKeyframeTrack(R.bones[j] + '.quaternion', t, v)) }
+    return new THREE.AnimationClip(name, (C.n - 1) / H.fps, T) }) }
+export async function template(key, path, h, { rim = [0.3, 0.12, 0.08], boost = 1, optional = false, prepare = null, extra = null, hi = null } = {}) {
+  const [g, ex, gh] = await Promise.all([optional ? opt(path) : load(path), extra ? fetch(extra).then(r => r.json()) : null, hi && HIFX ? opt(hi, true) : null]); if (!g) return null;
+  if (gh) g.scene = gh.scene;  /* 0.16.0 the full model, moved by the light one's clips (same skeleton) */
   // extra clips retargeted offline onto this rig (0.16.0: Mixamo's Pro Rifle Pack on the Meshy rifleman, tools/retarget)
   if (ex) for (const j of ex.clips) g.animations.push(THREE.AnimationClip.parse(j));
+  if (GORE.has(key)) for (const k of await reactClips(key)) g.animations.push(k);
   const scene = g.scene; if (prepare) prepare(scene);
   scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = key === 'hero' } }); // 0.17.0: every character casts the same real shadow (one shadow look for the whole cast) // 0.16.0: the horde uses the blob shadows only (half the draw calls in a big fight)
-  look(scene, rim, boost);
+  look(scene, rim, boost, !!gh, GORE.has(key)); if (GORE.has(key)) dressTemplate(key, scene);
   const clips = {}; for (const c of g.animations) { const a = ALIAS[c.name] || c.name; if (!clips[a]) clips[a] = c; clips[c.name] = c }
   const probe = SU.clone(scene); const mx = new THREE.AnimationMixer(probe); const first = clips.idle || clips.walk || clips.run || g.animations[0];
   if (first) { mx.clipAction(first).play(); mx.update(0.01) } probe.updateMatrixWorld(true);
@@ -71,7 +81,7 @@ export async function template(key, path, h, { rim = [0.3, 0.12, 0.08], boost = 
       const a = mx.clipAction(c); a.reset().play(); let lo = 1e9, hi = -1e9; const fp = new THREE.Vector3(), rp = new THREE.Vector3();
       for (let i = 0; i <= 24; i++) { mx.setTime(c.duration * i / 24); probe.updateMatrixWorld(true); foot.getWorldPosition(fp); rootB.getWorldPosition(rp); const d = fp.z - rp.z, e = fp.x - rp.x, f = Math.abs(d) > Math.abs(e) ? d : e; lo = Math.min(lo, f); hi = Math.max(hi, f) }
       a.stop(); c.userData = c.userData || {}; c.userData.speed = (hi - lo) * k / Math.max(0.05, c.duration / 2) } }
-  const t = TPL[key] = { scene, clips, k, y: -b.min.y * k, h }; return t;
+  const t = TPL[key] = { scene, clips, k, y: -b.min.y * k, h, key }; return t;
 }
 // a live character from a template
 export function rig(t) {
@@ -81,7 +91,7 @@ export function rig(t) {
   const c = { root, m, mx: Object.keys(t.clips).length ? new THREE.AnimationMixer(m) : null, acts: {}, cur: null, t };
   if (c.mx) for (const [n, clip] of Object.entries(t.clips)) c.acts[n] = c.mx.clipAction(clip);
   /* 0.8.0 own materials per animated rig (rigs are pooled, so this runs once each), so a hit can flash one body white (Dead Man's Hand bodyFlash) */
-  if (c.mx) { c.mats = []; m.traverse(o => { if (!o.isMesh || !o.material) return; o.material = Array.isArray(o.material) ? o.material.map(x => x.clone()) : o.material.clone(); for (const x of [].concat(o.material)) if (x.emissive) c.mats.push(x) }) }
+  if (c.mx) { c.mats = []; m.traverse(o => { if (!o.isMesh || !o.material) return; o.material = Array.isArray(o.material) ? o.material.map(x => x.clone()) : o.material.clone(); for (const x of [].concat(o.material)) if (x.emissive) c.mats.push(x) }); if (GORE.has(t.key)) dressRig(c) }
   return c;
 }
 export function play(c, name, { fade = 0.15, once = false, ts = 1 } = {}) {

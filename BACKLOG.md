@@ -16,6 +16,8 @@ Stage: Vertical Slice   Current version: 0.15.2
 - [ ] Shot collision: some buildings (the street-edge kit fronts, the laundromat kiosk, the distant canyon buildings) have no shot box, so rounds pass through them and leave no hole — Dec 21, 2026
 - [ ] World upgrade, still open: KTX2 textures, N8AO ambient occlusion, recorded night ambience, Kenney Road Block Kit 2.0 and Quaternius Zombie Apocalypse Kit (need a person to download) — Dec 21, 2026
 - [ ] X-Gunner lightgun check when it arrives: button map (trigger, reload, side buttons), off-screen reload, calibration screen — Dec 20, 2026
+- [ ] 0.16.0 Gore And Reactions: on the test page, waiting for Jacob's sign-off — Dec 22, 2026
+- [ ] 0.17.0 The Living Street: tight lit places, a moving camera, props that react, set entrances (plan in DESIGN.md) — Dec 22, 2026
 - [x] 0.15.0 Quick Draw is live (Jacob: "Make it live", Dec 22, 2026)
 - [ ] Jacob to pick the name for 0.15.0 (working name Quick Draw) — Dec 22, 2026
 - [x] First load takes about 20 s on a cold browser — fixed in 0.15.1 (43 s to 12 s, measured to a title that responds)

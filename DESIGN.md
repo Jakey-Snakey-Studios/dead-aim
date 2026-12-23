@@ -43,6 +43,29 @@ Jacob set the bar: "look up resident evil 2 for arcade. That's the goal here", a
 - **House of the Dead: Reawakened** (Sega, 2026 arcade VR) and **The House of the Dead 2: Remake** (2025).
 - We take the feel, not the content: our own street, people and places.
 
+## Modern House Of The Dead (Dec 22, 2026)
+Jacob: "push this towards a modern house of the dead shooter", from the newest games only, with enemy positions and target sizes noted, uncapped frame rate, and full, dynamic environments with matching assets. Claude leads the design.
+
+**Measured from footage** ([The House of the Dead 2 Remake, PC](https://www.youtube.com/watch?v=CMyxkLhIrPA), [Scarlet Dawn, direct feed](https://www.youtube.com/watch?v=SK1kE2Cjvpo)), frame by frame:
+
+| What | Reference | Here (0.16.0 target) |
+|---|---|---|
+| A zombie as it appears | whole body, about 45% of the screen height | about 45%, from 4.5 m and up |
+| A zombie as you fight it | cut at the waist or knee, 65 to 100% | 65 to 90%: marks at 2.9 m (runner 3.4 m), 44 degree view |
+| Head size in the fight | 13 to 20% of the screen height | 11 to 15% |
+| Where they stand | two or three side by side in the middle 60%, heads in the upper middle | five places, 0.3 rad either side of centre |
+| Blood | a glossy sheet about two body heights wide in 0.2 s, torn into ropes, gone by 0.7 s, thrown across the screen | the same (`burst` in gore.js) |
+| Headshot | a piece comes off and flies up; the body folds and is down in about 0.6 s | head bursts into its own pieces, or loses its top |
+| Between groups | the camera moves on as the last one falls | already so (0.15.0) |
+
+**0.17.0 The Living Street (next).** The street reads as an open, dark stage; the reference fights happen in tight, lit places with walls close by.
+- Close the view: fronts, scaffolding, awnings and stalls near the rail at each stop, from the Downtown kit we already use, so nothing far away is a black box.
+- One colour idea per stop (sodium street, police blue and red, fire orange, green neon), with haze and light shafts in it.
+- Movement everywhere: rain with ripples, steam from grates, blown paper, swinging cables and signs, flickering neon, distant lightning.
+- Things that react: bins, boxes, cones, signs, windows and lamps move or break when shot, and blasts throw the loose ones.
+- Entrances: zombies break through windows and doors, climb out of cars and drop from awnings.
+- Budget: under 6 ms a frame at 1920x1200 on the RTX (165 fps), nothing built mid-fight.
+
 ## Levels (0.6.0)
 One night on Hollis Street, five levels building to a dawn escape: The Block, Rosie's Diner And The Back Alley, The Subway Station, The Parking Garage Roof, The Last Stand At The Barricade At Dawn.
 - Each level lives in `src/levels.js` (its rail, stops and beats) and, from Level 2 on, in its own builder (`src/diner.js`). A builder makes a root group and its own world state (collision boxes, lamps, fires) through `levelBuild`, and `useLevel` swaps the live state and rebakes the lamp map.
