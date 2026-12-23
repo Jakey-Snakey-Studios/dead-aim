@@ -1,5 +1,8 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.19.1 (Dec 23, 2026) Quieter Rain (Test Page)
+Jacob: "The rain is too loud". The rain bed is at about a quarter of its old level (0.5 to 0.13, 12 dB down). Thunder is unchanged.
+
 ## 0.19.0 (Dec 23, 2026) On Foot (Test Page, Working Name)
 Jacob: "review some of the gameplay for issues, and review how the rail path moves and the character interacts with the environment". Measured frame by frame on all three levels, before and after, in a simulated phone.
 - **Turning.** The view slid a point from the old target to the new one; when the new one was behind you it passed through the camera: a one-frame spin (up to 10,600 degrees a second) and a look 19 to 36 degrees down. It is now a heading with a top speed of about 200 degrees a second.

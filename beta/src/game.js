@@ -14,8 +14,9 @@ import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { loadProbe, finishLook, bulletHole } from './look.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Reload } from './pistol.js';
 
-export const VERSION = '0.19.0';
+export const VERSION = '0.19.1';
 export const CHANGES = [
+  ['0.19.1 Quieter Rain', 'The rain sits well under the guns and the zombies now'],
   ['0.19.0 On Foot', 'The camera turns like a head: no more snapping round or looking at the floor between fights', 'You round corners in a curve, look where you are going, and arrive already facing the fight', 'Bodies on the longer walks get up as you reach them, and you stop until they are down', 'Kick cones, boxes and bags out of your way', 'Less waiting: zombies come in closer to the edge of the screen, and you turn to face one you cannot see', 'Shots go through wooden fences, and a crawler lost behind one no longer holds up the fight'],
   ['0.18.0 New Menus And HUD', 'A new title screen with a picture of every level', 'Settings, How To Play and Credits each have their own screen', 'Your magazine shows as rounds, lives as drops of blood and grenades as a count you can read at a glance', 'Bigger text everywhere, and it grows with your screen', 'Easy and Normal are both on the title screen: shoot the one you want', 'Shoot anywhere on the Continue screen to carry on', 'Arrow keys and Enter work in every menu'],
   ['0.17.0 The Living Street', 'Rain, rings on the wet road, blown paper, steam and far lightning', 'Cones, bins, drums and boxes jump and tumble when you hit them, and blasts throw them', 'New corner buildings close the street in around you', 'Recorded rain and thunder'],
