@@ -582,7 +582,7 @@ export function stepEnemies(dt, sdt) {
     e.x += (e.vx + sx * 6) * sdt; e.z += (e.vz + sz * 6) * sdt; if (!e.fly) collide(e, e.D.horde ? e.r : e.r + 0.08);
     /* 0.12.1 (Jacob, Review 1: "clipped and no good"): the crowd and the lunges pushed zombies into the camera, where the near plane
        slices their heads open. Nothing on foot comes closer than 1.2 m; every reach is 1.55 m or more, so swipes still land */
-    if (!e.fly && e.type !== 'boss') { const qx = e.x - P.x, qz = e.z - P.z, qd = Math.hypot(qx, qz); if (qd < 1.2 && qd > 1e-3) { e.x = P.x + qx / qd * 1.2; e.z = P.z + qz / qd * 1.2; const vr = (e.vx * qx + e.vz * qz) / qd; if (vr < 0) { e.vx -= vr * qx / qd; e.vz -= vr * qz / qd } } }
+    if (!e.fly) { const near = e.type === 'boss' ? 3.4 : 1.2, qx = e.x - P.x, qz = e.z - P.z, qd = Math.hypot(qx, qz); /* 0.20.1 the Marauder too: its charge used to run right through you */ if (qd < near && qd > 1e-3) { e.x = P.x + qx / qd * near; e.z = P.z + qz / qd * near; const vr = (e.vx * qx + e.vz * qz) / qd; if (vr < 0) { e.vx -= vr * qx / qd; e.vz -= vr * qz / qd } } }
     const fx = e.state === 'move' && Math.hypot(e.vx, e.vz) > 0.5 && dist > 6 ? Math.atan2(e.vx, e.vz) : Math.atan2(ux, uz);
     e.face += clamp(angDiff(e.face, fx), -9 * sdt, 9 * sdt);
     c.root.position.set(e.x, e.fly ? e.fly + Math.sin(e.t * 2 + e.wob) * 0.25 : 0, e.z); c.root.rotation.y = e.face;
@@ -630,14 +630,15 @@ const BRAIN = {
     const c = e.c;
     if (e.state === 'move') { play(c, 'walk', { ts: 1.1 });
       if (e.hp < e.max * (0.66 - e.phase * 0.33) && e.phase < 2) { e.phase++; e.state = 'roar'; e.t = 0; play(c, 'roar', { once: true }); snd('roar', { vol: 1 }); shake(0.5); HOOK.horde(e.x, e.z); return [0, 0, 0] }
-      if (e.cool <= 0) { if (dist > 5 && dist < 16 && Math.random() < 0.45) { e.state = 'cwind'; e.t = 0; e.cx = ux; e.cz = uz } else { e.state = 'throw'; e.t = 0; e.tx = P.x + P.vx * 0.9; e.tz = P.z + P.vz * 0.9; play(c, 'throw', { once: true, ts: 1.2 }) } return [0, 0, 0] }
-      return seek(e, dist, ux, uz) }
+      if ((e.bk = (e.bk || 0) - dt) > 0 && dist < 9) return [-ux, -uz, 2.6];
+      if (e.cool <= 0 && seenNow(e)) { if (dist > 5 && dist < 16 && Math.random() < 0.45) { e.state = 'cwind'; e.t = 0; e.cx = ux; e.cz = uz } else { e.state = 'throw'; e.t = 0; e.tx = P.x + P.vx * 0.9; e.tz = P.z + P.vz * 0.9; play(c, 'throw', { once: true, ts: 1.2 }) } return [0, 0, 0] }
+      return dist < 5.5 ? [0, 0, 0] : seek(e, dist, ux, uz) }
     if (e.state === 'roar') { if (e.t > clipLen(c, 'roar') * 0.9) { e.state = 'move'; e.cool = 1.5 } return [0, 0, 0] }
     if (e.state === 'throw') { const k = e.t / tellOf(e); ring(e.tx, e.tz, 4, k);
       if (e.t >= tellOf(e)) { e.state = 'move'; e.cool = e.D.cool * (e.phase ? 0.75 : 1); explosion(e.tx, e.tz, 1.1); HOOK.blast(e.tx, e.tz, 4, 32, null, false, true); FX.ichor.add(e.tx, e.tz, 3) } return [0, 0, 0] }
     if (e.state === 'cwind') { const cw = 0.95 * DIFF.tell, k = e.t / cw; for (let s = 1; s <= 7; s++) ring(e.x + e.cx * s * 2.2, e.z + e.cz * s * 2.2, 1.3, k * 0.8);
       if (e.t >= cw) { e.state = 'charge'; e.t = 0; play(c, 'run', { ts: 1.4 }) || play(c, 'walk', { ts: 2.4 }); snd('roar', { vol: 0.7, rate: 1.1 }) } return [0, 0, 0] }
-    if (e.state === 'charge') { if (Math.hypot(P.x - e.x, P.z - e.z) < 2 && !e.hitP) { e.hitP = true; hurtPlayer(e.D.dmg, e.cx, e.cz) }
+    if (e.state === 'charge') { if (Math.hypot(P.x - e.x, P.z - e.z) < 3.7 && !e.hitP) { e.hitP = true; hurtPlayer(e.D.dmg, e.cx, e.cz); e.t = 9; e.bk = 2.4 }  /* it hits, stops, and backs off down the street */
       if (e.t > 1.1) { e.state = 'move'; e.hitP = false; e.cool = e.D.cool; shake(0.3) } return [e.cx, e.cz, 13] }
   }
 };

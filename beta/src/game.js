@@ -14,8 +14,9 @@ import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { loadProbe, finishLook, bulletHole } from './look.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Reload } from './pistol.js';
 
-export const VERSION = '0.20.0';
+export const VERSION = '0.20.1';
 export const CHANGES = [
+  ['0.20.1 The Marauder Keeps Its Distance', 'The Marauder walks in from down the street instead of landing on top of you, and you turn to face it if it gets round you'],
   ['0.20.0 Out Of The Dark', 'Zombies come round corners, out of the dark and off the train. None appear in front of you', 'The crowd builds: a few at first, more and more the longer a fight runs', 'They walk round cars, drums, stools and bins instead of through them', 'Nothing you cannot see can hit you', 'New cars, trucks, a bus and fuel drums, and burnt-out wrecks that look burnt', 'Street lights have real steel and concrete surfaces', 'Phones use about a third less graphics memory by the last level'],
   ['0.19.1 Quieter Rain', 'The rain sits well under the guns and the zombies now'],
   ['0.19.0 On Foot', 'The camera turns like a head: no more snapping round or looking at the floor between fights', 'You round corners in a curve, look where you are going, and arrive already facing the fight', 'Bodies on the longer walks get up as you reach them, and you stop until they are down', 'Kick cones, boxes and bags out of your way', 'Less waiting: zombies come in closer to the edge of the screen, and you turn to face one you cannot see', 'Shots go through wooden fences, and a crawler lost behind one no longer holds up the fight'],
@@ -316,16 +317,16 @@ function stepView(dt, rdt) {
   if (VIEW.lx !== VIEW.olx || VIEW.lz !== VIEW.olz) { VIEW.yw = Math.atan2(VIEW.lx - VIEW.x, VIEW.lz - VIEW.z); VIEW.yv = 0; VIEW.pt = 0; VIEW.off = 0; VIEW.lean = 0 }  /* placed by a level start or a test */
   let want, pitch = -0.022, soft = 0.2; const half = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect);
   if (b) { if (VIEW.beat !== b) { VIEW.beat = b; VIEW.off = 0; VIEW.none = 0 }
-    const base = yawTo(b.look[0], b.look[1]); let n = 0, sum = 0, near = null, nd = 18, up = 0, face = 9, sd = 3.8, side = null;
+    const base = yawTo(b.look[0], b.look[1]); let n = 0, sum = 0, near = null, nd = 18, up = 0, face = 9, sd = 3.8, side = null, boss = false;
     for (const e of EN) { if (!e.alive || e.lie) continue; const d = Math.hypot(e.x - VIEW.x, e.z - VIEW.z); if (d > 18) continue; const y = yawTo(e.x, e.z), q = wrapA(y - VIEW.yw);
-      if (Math.abs(q) < half * 0.88) face = Math.min(face, d); else if (d < sd) { sd = d; side = y } if (Math.abs(q) < half * 0.88) { if (d < 16) { n++; sum += wrapA(y - base - VIEW.off) }
+      if (Math.abs(q) < half * 0.88) face = Math.min(face, d); else if (e.type === 'boss') { sd = -1; side = y; boss = true } else if (d < sd) { sd = d; side = y } if (Math.abs(q) < half * 0.88) { if (d < 16) { n++; sum += wrapA(y - base - VIEW.off) }
         /* one standing on a car, a sill or a bin right in front of you: look up at it (its head was over the top of the screen) */
         if (d < 5 && e.c.root) { const h = e.c.root.position.y || 0; if (h > 0.2) up = Math.max(up, Math.atan((h + 1.75 - EYE) / Math.max(1.2, d)) - cam.fov * Math.PI / 360 * 0.55) } }
       if (d < nd) { nd = d; near = y } }
     /* nobody on screen but somebody close: turn to face the nearest one */
     VIEW.none = n || near === null || b.horde ? 0 : (VIEW.none || 0) + rdt; if (VIEW.none > 0.3) { VIEW.off = wrapA(near - base); VIEW.none = 0 }
     /* 0.20.0 one at your elbow, out of the picture, and nobody as close in it: turn to that one. With nobody about at all, look back to where the wave comes from */
-    VIEW.side = side !== null && face > 3 && !b.horde ? (VIEW.side || 0) + rdt : 0; if (VIEW.side > 0.8) { VIEW.off = wrapA(side - base); VIEW.side = 0 }
+    VIEW.side = side !== null && (boss || face > 3) && !b.horde ? (VIEW.side || 0) + rdt : 0; if (VIEW.side > (boss ? 0.35 : 0.8)) { VIEW.off = wrapA(side - base); VIEW.side = 0 }
     VIEW.calm = !n && near === null && VIEW.off ? (VIEW.calm || 0) + rdt : 0; if (VIEW.calm > 0.6) { VIEW.off = 0; VIEW.calm = 0 }
     /* 0.14.0 the view leans a little toward whoever is still standing, too slowly to pull an aim off */
     VIEW.lean += ((n ? clamp(sum / n, -0.5, 0.5) * 0.22 : 0) - VIEW.lean) * (1 - Math.exp(-rdt * 1.1)); want = base + VIEW.off + VIEW.lean; pitch += clamp(up, 0, 0.3); if (VIEW.off) soft = 0.24 }
@@ -629,7 +630,9 @@ function startBeat(i) {
   { let n = Math.max(0, G.pre || 0); G.pre = 0; if (!n && !b.horde && !b.boss && !b.train && !b.from && Math.abs(wrapA(yawTo(b.look[0], b.look[1]) - VIEW.yw)) > halfW() * 1.3) n = waiting(b, 3); for (; n > 0; n--) { const j = G.q.indexOf('walker'); if (j < 0) break; G.q.splice(j, 1) } }
   /* 0.2.1: the beat's crate waits until the heavy gun in hand is spent */
   const crate = () => { if (G.state === 'end' || G.state === 'title') return; if (GS.w !== 'rifle') return later(1, crate); const a = Math.atan2(b.look[0] - VIEW.x, b.look[1] - VIEW.z) + rnd(-0.3, 0.3); dropGun(VIEW.x + Math.sin(a) * 7.5, VIEW.z + Math.cos(a) * 7.5, b.crate) }; if (b.crate) later(0.6, crate);
-  if (b.boss) later(1.2, () => { const p = spawnPoint({ look: b.look, d: [23, 25] }, 'boss') || [b.look[0], b.look[1] + 18];  /* 0.5.1: the boss enters in plain view, never behind cover */ const e = spawn('boss', p[0], p[1]); e.hp = e.max = 2800; if (e.c.gore) { e.shT = 0; e.c.gore.u.uSh.value = 0 } G.boss = e; $('boss').classList.add('on'); music('boss'); banner('The Marauder', 'Shoot The Red Ring'); shake(0.4) });
+  if (b.boss) later(1.2, () => { /* 0.20.1 the map ends about 16 m past this stop: asking for 23 m or more always failed and the fallback put it on top of you. Now: as far out as the street allows, never nearer than 10 m */
+    let p = null; for (let k = 0; k < 6 && !p; k++) { const q = spawnPoint({ look: b.look, d: [Math.max(10, 15 - k), 15] }, 'boss'); if (q && Math.hypot(q[0] - VIEW.x, q[1] - VIEW.z) > 9.5) p = q }
+    if (!p) { const a = Math.atan2(b.look[0] - VIEW.x, b.look[1] - VIEW.z); let d = 16; while (d > 10 && blocked(VIEW.x + Math.sin(a) * d, VIEW.z + Math.cos(a) * d)) d -= 0.5; p = [VIEW.x + Math.sin(a) * d, VIEW.z + Math.cos(a) * d] }  /* 0.5.1: the boss enters in plain view, never behind cover */ const e = spawn('boss', p[0], p[1]); e.hp = e.max = 2800; if (e.c.gore) { e.shT = 0; e.c.gore.u.uSh.value = 0 } G.boss = e; $('boss').classList.add('on'); music('boss'); banner('The Marauder', 'Shoot The Red Ring'); shake(0.4) });
   if (b.horde) { banner('Here They Come', 'Hold The Trigger'); snd('roar', { vol: 0.8 }) }
 }
 function startStop(ni) {

@@ -1,5 +1,8 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.20.1 (Dec 23, 2026) The Marauder Keeps Its Distance (Test Page)
+Found in the stage review clips. 0.20.0 asked for an entrance farther out than the map goes, so the Marauder landed on the player and hit from behind. It now enters 10 to 16 m down the street, in view, and the view turns to it when it leaves the picture. Its charge used to run right through you: it now stops at arm's length, hits, and backs off. It starts no attack while you can't see it.
+
 ## 0.20.0 (Dec 23, 2026) Out Of The Dark (Test Page, Working Name)
 Jacob: "it needs to feel like a naturally building swarm of zombies, coming out of areas and from around corners from the darkness", and an asset pass on vehicles, lamp posts and explosives.
 - **Where they come from.** A zombie starts only outside the picture, wholly behind something tall and wide, or far off in the dark, on a route that brings it into view within a few steps. Two to five in a row use the same corner. At the station they walk out through the carriage doors. When you have to turn for a fight, the front of the wave is already walking. Counted on the simulated phone: made in plain view, The Block 57 before and none to three now, Rosie's 14 and none, the station none (bodies lying on the road before the level fades in are not counted).
