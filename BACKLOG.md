@@ -12,14 +12,16 @@ Stage: Vertical Slice   Current version: 0.15.2
 - [ ] Level 2 (Rosie's Diner) peaks at 271 MB of graphics memory on a phone; the budget is 200 MB — Dec 22, 2026
 
 ## P2 (Jacob Asked)
-- [x] 0.17.0 UI and menu design pass on the test page — Dec 23, 2026
-- [ ] Jacob: play 0.17.0 on the test page with the light gun, then promote it. Copy `beta/` over the root the way 0.15.0 was promoted, plus `beta/ui/` and `beta/jss-menu.js`. — Dec 23, 2026
+- [x] 0.18.0 UI and menu design pass on the test page — Dec 23, 2026
+- [ ] Jacob: play 0.18.0 on the test page with the light gun, then promote it. Copy `beta/` over the root the way 0.15.0 was promoted, plus `beta/ui/` and `beta/jss-menu.js`. — Dec 23, 2026
 - [ ] World upgrade (Jacob, Dec 21, 2026): style frame of Stop 1 to Stop 2 on the test page as 0.13.0 Wet Streets; roll out street-wide and to the other levels once Jacob approves it — Dec 21, 2026
 - [ ] Shot collision: some buildings (the street-edge kit fronts, the laundromat kiosk, the distant canyon buildings) have no shot box, so rounds pass through them and leave no hole — Dec 21, 2026
 - [ ] World upgrade, still open: KTX2 textures, N8AO ambient occlusion, recorded night ambience, Kenney Road Block Kit 2.0 and Quaternius Zombie Apocalypse Kit (need a person to download) — Dec 21, 2026
 - [ ] X-Gunner lightgun check when it arrives: button map (trigger, reload, side buttons), off-screen reload, calibration screen — Dec 20, 2026
 - [ ] 0.16.0 Gore And Reactions: on the test page, waiting for Jacob's sign-off — Dec 22, 2026
-- [ ] 0.17.0 The Living Street: tight lit places, a moving camera, props that react, set entrances (plan in DESIGN.md) — Dec 22, 2026
+- [ ] 0.17.0 The Living Street, first part on the test page, waiting for Jacob's sign-off — Dec 22, 2026
+- [ ] Level 1 frame time: 9.2 ms median, target 6 ms (165 fps) — Dec 22, 2026
+- [ ] Living Street, second part: set entrances, swinging signs, flickering neon, a moving camera, the other levels — Dec 22, 2026
 - [x] 0.15.0 Quick Draw is live (Jacob: "Make it live", Dec 22, 2026)
 - [ ] Jacob to pick the name for 0.15.0 (working name Quick Draw) — Dec 22, 2026
 - [x] First load takes about 20 s on a cold browser — fixed in 0.15.1 (43 s to 12 s, measured to a title that responds)

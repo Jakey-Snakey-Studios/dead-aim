@@ -6,6 +6,7 @@ import { preloadMusic, loadSfx, snd, gunshot, heavyShot, impact, music, unlock, 
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, sparks, dust, muzzleLight, impactHit } from './fx.js';
 import { LEVELS } from './levels.js';
 import { W, LV, useLevel, lightAll, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, freeOfBld, resetBarrels, warmWrecks } from './world.js';
+import { stepAlive, resetAlive, looseAt, shootLoose, blastLoose } from './alive.js';
 import { warmGore, initGore, stepGore, clearGore } from './gore.js';
 import { strike, react, loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, rewarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS, DIFF, tellOf, hitBones, hitZone, hitReact, joltBody } from './actors.js';
 import { unifyWorld } from './cast.js';
@@ -13,9 +14,10 @@ import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { loadProbe, finishLook, bulletHole } from './look.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Reload } from './pistol.js';
 
-export const VERSION = '0.17.0';
+export const VERSION = '0.18.0';
 export const CHANGES = [
-  ['0.17.0 New Menus And HUD', 'A new title screen with a picture of every level', 'Settings, How To Play and Credits each have their own screen', 'Your magazine shows as rounds, lives as drops of blood and grenades as a count you can read at a glance', 'Bigger text everywhere, and it grows with your screen', 'Easy and Normal are both on the title screen: shoot the one you want', 'Shoot anywhere on the Continue screen to carry on', 'Arrow keys and Enter work in every menu'],
+  ['0.18.0 New Menus And HUD', 'A new title screen with a picture of every level', 'Settings, How To Play and Credits each have their own screen', 'Your magazine shows as rounds, lives as drops of blood and grenades as a count you can read at a glance', 'Bigger text everywhere, and it grows with your screen', 'Easy and Normal are both on the title screen: shoot the one you want', 'Shoot anywhere on the Continue screen to carry on', 'Arrow keys and Enter work in every menu'],
+  ['0.17.0 The Living Street', 'Rain, rings on the wet road, blown paper, steam and far lightning', 'Cones, bins, drums and boxes jump and tumble when you hit them, and blasts throw them', 'New corner buildings close the street in around you', 'Recorded rain and thunder'],
   ['0.16.0 Gore And Reactions', 'Heads burst on a headshot: skull, jaw and face fly apart, or only the top comes off', 'Shoot off arms and legs. A zombie with a missing leg drops and crawls at you', 'Real wounds where every round lands, and blood that whips across the street and tears into ropes', 'New stagger, spin, stumble and fall animations for each part you hit', 'Zombies stand closer, bigger and side by side'],
   ['0.15.2 Steady Hands', 'Controllers: one trigger pull is one shot and the crosshair no longer jumps, even with Steam running', 'A resting or stuck controller no longer takes the aim away from the mouse', 'No more freezes in the first seconds of a level: everything is made ready behind the loading screen', 'Smoother all round, most of all in busy scenes'],
   ['0.15.1 Faster Loading', 'The first load takes about a third of the time it did', 'The title screen no longer freezes for several seconds when it first appears, and neither does your first death'],
@@ -416,7 +418,9 @@ function scan(o, d, g, tracerOn) {
     for (const n of ['head', 'chest', 'gut', 'legL', 'legR']) { const bn = H[n]; if (!bn) continue; bn.getWorldPosition(_wp).sub(o); const t2 = _wp.dot(d); if (t2 < 0.3 || t2 > stopT + 0.4) continue; if (_wp.lengthSq() - t2 * t2 < 0.36 * 0.36) { zn = n; zt = t2; break } }
     if (!zn) continue; joltBody(e, zn, d.x / (hl || 1), d.z / (hl || 1)); impactHit(o.x + d.x * zt, o.y + d.y * zt, o.z + d.z * zt, zt, false, d.x / (hl || 1), d.z / (hl || 1), 0.8); impact('flesh', e.x, e.z);
     const pts = 50 * mult(); addScore(pts); if (e.jug % 2) popAt(e.x, 1.1, e.z, '+' + pts); hitAny = true; left = 0; endT = zt; break }
-  if (left > 0 && stopT < 80) {  // the round reached a surface
+  const lo = left > 0 ? looseAt(o, d, stopT + 0.3) : null;  /* 0.17.0 cones, bins, drums and boxes jump when they are hit */
+  if (lo) { shootLoose(lo.L, d, GS.w === 'shotgun' || GS.w === 'hmg' ? 1.5 : 1); sparks(o.x + d.x * lo.t, o.y + d.y * lo.t, o.z + d.z * lo.t, 4, [1, 0.8, 0.45], 5); endT = lo.t }
+  else if (left > 0 && stopT < 80) {  // the round reached a surface
     const x = o.x + d.x * stopT, y = o.y + d.y * stopT, z = o.z + d.z * stopT; endT = stopT;
     if (prop && prop.obj) { hurtProp(prop.obj, g.dmg * 0.8, false, { blast }); sparks(x, y, z, 4, [1, 0.8, 0.45], 6); impact('car', x, z); if (prop.h > 2.5) bulletHole(W, x, y, z, d.x, d.y, d.z) }  /* tall = a building front, never a car or barrel that moves */
     else if (prop) { sparks(x, y, z, 3, [0.9, 0.85, 0.7], 5); dust(x, z, -d.x, -d.z); impact('stone', x, z); bulletHole(W, x, y, z, d.x, d.y, d.z) }
@@ -491,7 +495,7 @@ function blast(x, z, r, dmg, skip = null, carChain = false, enemyFire = false) {
   let killed = 0;
   if (!enemyFire) for (const e of EN) { if (!e.alive) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < r + e.r) { const k = 1 - d / (r + e.r); damage(e, dmg * (0.35 + 0.65 * k), (e.x - x) / (d || 1), (e.z - z) / (d || 1), 3, true); if (!e.alive) killed++ } }
   const pd = Math.hypot(P.x - x, P.z - z); if (enemyFire && pd < r * 0.55) hurtPlayer((enemyFire ? dmg : dmg * 0.08) * (1 - pd / r), (P.x - x) / (pd || 1), (P.z - z) / (pd || 1));
-  blastProps(x, z, r, dmg, { blast }, skip);
+  blastProps(x, z, r, dmg, { blast }, skip); blastLoose(x, z, r);
   if (killed >= 3 && CLOCK.t > (G.scT || 0)) { shotCam(x, z, 0.5); G.scT = CLOCK.t + 4 }
 }
 
@@ -621,7 +625,7 @@ async function startLevel(li, fresh) {
   const L = LEVELS[li]; if (!L) return; const me = ++LV.n; G.lv = li;
   if (L.build && !LV.all[L.id]) { G.state = 'load'; fadeTo(1, 'Loading ' + (L.full || L.name)); await lvLoad(li); if (me !== LV.n) return }
   const wid = L.world || L.id, moved = LV.cur !== wid; useLevel(wid);  /* 0.9.0: a mode can play on another level's world */ setRoute(L); L.reset?.();
-  clearEnemies(); clearPickups(); clearFX(); clearGore(); clearLater(); if (resetBarrels) resetBarrels(); for (const n of NADES) S.remove(n.m); NADES.length = 0;
+  clearEnemies(); clearPickups(); clearFX(); clearGore(); resetAlive(); clearLater(); if (resetBarrels) resetBarrels(); for (const n of NADES) S.remove(n.m); NADES.length = 0;
   resetPlayer(ROUTE[0].p[0], ROUTE[0].p[1]); P.c.root.visible = false; P.max = P.hp = SET.easy ? 7 : 5;  /* 0.15.0 lives, as in the others */ P.frags = fresh ? 3 : Math.max(3, P.frags);
   if (fresh) Object.assign(G, { score: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, conts: 0, taken: 0, t0: CLOCK.t, runFrom: li });
   Object.assign(G, { state: 'play', chain: 0, chainT: 0, stop: -1, beat: -1, phase: 'move', s: 0, q: [], spT: 0, ambT: 3, stopTaken: 0, boss: null, paused: false, moveT0: CLOCK.t, speedK: 0, stopNode: null, scoreDirty: true, hpDirty: true,
@@ -725,7 +729,7 @@ function tick(rdt, doDraw = true) {
   else if (G.state === 'tally') { G.tallyT -= rdt; $('tC').textContent = 'Continue In ' + Math.max(0, Math.ceil(G.tallyT)); if (G.tallyT <= 0) nextLevel() }
   else if (G.state === 'ride' || G.state === 'load') {}
   else { G.speedK = 0; stepTitleCam() }
-  drawHorde(sdt); stepProps(sdt); stepWorld(sdt, VIEW.x + VIEW.tx * 10, VIEW.z + VIEW.tz * 10); stepFX(sdt); stepGore(sdt);
+  drawHorde(sdt); stepProps(sdt); stepWorld(sdt, VIEW.x + VIEW.tx * 10, VIEW.z + VIEW.tz * 10); stepFX(sdt); stepGore(sdt); stepAlive(sdt, VIEW.x, VIEW.z, EN);
   if (G.state === 'play') stepAmbience(sdt, W.fires, [-25, -25]);
   FX.blobs.begin(); for (const e of EN) if (e.alive || e.dead < 3) FX.blobs.put(e.x, e.z, e.type === 'boss' ? 3.4 : 1.2); FX.blobs.end();
   stepXH(rdt); stepLocks();

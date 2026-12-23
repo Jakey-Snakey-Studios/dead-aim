@@ -124,5 +124,8 @@ Dead Aim reuses Major Invasion's world, characters, effects and sounds; the cred
 - Flesh hits (`sfx/gore1-5.mp3`): Justsoundeffects, Melee Weapons (Sonniss GDC Game Audio Bundle, royalty free).
 - Hit, stagger and death animations (`assets/anim/zombies.bin`): Adobe Mixamo, retargeted to the studio's zombies.
 
-## Menus (0.17.0, test page)
+## The Living Street (0.17.0)
+- Rain and thunder (`sfx/ambrain.mp3`, `sfx/thunder.mp3`): Joseph Sardin, BigSoundBank (bigsoundbank.com), CC0, the same files as Scrap Dome.
+
+## Menus (0.18.0, test page)
 - Logo lettering texture: ambientCG Leaking003, CC0. Level pictures are the game's own scenes.
