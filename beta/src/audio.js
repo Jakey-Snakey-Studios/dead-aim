@@ -84,7 +84,7 @@ export function ambience(on) {
   loopOn('ambcity', 0.55); loopOn('ambhum', 0); loopOn('ambfire', 0); loopOn('ambrain', 0);
 }
 /* 0.17.0 rain on the open street only: 0 to 1 */
-export function rainBed(k) { if (BED.ambrain) BED.ambrain.g.gain.setTargetAtTime(k * 0.5, AC.currentTime, 0.4) }
+export function rainBed(k) { if (BED.ambrain) BED.ambrain.g.gain.setTargetAtTime(k * 0.13, AC.currentTime, 0.4) }
 // called every frame: hum near the crash site, fire crackle near the nearest fire, the odd wind gust
 export function stepAmbience(dt, fires, crash) {
   if (!BED.ambcity) { ambience(true); return }

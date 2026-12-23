@@ -14,8 +14,9 @@ import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { loadProbe, finishLook, bulletHole } from './look.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Reload } from './pistol.js';
 
-export const VERSION = '0.18.0';
+export const VERSION = '0.18.1';
 export const CHANGES = [
+  ['0.18.1 Quieter Rain', 'The rain sits well under the guns and the zombies now'],
   ['0.18.0 New Menus And HUD', 'A new title screen with a picture of every level', 'Settings, How To Play and Credits each have their own screen', 'Your magazine shows as rounds, lives as drops of blood and grenades as a count you can read at a glance', 'Bigger text everywhere, and it grows with your screen', 'Easy and Normal are both on the title screen: shoot the one you want', 'Shoot anywhere on the Continue screen to carry on', 'Arrow keys and Enter work in every menu'],
   ['0.17.0 The Living Street', 'Rain, rings on the wet road, blown paper, steam and far lightning', 'Cones, bins, drums and boxes jump and tumble when you hit them, and blasts throw them', 'New corner buildings close the street in around you', 'Recorded rain and thunder'],
   ['0.16.0 Gore And Reactions', 'Heads burst on a headshot: skull, jaw and face fly apart, or only the top comes off', 'Shoot off arms and legs. A zombie with a missing leg drops and crawls at you', 'Real wounds where every round lands, and blood that whips across the street and tears into ropes', 'New stagger, spin, stumble and fall animations for each part you hit', 'Zombies stand closer, bigger and side by side'],

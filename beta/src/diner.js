@@ -52,11 +52,11 @@ function floor(x0, x1, z0, z1, mat, y = 0.005) { const g = new THREE.PlaneGeomet
   const m = new THREE.Mesh(g, mat); m.receiveShadow = true; ROOT.add(m); return m }
 /* a solid block of building (brick outside, no inside) that also stops zombies and bullets */
 function block(x0, x1, z0, z1, h, mat) { slab(x0, x1, 0, h, z0, z1, mat, 0.5); addBox((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, 0, h) }
-/* a run of board fence along x (at z) or z (at x): zombies climb it, it hides them, it stops bullets */
+/* a run of board fence along x (at z) or z (at x): zombies climb it, it hides them. 0.19.0 thin: a round punches through the boards */
 function fence(axis, c, a, b, h = 2.1) { const L = b - a, n = Math.max(1, Math.round(L / 2.4)), step = L / n;
   for (let i = 0; i < n; i++) { const m = a + step * (i + 0.5); if (axis === 'x') put('fence', m, c, Math.PI / 2, { len: step + 0.08, sy: h / 1.226 * (2.5 / (step + 0.08)), box: false, cast: true });
     else put('fence', c, m, 0, { len: step + 0.08, sy: h / 1.226 * (2.5 / (step + 0.08)), box: false, cast: true }) }
-  if (axis === 'x') addBox((a + b) / 2, c, L / 2, 0.12, 0, h, null, true); else addBox(c, (a + b) / 2, 0.12, L / 2, 0, h, null, true) }
+  (axis === 'x' ? addBox((a + b) / 2, c, L / 2, 0.12, 0, h, null, true) : addBox(c, (a + b) / 2, 0.12, L / 2, 0, h, null, true)).thin = true }
 
 /* a lamp's glass (materials whose name matches re) glows */
 function glowy(w, re, col, k) { if (!w) return; w.traverse(m => { if (!m.isMesh) return; for (const mt of [].concat(m.material)) if (re.test(mt.name)) { mt.emissive = new THREE.Color(col); mt.emissiveIntensity = k; m.userData.dyn = false } }) }

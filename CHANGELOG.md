@@ -1,5 +1,22 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.19.1 (Dec 23, 2026) Quieter Rain (Test Page)
+Jacob: "The rain is too loud". The rain bed is at about a quarter of its old level (0.5 to 0.13, 12 dB down). Thunder is unchanged.
+
+## 0.19.0 (Dec 23, 2026) On Foot (Test Page, Working Name)
+Jacob: "review some of the gameplay for issues, and review how the rail path moves and the character interacts with the environment". Measured frame by frame on all three levels, before and after, in a simulated phone.
+- **Turning.** The view slid a point from the old target to the new one; when the new one was behind you it passed through the camera: a one-frame spin (up to 10,600 degrees a second) and a look 19 to 36 degrees down. It is now a heading with a top speed of about 200 degrees a second.
+- **Walking.** Corners without a stop are curves (worst kink 53 degrees, now 6). You look 4 m ahead, turn before you walk, and face the fight as you arrive.
+- **Walk zombies.** On walks over 9 m one or two bodies get up ahead of you. You slow down and stop until they are down (20 s at most).
+- **Kicked props.** Light things on your line fly ahead when you walk into them (`stepAlive`).
+- **Less dead time.** Off-screen entrances are within about 55 degrees of the view (was 72), and when nobody is on screen you turn to the nearest zombie. Bot runs: The Block 98 s to 72 to 77 s, Rosie's 163 s to 74 s, the station 79 s to 57 to 69 s (one or two runs each; the bot also aims better now, so not all of it is the game).
+- **Board fences** let rounds through, and a crawler out of sight for 2.5 s bleeds out. A crawler behind the alley fence could hold a wave for over 20 s.
+- A zombie standing on something close to you makes the view tilt up, so its head stays on screen.
+- Still missing: footsteps (no suitable recording in the library).
+
+## 0.18.1 (Dec 23, 2026) Quieter Rain (Live)
+The quieter rain from 0.19.1 on its own. The rest of 0.19 waits on the test page.
+
 ## 0.18.0 (Dec 23, 2026) New Menus And HUD (Live)
 Design pass on every screen. Same logo lettering, palette and Cinzel type. 0.16.0, 0.17.0 and 0.18.0 went live together on Dec 23, 2026.
 - **Title.** The dripping logo is one finished picture (`beta/ui/hollis-street.webp`). Every level and Survival is a picture you shoot; Easy and Normal are both visible.
