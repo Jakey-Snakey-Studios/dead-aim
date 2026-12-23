@@ -4,6 +4,7 @@
    - loose things: cones, drums, bins, boxes and tyres that jump, tumble and settle when a round or a blast hits them */
 import { THREE, S, HIFX, cam, rnd, CLOCK } from './core.js';
 import { FX } from './fx.js';
+import { addBox } from './world.js';
 import { snd, impact, rainBed } from './audio.js';
 
 const A = { on: false, u: { uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uF: { value: 0 } }, loose: [], root: null, next: 9, flash: 0, W: null };
@@ -34,11 +35,13 @@ vec3 v=ry(aR.z*6.28+uT*.6*g)*rx(1.45+up*4.*sin(uT*2.3+aR.x*9.))*(position*vec3(.
   A.vents = [[-3, 22], [5.6, 15], [-5.6, 13], [3, -22]].map(([x, z]) => ({ x, z, t: Math.random() }));
   for (const [k, x, z, ry = 0] of HIFX ? spots : spots.filter((_, i) => i % 2 === 0)) { const src = K[k], C = KIND[k === 'ph_cardboard_box_01' ? 'box' : k === 'ph_trashbag' ? 'bag' : k]; if (!src || !C) continue; const o = src.scene.clone(true), g = new THREE.Group(); o.updateMatrixWorld(true); let b = new THREE.Box3().setFromObject(o, true); const s = C.h / (b.max.y - b.min.y); o.scale.multiplyScalar(s); o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o, true); const c = b.getCenter(new THREE.Vector3());
     o.position.sub(c); g.add(o); g.traverse(m => { if (m.isMesh) { m.castShadow = HIFX; m.receiveShadow = true } }); const y0 = groundAt(x, z), hy = (b.max.y - b.min.y) / 2, hr = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2; g.position.set(x, y0 + hy, z); g.rotation.y = ry; root.add(g);
-    A.loose.push({ o: g, C, x, z, ry, y0, hy, hr, r: Math.min(hy, hr), R: Math.max(hy, hr), v: new THREE.Vector3(), w: new THREE.Vector3(), on: false, home: g.position.clone(), rest: 0 }) } }
-export function resetAlive() { for (const L of A.loose) { L.o.position.copy(L.home); L.o.rotation.set(0, L.ry, 0); L.v.set(0, 0, 0); L.w.set(0, 0, 0); L.on = false } A.next = 9 }
+    A.loose.push({ o: g, C, x, z, ry, y0, hy, hr, r: Math.min(hy, hr), R: Math.max(hy, hr), v: new THREE.Vector3(), w: new THREE.Vector3(), on: false, home: g.position.clone(), rest: 0 }); if (C.m >= 1.4) solid(A.loose[A.loose.length - 1]) } }
+/* 0.20.0 drums and bins are solid: zombies walk round them (they walked through). Knocked over, the spot opens until it comes to rest */
+function solid(L) { const b = L.box || (L.box = addBox(L.x, L.z, L.hr * 0.85, L.hr * 0.85, 0, L.C.h, null)); b.nohole = true; const p = L.o.position; if (b.on === !L.on && b.cx === p.x && b.cz === p.z) return; b.cx = p.x; b.cz = p.z; b.on = !L.on; A.W.dirty = true }
+export function resetAlive() { for (const L of A.loose) { L.o.position.copy(L.home); L.o.rotation.set(0, L.ry, 0); L.v.set(0, 0, 0); L.w.set(0, 0, 0); L.on = false; if (L.C.m >= 1.4) solid(L) } A.next = 9 }
 
 const _o = new THREE.Vector3(), _q = new THREE.Quaternion(), _a = new THREE.Vector3(), _u = new THREE.Vector3();
-const shove = (L, x, y, z, up, spin) => { L.v.x += x / Math.sqrt(L.C.m); L.v.y = Math.max(L.v.y, up / Math.sqrt(L.C.m)); L.v.z += z / Math.sqrt(L.C.m); L.w.set(z * spin + rnd(-2, 2), rnd(-4, 4), -x * spin + rnd(-2, 2)); L.on = true; L.rest = 0 };
+const shove = (L, x, y, z, up, spin) => { L.v.x += x / Math.sqrt(L.C.m); L.v.y = Math.max(L.v.y, up / Math.sqrt(L.C.m)); L.v.z += z / Math.sqrt(L.C.m); L.w.set(z * spin + rnd(-2, 2), rnd(-4, 4), -x * spin + rnd(-2, 2)); L.on = true; L.rest = 0; if (L.box) solid(L) };
 /* a round: how far along the ray the nearest loose thing is (or Infinity); hit it with shootLoose */
 export function looseAt(o, d, max) { let best = null, bt = max; if (A.on && A.root.visible) for (const L of A.loose) { _o.copy(L.o.position).sub(o); const t = _o.dot(d); if (t < 0.4 || t > bt) continue; if (_o.lengthSq() - t * t < L.R * L.R * 0.62) { bt = t; best = L } } return best ? { L: best, t: bt } : null }
 export function shootLoose(L, d, pow) { const h = Math.hypot(d.x, d.z) || 1; shove(L, d.x / h * 2.6 * pow, 0, d.z / h * 2.6 * pow, rnd(1.8, 3) * pow, 2.4); impact(L.C.s, L.o.position.x, L.o.position.z) }
@@ -60,4 +63,4 @@ export function stepAlive(dt, px, pz, EN = [], me = null) { if (!A.on) return; c
     if (p.y < low) { p.y = low; const hit = -L.v.y; if (hit > 1.1) { L.v.y = hit * 0.33; if (hit > 2) impact(L.C.s, p.x, p.z); L.w.multiplyScalar(0.6) } else L.v.y = 0; const f = Math.exp(-dt * 5); L.v.x *= f; L.v.z *= f;
       /* tip over onto the nearer of base or side */
       const want = cy > 0.8 ? Math.sign(_u.y) || 1 : 0; _a.crossVectors(_u, want ? _o.set(0, want, 0) : _o.set(_u.x, 0, _u.z).normalize()); L.w.multiplyScalar(Math.exp(-dt * 7)).addScaledVector(_a, dt * 60);
-      if (L.v.lengthSq() < 0.01 && _a.lengthSq() < 0.002) { if ((L.rest += dt) > 0.3) L.on = false } else L.rest = 0 } } }
+      if (L.v.lengthSq() < 0.01 && _a.lengthSq() < 0.002) { if ((L.rest += dt) > 0.3) { L.on = false; if (L.box) solid(L) } } else L.rest = 0 } } }

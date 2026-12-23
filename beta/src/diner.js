@@ -106,7 +106,7 @@ export async function buildDiner() {
     // the counter: four pieces in a line, stools in front, Rosie's red wall behind
     for (let i = 0; i < 4; i++) put('counter', -8 + i * 2 + 1, 12.6, 0, { len: 2, box: false, cast: true });
     addBox(-4, 12.6, 4.05, 0.5, 0, 1.15);
-    for (let i = 0; i < 7; i++) put('stool', -7.4 + i * 1.05, 13.75, rnd(0, 6), { h: 0.78, box: false });
+    for (let i = 0; i < 7; i++) put('stool', -7.4 + i * 1.05, 13.75, rnd(0, 6), { h: 0.78, box: false }); addBox(-4.25, 13.75, 3.4, 0.22, 0, 0.78);  /* 0.20.0 the row of stools is solid */
     // booths: two under the front windows, two under the west windows (bench, table, bench)
     const booth = (x, z, along) => { const r = along === 'z' ? 0 : Math.PI / 2, o = 0.95;
       put('table', x, z, r, { len: 1.2, box: 0.78 });
@@ -116,7 +116,7 @@ export async function buildDiner() {
     put('jukebox', 9.35, 12.4, -Math.PI / 2, { h: 1.6, box: 1.6, cast: true });
     put('door', 4.05, 21.1, Math.PI / 2, { h: 2.25, box: false });   /* the front door, kicked open against the wall */
     // the mess: toppled boxes and trash from the night it started
-    for (const [x, z] of [[8.4, 14.1], [-3.2, 17.6], [4.6, 11.4]]) put('trashbag', x, z, rnd(0, 6), { len: 0.7, box: false });
+    for (const [x, z] of [[8.4, 14.1], [-3.2, 17.6], [4.6, 11.4]]) { put('trashbag', x, z, rnd(0, 6), { len: 0.7, box: false }); addBox(x, z, 0.24, 0.24, 0, 0.5) }
     for (const [x, z] of [[8.9, 10.9], [8.2, 11.1]]) put('box', x, z, rnd(0, 6), { len: 0.55, box: false });
     /* hanging globe lamps (Poly Haven modern_ceiling_lamp_01): the glass glows, the baked lamp map does the lighting */
     for (const [x, z] of [[-5, 13], [-1, 13], [3.5, 13], [-6.5, 18.5], [6.5, 17.5], [0.5, 18.5]]) { glowy(put('pendant', x, z, 0, { h: 0.85, y: H - 0.85, box: false }), /glass/i, 0xffd8a0, 1.6); lamp(x, 2.75, z) }
@@ -143,7 +143,7 @@ export async function buildDiner() {
     // ---------- the side lots (where the window crowds come from) ----------
     block(-40, -24, 2, 37, 9, brickD); block(24, 40, -16, 37, 9, brickD);
     put('dumpster', -18, 3.4, 0, { len: 1.9, box: true }); put('dumpster', 18.5, 4, Math.PI, { len: 1.9, box: true });
-    for (const [x, z] of [[-14, 7], [-21, 15], [15, 11], [20, 18], [-16.5, 3.6], [17.2, 3.1]]) put('trashbag', x, z, rnd(0, 6), { len: 0.7, box: false });
+    for (const [x, z] of [[-14, 7], [-21, 15], [15, 11], [20, 18], [-16.5, 3.6], [17.2, 3.1]]) { put('trashbag', x, z, rnd(0, 6), { len: 0.7, box: false }); addBox(x, z, 0.24, 0.24, 0, 0.5) }
     put('aircon', -10.6, 8.5, -Math.PI / 2, { len: 1, y: 2.4, box: false }); put('aircon', 10.6, 6.5, Math.PI / 2, { len: 1, y: 2.4, box: false });
     lamp(-17, 4.6, 12); lamp(17, 4.6, 12);
 
@@ -166,7 +166,7 @@ export async function buildDiner() {
     // dumpsters, bins and junk along both walls (cover the zombies use)
     put('dumpster', 14.6, 1.1, Math.PI, { len: 1.9, box: true }); put('dumpster', -2.8, -2.2, 0, { len: 1.9, box: true }); put('dumpster', -19, -2.2, 0, { len: 1.9, box: true });
     put('dumpster', -26.5, 1.1, Math.PI, { len: 1.9, box: true });
-    for (const [x, z] of [[1.2, 1.4], [-12.5, 1.5], [-23.8, -2.4], [9, 1.5], [-28.6, -2.4]]) put('trashbag', x, z, rnd(0, 6), { len: 0.7, box: false });
+    for (const [x, z] of [[1.2, 1.4], [-12.5, 1.5], [-23.8, -2.4], [9, 1.5], [-28.6, -2.4]]) { put('trashbag', x, z, rnd(0, 6), { len: 0.7, box: false }); addBox(x, z, 0.24, 0.24, 0, 0.5) }
     for (const [x, z] of [[3.6, 1.35], [-15.6, 1.4]]) put('crate', x, z, rnd(-0.3, 0.3), { len: 0.8, box: true });
     for (const [x, z] of [[-6.4, 1.5], [-29.2, 1.4]]) put('pcrate', x, z, rnd(0, 6), { len: 0.6, box: 0.6 });
     put('stoveb', -15.2, -2.3, 0, { h: 1, box: true }); W.fires.push({ x: -15.2, z: -2.3, y: 1.05, t: 0, acc: 0, s: 0.3 });  /* a barrel fire in the alley */

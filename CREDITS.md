@@ -129,3 +129,8 @@ Dead Aim reuses Major Invasion's world, characters, effects and sounds; the cred
 
 ## Menus (0.18.0, test page)
 - Logo lettering texture: ambientCG Leaking003, CC0. Level pictures are the game's own scenes.
+
+## Out Of The Dark (0.20.0, test page)
+- Street cars and trucks: "Illinois '90", "Negotiator '80", "Fairheaven SW '84", "LCT 3000 '95", "Rancher '80 Lifted" and "Shvan '92 Traveller", low-poly models by Daniel Zhabotinsky (Sketchfab, CC BY 4.0). Triangles and textures reduced (assets/cars/cars.glb, built by tools/models/vehicles.mjs).
+- City bus and post van: "Generic civil service vehicles pack" by Comrade1280 (Sketchfab, CC BY 4.0), link above (assets/cars/big.glb).
+- Fuel drum: Poly Haven explosive barrel, "Barrel 01" (CC0), https://polyhaven.com (assets/cars/fuel_barrel.glb, built by tools/models/barrel.mjs).

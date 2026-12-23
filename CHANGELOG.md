@@ -1,5 +1,15 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.20.0 (Dec 23, 2026) Out Of The Dark (Test Page, Working Name)
+Jacob: "it needs to feel like a naturally building swarm of zombies, coming out of areas and from around corners from the darkness", and an asset pass on vehicles, lamp posts and explosives.
+- **Where they come from.** A zombie starts only outside the picture, wholly behind something tall and wide, or far off in the dark, on a route that brings it into view within a few steps. Two to five in a row use the same corner. At the station they walk out through the carriage doors. When you have to turn for a fight, the front of the wave is already walking. Counted on the simulated phone: made in plain view, The Block 57 before and none to three now, Rosie's 14 and none, the station none (bodies lying on the road before the level fades in are not counted).
+- **It builds.** Two or three at first, one more about every two seconds, up to eight (six on phones), in runs with a short breath between. Still only two swing at once.
+- **No unseen hits.** An attack breaks off when its zombie leaves the picture. Nobody is slid or moved in sight; a stuck one tries another way round.
+- **Solid things.** Drums, bins, stools and rubbish bags have collision, and paths keep clear of corners.
+- **Vehicles.** Six new cars and trucks, a city bus and a post van with clear glass, cabins, plates and trim. The box truck stands in for the ambulance, whose model has missing panels. Burnt wrecks are char, rust and ash.
+- **Explosives** are the Poly Haven explosive drum. **Street lights** have a galvanised steel and concrete surface.
+- **Phone memory.** The level you leave gives its models and pictures back, and a phone loads each level from the score card before it. Peak graphics memory 302 MB before, 216 MB now.
+
 ## 0.19.1 (Dec 23, 2026) Quieter Rain (Test Page)
 Jacob: "The rain is too loud". The rain bed is at about a quarter of its old level (0.5 to 0.13, 12 dB down). Thunder is unchanged.
 

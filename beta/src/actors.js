@@ -2,7 +2,7 @@
 // Every enemy has a readable tell before it hurts you: rings, laser lines, glows.
 import { THREE, S, cam, TOUCH, PHONE, rnd, clamp, angDiff, CLOCK, CAM, shake, hitStop, kick, shotCam, later, load, opt, _v, glowTex } from './core.js';
 import { TPL, template, rig, play, clipLen, bone, strideTs } from './cast.js';
-import { W, collide, rayCover, los, flowDir, hurtProp } from './world.js';
+import { W, collide, rayCover, los, flowDir, clearWalk, blocked, hurtProp } from './world.js';
 import { FX, muzzle, tracer, sparks, hitFX, dust, gibs, brass, explosion, ring, laser, flash } from './fx.js';
 import { snd, gunshot, heavyShot, impact } from './audio.js';
 import { hordeBody, nearReady } from './horde.js';
@@ -572,12 +572,14 @@ export function stepEnemies(dt, sdt) {
     if (e.type === 'boss' && Math.hypot(e.vx, e.vz) + (e.state === 'move' || e.state === 'charge' ? 1 : 0) > 0.5) { e.step = (e.step ?? 0) - sdt; if (e.step <= 0) { e.step = e.state === 'charge' ? 0.36 : 0.62; snd('bstep', { vol: 0.8, x: e.x, z: e.z, gap: 0.2 }) } }
     let mvx = 0, mvz = 0, sp = e.sp;
     const brain = BRAIN[e.type]; const r = brain(e, sdt, dist, ux, uz); if (r) { mvx = r[0]; mvz = r[1]; sp = r[2] ?? sp }
+    /* 0.20.0 the further out it is, the faster it comes: a pack closes in from the dark, then slows to a shamble near you */
+    if (e.state === 'move' && !e.crawl && dist > 9) sp *= Math.min(e.D.horde ? 1.5 : e.type === 'runner' ? 1.3 : 2.1, 1 + (dist - 9) * 0.13); if (e.hidK && e.state === 'move' && !e.crawl) sp = Math.max(sp, 4.2);  /* still behind the corner: it hurries, so the way in never stands empty */
     if (e.flinch > 0) sp *= 0.25; if ((e.hold = (e.hold || 0) - sdt) > 0) { mvx = mvz = 0 }  /* 0.16.0 a body that is reeling goes where the round sent it */
     // steer: blend toward the wanted velocity, plus separation
     let sx = 0, sz = 0; if (!e.fly) { const k0 = ((e.x + 50) / 2 | 0) * 100 + ((e.z + 50) / 2 | 0);
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const L = H.get(k0 + a * 100 + b); if (!L) continue; for (const o of L) { if (o === e) continue; const ox = e.x - o.x, oz = e.z - o.z, d = ox * ox + oz * oz, R = e.r + o.r + 0.1; if (d < R * R && d > 1e-4) { const dd = Math.sqrt(d); sx += ox / dd * (R - dd); sz += oz / dd * (R - dd) } } } }
     const k = 1 - Math.exp(-sdt * 8); e.vx += (mvx * sp - e.vx) * k; e.vz += (mvz * sp - e.vz) * k;
-    e.x += (e.vx + sx * 6) * sdt; e.z += (e.vz + sz * 6) * sdt; if (!e.fly) collide(e, e.r);
+    e.x += (e.vx + sx * 6) * sdt; e.z += (e.vz + sz * 6) * sdt; if (!e.fly) collide(e, e.D.horde ? e.r : e.r + 0.08);
     /* 0.12.1 (Jacob, Review 1: "clipped and no good"): the crowd and the lunges pushed zombies into the camera, where the near plane
        slices their heads open. Nothing on foot comes closer than 1.2 m; every reach is 1.55 m or more, so swipes still land */
     if (!e.fly && e.type !== 'boss') { const qx = e.x - P.x, qz = e.z - P.z, qd = Math.hypot(qx, qz); if (qd < 1.2 && qd > 1e-3) { e.x = P.x + qx / qd * 1.2; e.z = P.z + qz / qd * 1.2; const vr = (e.vx * qx + e.vz * qz) / qd; if (vr < 0) { e.vx -= vr * qx / qd; e.vz -= vr * qz / qd } } }
@@ -590,7 +592,7 @@ export function stepEnemies(dt, sdt) {
   }
 }
 // walk the flow field, or go straight when the path is clear and close
-function seek(e, dist, ux, uz) { if (!(CLOCK.t < e.goT) && dist < 7 && los(e.x, e.z, P.x, P.z)) { if (dist < (e.sd ?? 99) - 0.04) { e.sd = dist; e.sT = CLOCK.t } else if (CLOCK.t - e.sT > 0.6) { e.goT = CLOCK.t + 1.8; e.sd = 99 } return [ux, uz] } const f = flowDir(e.x, e.z); if (f.x || f.z) return [f.x, f.z]; return [ux, uz] }
+function seek(e, dist, ux, uz) { if (dist < 7 && clearWalk(e.x, e.z, P.x, P.z)) return [ux, uz]; const f = flowDir(e.x, e.z); if (f.x || f.z) return [f.x, f.z]; return [ux, uz] }
 const BRAIN = {
   walker(e, dt, dist, ux, uz) { return stand(e, dt, dist, ux, uz, false) },
   runner(e, dt, dist, ux, uz) { return stand(e, dt, dist, ux, uz, true) },
@@ -640,7 +642,9 @@ const BRAIN = {
   }
 };
 const _vs = new THREE.Sphere(new THREE.Vector3(), 0.01);
-const seenNow = e => { _vs.center.set(e.x, 1.2, e.z); return FRU.intersectsSphere(_vs) };
+/* 0.20.0 seen = its chest is well inside the picture. Nobody starts a swing unseen, and one that leaves the picture drops the swing it had started */
+const _vp = new THREE.Vector3(), seenNow = e => { _vp.set(e.x, e.crawl ? 0.5 : 1.25, e.z).applyMatrix4(cam.matrixWorldInverse); if (_vp.z > -0.3) return false; _vp.applyMatrix4(cam.projectionMatrix); return Math.abs(_vp.x) < 0.94 && Math.abs(_vp.y) < 1.1 };
+const lostIt = e => { if (seenNow(e)) return false; e.state = 'move'; e.t = 0; e.cool = Math.max(e.cool, 0.5); return true };
 const winding = () => { let n = 0; for (const o of EN) if (o.alive && o.state === 'wind') n++; return n };
 /* 0.15.0 street zombies fight like the other shooters' crooks: come in, take a mark a few metres out where you can see all of them, wind up
    under a closing ring, then lunge. Shoot it before the ring closes and the lunge never comes. The horde still walks right up (melee, below) */
@@ -651,7 +655,7 @@ function slotOf(e) { if (e.slot === undefined || !(CLOCK.t < e.slT)) { e.slT = C
 /* no legs left to stand on: it drags itself in and claws at you from the edge of view */
 function crawler(e, dt, dist, ux, uz) { const c = e.c; if (e.state === 'lunge' || e.state === 'wind' && e.t > 9) e.state = 'move';
   if (e.state === 'move') { const vis = seenNow(e); if (vis) e.vis = (e.vis || 0) + dt; play(c, 'crawl', { ts: dist > 4.8 || dist < 4 ? 1.5 : 0.5 }); if (dist < 5 && e.cool <= 0 && vis && winding() < DIFF.wind) { e.state = 'wind'; e.t = 0; snd('zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 0.9, gap: 0.25, max: 2 }) } return dist > 4.6 ? [ux, uz] : dist < 4.1 ? [-ux, -uz, 1.6] : [0, 0, 0]  /* nearer than this it is under the bottom edge of the view */ }
-  const T = tellOf(e) * 1.1; ring(e.x + ux * 0.3, e.z + uz * 0.3, 0.8, e.t / T); if (e.t >= T) { e.state = 'move'; e.cool = e.D.cool + 0.6; hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }) } return [0, 0, 0] }
+  if (lostIt(e)) return [0, 0, 0]; const T = tellOf(e) * 1.1; ring(e.x + ux * 0.3, e.z + uz * 0.3, 0.8, e.t / T); if (e.t >= T) { e.state = 'move'; e.cool = e.D.cool + 0.6; hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }) } return [0, 0, 0] }
 function stand(e, dt, dist, ux, uz, fast) {
   if (e.crawl) return crawler(e, dt, dist, ux, uz);
   const c = e.c, M = e.mk || (e.mk = e.D.mark + (Math.random() * 2 - 1) * 0.35);
@@ -659,11 +663,12 @@ function stand(e, dt, dist, ux, uz, fast) {
     if (see && dist < M + 0.45 && e.cool <= 0 && e.vis > DIFF.grace && winding() < DIFF.wind) { e.state = 'wind'; e.t = 0; e.sw = false; snd(fast ? 'rshriek' : 'zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 1.1, gap: 0.25, max: 2 }) }
     const back = see && dist < M - 0.9, hold = see && dist < M;
     if (c.mx && e.flinch <= 0) play(c, !hold && (fast || dist > 9 && e.key === 'cop') ? 'run' : 'walk', { ts: fast && !hold ? 1.2 : 1 });
-    if (back) return [-ux, -uz, 1.7]; if (see && dist < M + 3 && los(e.x, e.z, P.x, P.z)) { const a = slotOf(e), tx = P.x + Math.sin(a) * (M - 0.1) - e.x, tz = P.z + Math.cos(a) * (M - 0.1) - e.z, l = Math.hypot(tx, tz); if (l < 0.12) return [0, 0, 0];
-      /* 0.16.0 a parked car between it and its place: no headway for 0.6 s sends it round by the open street */ if (CLOCK.t < e.goT) { const f = flowDir(e.x, e.z); if (f.x || f.z) return [f.x, f.z, e.sp] } else if (l < (e.pl ?? 99) - 0.04) { e.pl = l; e.pt = 0 } else if ((e.pt = (e.pt || 0) + dt) > 0.6 && l > 0.5) { e.goT = CLOCK.t + 1.8; e.pl = 99; e.pt = 0; e.slot = undefined }
-      return [tx / l, tz / l, hold ? Math.min(1.6, l * 3) : e.sp] }
+    if (back) return [-ux, -uz, 1.7]; if (see && dist < M + 3) { const a = slotOf(e), gx = P.x + Math.sin(a) * (M - 0.1), gz = P.z + Math.cos(a) * (M - 0.1), tx = gx - e.x, tz = gz - e.z, l = Math.hypot(tx, tz); if (l < 0.12) return [0, 0, 0];
+      /* 0.20.0 it goes straight to its place only when the ground between is clear; otherwise round by the open street */
+      if (!blocked(gx, gz) && clearWalk(e.x, e.z, gx, gz)) return [tx / l, tz / l, hold ? Math.min(1.6, l * 3) : e.sp]; if (!hold) return seek(e, dist, ux, uz) }
     if (hold) { const s = Math.sin(e.wob + e.t * 0.8) > 0 ? 1 : -1; return [-uz * s, ux * s, 0.6] }
     return seek(e, dist, ux, uz) }
+  if ((e.state === 'wind' || e.state === 'lunge') && lostIt(e)) return [0, 0, 0];
   if (e.state === 'wind') { const T = tellOf(e); ring(e.x + ux * 0.4, e.z + uz * 0.4, 0.9, e.t / T); if (!e.sw && e.t > T - 0.35) { e.sw = true; if (c.acts.attack) play(c, 'attack', { once: true, ts: 1.4, fade: 0.08 }) }
     if (e.t >= T) { e.state = 'lunge'; e.t = 0; e.ls = Math.max(2, (dist - 1.7) / 0.3) } return [ux * 0.1, uz * 0.1] }
   if (e.state === 'lunge') { if (dist < 2.2) { hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }); e.state = 'move'; e.t = 0; e.cool = e.D.cool + rnd(0, 0.8) } else if (e.t > 0.7) { e.state = 'move'; e.cool = e.D.cool } return [ux, uz, e.ls * 1.25] }
@@ -673,7 +678,9 @@ function melee(e, dt, dist, ux, uz, fast) {
   if (e.state === 'move') { if (c.mx && e.flinch <= 0) play(c, fast || dist > 9 && e.key === 'cop' ? 'run' : 'walk', { ts: fast ? 1.2 : 1 });
     /* 0.14.0 nobody swipes from outside the screen, or before you have had time to see them */ const vis = seenNow(e); if (vis) e.vis = (e.vis || 0) + dt;
     if (dist < e.D.reach && e.cool <= 0 && vis && e.vis > DIFF.grace && winding() < DIFF.wind) { e.state = 'wind'; e.t = 0;  /* Dead Aim 0.2.0: arcade fairness, at most two swipes wind up at once, each telegraphed 0.7 to 0.9 s */ if (c.acts.attack) play(c, 'attack', { once: true, ts: 1.6, fade: 0.08 }); if (Math.random() < 0.5) snd(e.type === 'runner' ? 'rshriek' : 'zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 1.1, gap: 0.25, max: 2 }) }
+    if ((e.back = (e.back || 0) - dt) > 0) return [-ux, -uz, 2.6];  /* one pressed against you gives ground (it used to jump 7 m away) */
     return seek(e, dist, ux, uz) }
+  if (e.state === 'wind' && lostIt(e)) return [0, 0, 0];
   if (e.state === 'wind') { ring(e.x + ux * 0.9, e.z + uz * 0.9, 0.9, e.t / tellOf(e));
     if (e.t >= tellOf(e)) { e.state = 'move'; e.cool = e.D.cool; if (dist < e.D.reach + 0.3) { hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }) } e.vx += ux * (fast ? 7 : 3); e.vz += uz * (fast ? 7 : 3) } return [ux * 0.2, uz * 0.2] }
 }

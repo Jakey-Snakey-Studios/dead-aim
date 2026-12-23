@@ -9,7 +9,7 @@ Stage: Vertical Slice   Current version: 0.15.2
 ## P1 (Fix Now)
 - [x] Browser tab crash in hidden tests: most likely the shared test console closing the browser, not the game (checked Dec 22, 2026). Run long browser tests in their own console
 - [x] 0.13.3 phone and iPad memory fix: works on Jacob's phone, live. Still to check on a real iPad — Dec 22, 2026
-- [ ] Level 2 (Rosie's Diner) peaks at 271 MB of graphics memory on a phone; the budget is 200 MB — Dec 22, 2026
+- [ ] Phone graphics memory: The Block peaks at 216 MB, the budget is 200 MB (Rosie's 143 MB and the station 101 MB since 0.20.0) — Dec 23, 2026
 
 ## P2 (Jacob Asked)
 - [x] 0.18.0 UI and menu design pass on the test page — Dec 23, 2026
@@ -22,6 +22,8 @@ Stage: Vertical Slice   Current version: 0.15.2
 - [x] 0.17.0 The Living Street, first part: live with 0.18.0 — Dec 23, 2026
 - [ ] Level 1 frame time: 9.2 ms median, target 6 ms (165 fps) — Dec 22, 2026
 - [ ] 0.19.0 On Foot (working name): on the test page, waiting for Jacob's sign-off — Dec 23, 2026
+- [ ] 0.20.0 Out Of The Dark (working name): on the test page, waiting for Jacob's sign-off — Dec 23, 2026
+- [ ] Jacob's crash report (Dec 23, 2026): no crash of the laptop, browser or driver in the Windows logs. Phone memory lowered in 0.20.0; needs a check on a real phone — Dec 23, 2026
 - [ ] Footsteps: needs a real recording of boots on wet road, tile and concrete; none in the library — Dec 23, 2026
 - [ ] The Platform: about 10 s of nothing to shoot while the train pulls in; give the player something to do — Dec 23, 2026
 - [ ] Living Street, second part: set entrances, swinging signs, flickering neon, a moving camera, the other levels — Dec 22, 2026

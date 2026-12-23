@@ -35,8 +35,10 @@ function look(root, rim, boost, hi = false, skin = false) {
     m.onBeforeCompile = sh => { sh.uniforms.rimC = { value: rc }; sh.uniforms.gradeC = { value: GRADE };
       sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 rimC;uniform vec3 gradeC;\nvoid main() {')
         .replace('#include <map_fragment>', '#include <map_fragment>\n{float gl=dot(diffuseColor.rgb,vec3(0.299,0.587,0.114));diffuseColor.rgb=mix(diffuseColor.rgb,gl*gradeC,0.14);' + (skin ? 'diffuseColor.rgb=max(vec3(0.),mix(vec3(gl),diffuseColor.rgb,1.4))*mix(1.,.55,smoothstep(.1,.45,gl))*vec3(1.,.98,.88);' : '') + '}')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rf=1.0-abs(dot(normalize(vViewPosition),normal));totalEmissiveRadiance+=rimC*rf*rf*rf*rf*0.6;}') };
-    m.customProgramCacheKey = () => 'cast3' + (hi ? 'h' : '') + (skin ? 's' : ''); m.needsUpdate = true });
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rf=1.0-abs(dot(normalize(vViewPosition),normal));totalEmissiveRadiance+=rimC*rf*rf*rf*rf*0.6;}')
+        /* 0.20.0 out past the torch a body is a dark shape; its face comes up as it reaches the light */
+        .replace('#include <opaque_fragment>', 'outgoingLight*=1.-.72*smoothstep(11.,25.,length(vViewPosition));\n#include <opaque_fragment>') };
+    m.customProgramCacheKey = () => 'cast4' + (hi ? 'h' : '') + (skin ? 's' : ''); m.needsUpdate = true });
 }
 // load a model, measure it in its first pose and remember the scale for height h
 // which local axis of a bone's parent points up in the world (0 x, 1 y, 2 z)

@@ -15,13 +15,14 @@ const NOISE = `
 float gh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float gn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(gh(i),gh(i+vec3(1,0,0)),f.x),mix(gh(i+vec3(0,1,0)),gh(i+vec3(1,1,0)),f.x),f.y),mix(mix(gh(i+vec3(0,0,1)),gh(i+vec3(1,0,1)),f.x),mix(gh(i+vec3(0,1,1)),gh(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
 /* u: this body's own numbers. uW: wounds (centre in the bind pose, radius in metres); uCA, uCB: lost parts; uK: metres per bind unit */
-const uniforms = (k, loose = 0) => ({ uW: { value: Array.from({ length: NW }, () => new THREE.Vector4(0, 0, 0, 0)) }, uCA: { value: new THREE.Vector4(0, 0, 0, 0) }, uCB: { value: 0 }, uK: { value: k }, uL: { value: loose } });
+const uniforms = (k, loose = 0) => ({ uW: { value: Array.from({ length: NW }, () => new THREE.Vector4(0, 0, 0, 0)) }, uCA: { value: new THREE.Vector4(0, 0, 0, 0) }, uCB: { value: 0 }, uK: { value: k }, uL: { value: loose }, uSh: { value: 1 } });
 function patch(m, u, skinned = true) { m.side = THREE.DoubleSide; const was = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.onBeforeCompile = (sh, r) => { was.call(m, sh, r); Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aCA;attribute float aCB;uniform vec4 uCA;uniform float uCB;varying vec3 vBp;varying float vCut;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (skinned ? 'vBp=(bindMatrix*vec4(position,1.)).xyz;' : 'vBp=position;') + 'vCut=dot(aCA,uCA)+aCB*uCB;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uW[' + NW + '];uniform float uK,uL;varying vec3 vBp;varying float vCut;float gGore;' + NOISE)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uW[' + NW + '];uniform float uK,uL,uSh;varying vec3 vBp;varying float vCut;float gGore;' + NOISE)
       .replace('#include <map_fragment>', `#include <map_fragment>
+if(uSh<.999&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>uSh)discard;
 {vec3 gp=vBp*uK;float gn1=gn(gp*38.),gn2=gn(gp*95.);float gw=9.;
 for(int i=0;i<${NW};i++){if(uW[i].w>0.)gw=min(gw,distance(gp,uW[i].xyz*uK)-uW[i].w);}
 if(vCut>.001)gw=min(gw,(.5-vCut)*.32);
@@ -32,7 +33,7 @@ float gr=max(gin,1.-smoothstep(.004,.022,gw)),gs=1.-smoothstep(.015,.075+.06*gn1
 vec3 gf=mix(vec3(.03,.001,.001),vec3(.13,.009,.007),gn1*gn1*1.4);gf=mix(gf,vec3(.3,.22,.15),smoothstep(.7,.8,gn2)*.4*(1.-gin));gf*=1.-.45*gin;
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.001,.0012),gs*.88);diffuseColor.rgb=mix(diffuseColor.rgb,gf,gr);gGore=max(gr,gs*.8);}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.22,gGore);') };
-  m.customProgramCacheKey = () => key + 'gore' + (skinned ? 1 : 0); m.needsUpdate = true }
+  m.customProgramCacheKey = () => key + 'gore2' + (skinned ? 1 : 0); m.needsUpdate = true }
 
 /* once per zombie model: which part each vertex belongs to, and the loose pieces cut from its own triangles */
 const PIECES = {}, SHARE = new Map();
@@ -63,7 +64,7 @@ export function dressRig(c) { let sk = null; c.m.traverse(o => { if (o.isSkinned
   const bp = i => new THREE.Vector3().setFromMatrixPosition(sk.skeleton.boneInverses[i].clone().invert()), wp = i => sk.skeleton.bones[i].getWorldPosition(new THREE.Vector3());
   const k = wp(h).distanceTo(wp(f)) / Math.max(1e-6, bp(h).distanceTo(bp(f))), u = uniforms(k); c.gore = { u, k, i: 0, lost: {}, bones: Object.fromEntries(PK.map(p => [p, sk.skeleton.bones[find(ROOTB[p])]])) };
   c.m.traverse(o => { if (o.isMesh && o.material) for (const m of [].concat(o.material)) patch(m, u, !!o.isSkinnedMesh) }) }
-export function cleanRig(c) { const G = c.gore; if (!G) return; for (const w of G.u.uW.value) w.set(0, 0, 0, 0); G.u.uCA.value.set(0, 0, 0, 0); G.u.uCB.value = 0; for (const p in G.lost) G.bones[p] && G.bones[p].scale.setScalar(1); G.lost = {}; G.i = 0; G.half = false }
+export function cleanRig(c) { const G = c.gore; if (!G) return; for (const w of G.u.uW.value) w.set(0, 0, 0, 0); G.u.uCA.value.set(0, 0, 0, 0); G.u.uCB.value = 0; G.u.uSh.value = 1; for (const p in G.lost) G.bones[p] && G.bones[p].scale.setScalar(1); G.lost = {}; G.i = 0; G.half = false }
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 /* a hole where the round went in: x, y, z in the world as the body stands now, put back into the pose the model was built in */
