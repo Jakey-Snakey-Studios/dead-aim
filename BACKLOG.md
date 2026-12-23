@@ -21,6 +21,9 @@ Stage: Vertical Slice   Current version: 0.15.2
 - [ ] 0.16.0 Gore And Reactions: on the test page, waiting for Jacob's sign-off — Dec 22, 2026
 - [ ] 0.17.0 The Living Street, first part on the test page, waiting for Jacob's sign-off — Dec 22, 2026
 - [ ] Level 1 frame time: 9.2 ms median, target 6 ms (165 fps) — Dec 22, 2026
+- [ ] 0.19.0 On Foot (working name): on the test page, waiting for Jacob's sign-off — Dec 23, 2026
+- [ ] Footsteps: needs a real recording of boots on wet road, tile and concrete; none in the library — Dec 23, 2026
+- [ ] The Platform: about 10 s of nothing to shoot while the train pulls in; give the player something to do — Dec 23, 2026
 - [ ] Living Street, second part: set entrances, swinging signs, flickering neon, a moving camera, the other levels — Dec 22, 2026
 - [x] 0.15.0 Quick Draw is live (Jacob: "Make it live", Dec 22, 2026)
 - [ ] Jacob to pick the name for 0.15.0 (working name Quick Draw) — Dec 22, 2026

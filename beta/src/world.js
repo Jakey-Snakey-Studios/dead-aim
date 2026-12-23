@@ -739,8 +739,10 @@ export async function buildLevel() {
   initAlive(W, L1, K, [
     ['cone', 0.3, 25.8], ['cone', -1.0, 24.7], ['cone', 1.5, 27.1], ['barrel', -4.7, 25.4], ['ph_cardboard_box_01', 5.4, 26.7, 0.3], ['ph_cardboard_box_01', 5.9, 26.0, 1.1], ['trashbin', -6.7, 26.4], ['ph_trashbag', -7.2, 27.1], ['ph_trashbag', 6.7, 26.9, 2],
     ['cone', 7.4, 16.3], ['cone', 8.5, 17.5], ['ph_cardboard_box_01', 9.3, 14.6, 0.5], ['ph_cardboard_box_01', 9.9, 15.1, 1.4], ['trashbin', 7.2, 12.9], ['barrel', -3.7, 16.3], ['cone', -2.3, 15.1], ['ph_cardboard_box_01', -7.0, 15.4, 0.8], ['ph_trashbag', -7.4, 14.6],
-    ['cone', 6.2, 3.7], ['cone', 7.0, -0.6], ['barrel', 8.4, 4.6], ['cone', -6.2, 0], ['ph_cardboard_box_01', -7.2, 3.9, 0.4], ['barrel', -8.6, -1.4], ['barrel', 3.4, -5.4], ['cone', 0.2, -5.6], ['ph_trashbag', -4.2, -6.3],
-    ['cone', 18.4, 4.6], ['cone', 19.2, 1.2], ['trashbin', 20.4, 5.2], ['cone', 0.6, -16.2], ['cone', 5.0, -17.1], ['barrel', -1.2, -18.4]], gy);
+    ['cone', 6.2, 3.7], ['cone', 7.0, -0.6], ['barrel', 8.4, 4.6], ['cone', -6.2, 0], ['ph_cardboard_box_01', -7.2, 3.9, 0.4], ['barrel', -8.6, -1.4], ['barrel', 4.6, -5.4], ['cone', 0.2, -5.6], ['ph_trashbag', -4.2, -6.3],
+    ['cone', 18.4, 4.6], ['cone', 19.2, 1.2], ['trashbin', 20.4, 5.2], ['cone', 0.6, -16.2], ['cone', 5.0, -17.1], ['barrel', -1.2, -18.4],
+    /* 0.19.0 light things on your own line, to kick aside as you walk */
+    ['cone', 2.3, 22.6], ['ph_cardboard_box_01', 3.0, 24.6, 0.7], ['ph_trashbag', 0.9, 15.2, 1], ['cone', -1.0, 8.4], ['cone', 3.6, 2.5], ['ph_cardboard_box_01', 7.9, 2.4, 1.9], ['cone', 2.9, -5.6], ['ph_cardboard_box_01', 2.5, -15.6, 0.4]], gy);
   if (HIFX) await streetLook(W, L1);
   regLevel('block', L1, null, { hemi: W.hemi ? W.hemi.intensity : 0.56, moon: W.moon ? W.moon.intensity : 0.8, fog: S.fog.color.getHex(), lamp: null }); LV.cur = 'block';
   return K;

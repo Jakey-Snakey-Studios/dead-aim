@@ -14,8 +14,9 @@ import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { loadProbe, finishLook, bulletHole } from './look.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Reload } from './pistol.js';
 
-export const VERSION = '0.18.0';
+export const VERSION = '0.19.0';
 export const CHANGES = [
+  ['0.19.0 On Foot', 'The camera turns like a head: no more snapping round or looking at the floor between fights', 'You round corners in a curve, look where you are going, and arrive already facing the fight', 'Bodies on the longer walks get up as you reach them, and you stop until they are down', 'Kick cones, boxes and bags out of your way', 'Less waiting: zombies come in closer to the edge of the screen, and you turn to face one you cannot see', 'Shots go through wooden fences, and a crawler lost behind one no longer holds up the fight'],
   ['0.18.0 New Menus And HUD', 'A new title screen with a picture of every level', 'Settings, How To Play and Credits each have their own screen', 'Your magazine shows as rounds, lives as drops of blood and grenades as a count you can read at a glance', 'Bigger text everywhere, and it grows with your screen', 'Easy and Normal are both on the title screen: shoot the one you want', 'Shoot anywhere on the Continue screen to carry on', 'Arrow keys and Enter work in every menu'],
   ['0.17.0 The Living Street', 'Rain, rings on the wet road, blown paper, steam and far lightning', 'Cones, bins, drums and boxes jump and tumble when you hit them, and blasts throw them', 'New corner buildings close the street in around you', 'Recorded rain and thunder'],
   ['0.16.0 Gore And Reactions', 'Heads burst on a headshot: skull, jaw and face fly apart, or only the top comes off', 'Shoot off arms and legs. A zombie with a missing leg drops and crawls at you', 'Real wounds where every round lands, and blood that whips across the street and tears into ropes', 'New stagger, spin, stumble and fall animations for each part you hit', 'Zombies stand closer, bigger and side by side'],
@@ -61,20 +62,27 @@ export const CHANGES = [
 
 // ---------- the arcade state ----------
 export const G = { state: 'load', score: 0, chain: 0, chainT: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, conts: 0, stop: -1, beat: -1, phase: 'move',
-  s: 0, q: [], spT: 0, beatT: 0, ambT: 0, taken: 0, stopTaken: 0, contT: 0, boss: null, bot: SHOWCASE, manual: false, paused: false, t0: 0, speedK: 0, stopNode: null };
+  s: 0, q: [], spT: 0, beatT: 0, taken: 0, stopTaken: 0, contT: 0, boss: null, bot: SHOWCASE, manual: false, paused: false, t0: 0, speedK: 0, stopNode: null };
 const SET = { lg: false, xh: true, easy: false };
 try { SET.lg = localStorage.getItem('da_lg') === '1'; SET.xh = localStorage.getItem('da_xh') !== '0'; SET.easy = localStorage.getItem('da_easy') === '1' } catch (e) {}
 document.documentElement.classList.toggle('sc', SHOWCASE);
 if (SHOWCASE) document.documentElement.classList.add('sc-wait');
 
 // ---------- the route (0.6.0: one per level, see levels.js): the camera's rail. A node with a stop holds the fights (beats) ----------
-let LVL = LEVELS[0], ROUTE = [], STOPS = [], SEGL = [], ROUTE_LEN = 0;
-function setRoute(L) { LVL = L; ROUTE = L.route; STOPS = ROUTE.map((n, i) => n.stop ? i : -1).filter(i => i >= 0); SEGL.length = 0; ROUTE_LEN = 0;
-  for (let i = 0; i < ROUTE.length; i++) { ROUTE[i].s = ROUTE_LEN; if (i < ROUTE.length - 1) { const a = ROUTE[i].p, b = ROUTE[i + 1].p, l = Math.hypot(b[0] - a[0], b[1] - a[1]); SEGL.push(l); ROUTE_LEN += l } }
+let LVL = LEVELS[0], ROUTE = [], STOPS = [], ROUTE_LEN = 0;
+/* 0.19.0 a corner with no stop on it is walked as a curve (up to 2.4 m either side of the corner), so the ride never changes direction in one frame. PTS: the walked line as short pieces, each with its distance */
+const PTS = [];
+function setRoute(L) { LVL = L; ROUTE = L.route; STOPS = ROUTE.map((n, i) => n.stop ? i : -1).filter(i => i >= 0); PTS.length = 0; ROUTE_LEN = 0;
+  const add = (x, z) => { const q = PTS[PTS.length - 1]; if (q) { const l = Math.hypot(x - q.x, z - q.z); if (l < 1e-4) return; ROUTE_LEN += l } PTS.push({ x, z, s: ROUTE_LEN }) };
+  for (let i = 0; i < ROUTE.length; i++) { const n = ROUTE[i], p = n.p, a = ROUTE[i - 1], b = ROUTE[i + 1];
+    if (n.stop || !a || !b) { add(p[0], p[1]); n.s = ROUTE_LEN; continue }
+    const la = Math.hypot(p[0] - a.p[0], p[1] - a.p[1]), lb = Math.hypot(b.p[0] - p[0], b.p[1] - p[1]), c = Math.min(2.4, la * 0.48, lb * 0.48);
+    const x0 = p[0] + (a.p[0] - p[0]) * c / la, z0 = p[1] + (a.p[1] - p[1]) * c / la, x1 = p[0] + (b.p[0] - p[0]) * c / lb, z1 = p[1] + (b.p[1] - p[1]) * c / lb;
+    for (let k = 0; k <= 12; k++) { const t = k / 12, u = 1 - t; add(u * u * x0 + 2 * u * t * p[0] + t * t * x1, u * u * z0 + 2 * u * t * p[1] + t * t * z1); if (k === 6) n.s = ROUTE_LEN } }
   W.rail = ROUTE.map(n => n.p) }  /* world.js keeps fallen lamps off the rail */
 setRoute(LEVELS[0]);
-function routeAt(s, out) { s = clamp(s, 0, ROUTE_LEN); for (let i = 0; i < SEGL.length; i++) { const n = ROUTE[i]; if (s <= n.s + SEGL[i] || i === SEGL.length - 1) { const k = SEGL[i] ? (s - n.s) / SEGL[i] : 0, a = n.p, b = ROUTE[i + 1].p;
-  out.x = a[0] + (b[0] - a[0]) * k; out.z = a[1] + (b[1] - a[1]) * k; out.tx = (b[0] - a[0]) / (SEGL[i] || 1); out.tz = (b[1] - a[1]) / (SEGL[i] || 1); return out } } return out }
+function routeAt(s, out) { s = clamp(s, 0, ROUTE_LEN); let i = 0; while (i < PTS.length - 2 && s > PTS[i + 1].s) i++; const a = PTS[i], b = PTS[i + 1], l = b.s - a.s, k = (s - a.s) / l;
+  out.x = a.x + (b.x - a.x) * k; out.z = a.z + (b.z - a.z) * k; out.tx = (b.x - a.x) / l; out.tz = (b.z - a.z) / l; return out }
 
 // ---------- the guns: the rifle never runs dry (reload only); heavy guns come from crates and go when empty ----------
 const GUN = {
@@ -183,7 +191,7 @@ window.JSS_PAD = {
 
 let NEAR = 12;
 // ---------- the view: a first-person camera on the rail, the gun in hand, a torch on the gun ----------
-const EYE = 1.62, VIEW = { x: 0, z: 0, tx: 0, tz: -1, lx: 0, ly: 1.4, lz: -10, bob: 0, kick: 0, fov: 60 };
+const EYE = 1.62, VIEW = { x: 0, z: 0, tx: 0, tz: -1, lx: 0, ly: 1.4, lz: -10, yw: Math.PI, yv: 0, pt: 0, off: 0, lean: 0, sp: 0, bob: 0, kick: 0, fov: 60 };
 function fitFPS() { cam.near = 0.25; cam.far = DESK ? 78 : 66; const a = innerWidth / innerHeight; const w = (1.78 / Math.max(1.2, a)) ** 0.45;
   /* 0.14.0 arcade size: 56 to 47 degrees, as Dead Man's Hand. The held gun keeps its old 56 degree view (VMR.fov), so it doesn't grow */
   cam.fov = clamp(44 * w, 40, 60); VMR.fov = clamp(56 * w, 50, 72); VIEW.fov = cam.fov; cam.updateProjectionMatrix();
@@ -298,15 +306,33 @@ function stepArms() { if (!ARMS.mix) return; const p = GS.rel > 0 && GS.w === 'r
   if (d && B.arm) { const s2 = ARMS.saved || (ARMS.saved = { arm: new THREE.Quaternion(), fore: new THREE.Quaternion(), hand: new THREE.Quaternion() }); for (const k in s2) s2[k].copy(B[k].quaternion); leftReach(d) } else ARMS.saved = null }
 const _ndc = new THREE.Vector2(), RC = new THREE.Raycaster(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), FWD = new THREE.Vector3(0, 0, -1);
 function aimDir(sx, sy, out) { _ndc.set(sx / innerWidth * 2 - 1, -(sy / innerHeight) * 2 + 1); RC.setFromCamera(_ndc, cam); return out.copy(RC.ray.direction) }
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a)), yawTo = (x, z) => Math.atan2(x - VIEW.x, z - VIEW.z), _ra = {}, yawAt = s => { routeAt(s, _ra); return Math.atan2(_ra.tx, _ra.tz) };
 function stepView(dt, rdt) {
-  // where the camera wants to look: along the rail when moving, at the beat when stopped
+  /* 0.19.0 the view is a heading that turns like a head: it speeds up, tops out near 200 degrees a second and settles. (It used to slide a point through
+     the air from the old target to the new one; when the new one was behind you that point went through your own head: a one-frame spin and a look at the floor) */
   const st = G.stopNode, b = st && G.phase === 'stop' ? st.stop.beats[Math.max(0, G.beat)] : null;
-  let tx, tz; const ty = 1.35;
-  if (b) { tx = b.look[0]; tz = b.look[1] } else { tx = VIEW.x + VIEW.tx * 12; tz = VIEW.z + VIEW.tz * 12 }
-  /* 0.14.0 the view leans a little toward whoever is still standing, too slowly to pull an aim off */
-  { let n = 0, s = 0; const a0 = Math.atan2(tx - VIEW.x, tz - VIEW.z); if (b) for (const e of EN) { if (!e.alive || Math.hypot(e.x - VIEW.x, e.z - VIEW.z) > 16) continue; let q = Math.atan2(e.x - VIEW.x, e.z - VIEW.z) - a0; q = Math.atan2(Math.sin(q), Math.cos(q)); if (Math.abs(q) < 0.8) { n++; s += q } }
-    VIEW.lean = (VIEW.lean || 0) + ((n ? clamp(s / n, -0.5, 0.5) * 0.22 : 0) - (VIEW.lean || 0)) * (1 - Math.exp(-rdt * 1.1)); const L = Math.hypot(tx - VIEW.x, tz - VIEW.z), a = a0 + VIEW.lean; tx = VIEW.x + Math.sin(a) * L; tz = VIEW.z + Math.cos(a) * L }
-  const k = 1 - Math.exp(-rdt * (b ? 5 : 4.2));  /* 0.8.0 snappier turns to each beat, about 0.5 s like Virtua Cop 2 (was 2.2 / 3.2) */ VIEW.lx += (tx - VIEW.lx) * k; VIEW.ly += (ty - VIEW.ly) * k; VIEW.lz += (tz - VIEW.lz) * k;
+  if (VIEW.lx !== VIEW.olx || VIEW.lz !== VIEW.olz) { VIEW.yw = Math.atan2(VIEW.lx - VIEW.x, VIEW.lz - VIEW.z); VIEW.yv = 0; VIEW.pt = 0; VIEW.off = 0; VIEW.lean = 0 }  /* placed by a level start or a test */
+  let want, pitch = -0.022, soft = 0.2; const half = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect);
+  if (b) { if (VIEW.beat !== b) { VIEW.beat = b; VIEW.off = 0; VIEW.none = 0 }
+    const base = yawTo(b.look[0], b.look[1]); let n = 0, sum = 0, near = null, nd = 18, up = 0;
+    for (const e of EN) { if (!e.alive) continue; const d = Math.hypot(e.x - VIEW.x, e.z - VIEW.z); if (d > 18) continue; const y = yawTo(e.x, e.z), q = wrapA(y - VIEW.yw);
+      if (Math.abs(q) < half * 0.88) { if (d < 16) { n++; sum += wrapA(y - base - VIEW.off) }
+        /* one standing on a car, a sill or a bin right in front of you: look up at it (its head was over the top of the screen) */
+        if (d < 5 && e.c.root) { const h = e.c.root.position.y || 0; if (h > 0.2) up = Math.max(up, Math.atan((h + 1.75 - EYE) / Math.max(1.2, d)) - cam.fov * Math.PI / 360 * 0.55) } }
+      if (d < nd) { nd = d; near = y } }
+    /* nobody on screen but somebody close: turn to face the nearest one */
+    VIEW.none = n || near === null || b.horde ? 0 : (VIEW.none || 0) + rdt; if (VIEW.none > 0.3) { VIEW.off = wrapA(near - base); VIEW.none = 0 }
+    /* 0.14.0 the view leans a little toward whoever is still standing, too slowly to pull an aim off */
+    VIEW.lean += ((n ? clamp(sum / n, -0.5, 0.5) * 0.22 : 0) - VIEW.lean) * (1 - Math.exp(-rdt * 1.1)); want = base + VIEW.off + VIEW.lean; pitch += clamp(up, 0, 0.3); if (VIEW.off) soft = 0.24 }
+  else { VIEW.beat = null; VIEW.off = 0; VIEW.lean *= Math.exp(-rdt * 3);
+    /* walking: look at the line 4 m ahead, so the head goes into a corner before the feet; over the last 5 m turn to where the fight will be */
+    routeAt(G.s + 4, _r); want = Math.hypot(_r.x - VIEW.x, _r.z - VIEW.z) > 0.6 ? yawTo(_r.x, _r.z) : Math.atan2(VIEW.tx, VIEW.tz);
+    const nx = ROUTE[STOPS[G.stop + 1]]; if (nx && G.phase === 'move') { const left = nx.s - G.s, cor = yawAt(G.s); if (left < 4) want = cor; const w = clamp((5 - left) / 4, 0, 1), lk = nx.stop.beats[0].look; want += wrapA(Math.atan2(lk[0] - nx.p[0], lk[1] - nx.p[1]) - want) * w * w * (3 - 2 * w) }
+    if (G.walkE && G.walkE.alive && !G.walkE.lie) { const q = wrapA(yawTo(G.walkE.x, G.walkE.z) - want); if (Math.abs(q) < 1) want += q * 0.6 } soft = 0.26 }
+  { /* critically damped turn with a top speed */ const w0 = 2 / soft, x = w0 * rdt, ex = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), mx = 3.5 * soft, c = clamp(wrapA(VIEW.yw - want), -mx, mx), goal = VIEW.yw - c, tmp = (VIEW.yv + w0 * c) * rdt;
+    VIEW.yv = (VIEW.yv - w0 * tmp) * ex; VIEW.yw = wrapA(goal + (c + tmp) * ex) }
+  VIEW.pt += (pitch - VIEW.pt) * (1 - Math.exp(-rdt * 4));
+  VIEW.lx = VIEW.olx = VIEW.x + Math.sin(VIEW.yw) * 12; VIEW.lz = VIEW.olz = VIEW.z + Math.cos(VIEW.yw) * 12; VIEW.ly = EYE + Math.tan(VIEW.pt) * 12;
   // shake (trauma squared), recoil kick, a walking bob while the rail moves
   CAM.trauma = Math.max(0, CAM.trauma - rdt * 1.6); const s = CAM.trauma * CAM.trauma, t = CLOCK.t * 31;
   const sx = s * 0.16 * (Math.sin(t * 1.3) + Math.sin(t * 2.9) * 0.5), sy = s * 0.12 * Math.cos(t * 1.7);
@@ -314,7 +340,7 @@ function stepView(dt, rdt) {
   VIEW.kick *= Math.exp(-rdt * 14);
   cam.position.set(VIEW.x + bx + sx, EYE + by + sy + (P.dead ? -0.9 : 0), VIEW.z);
   cam.lookAt(VIEW.lx, VIEW.ly + VIEW.kick * 0.5 + (P.dead ? -1.2 : 0), VIEW.lz);
-  { const yaw = Math.atan2(VIEW.lx - VIEW.x, VIEW.lz - VIEW.z); let dy = yaw - (VIEW.yaw ?? yaw); dy = Math.atan2(Math.sin(dy), Math.cos(dy)) / Math.max(rdt, 1e-3); VIEW.yaw = yaw; VIEW.bank = (VIEW.bank || 0) + (clamp(dy * 0.05, -0.035, 0.035) - (VIEW.bank || 0)) * (1 - Math.exp(-rdt * 5)) }  /* 0.14.0 banks into a turn */
+  { const yaw = VIEW.yw; let dy = yaw - (VIEW.yaw ?? yaw); dy = Math.atan2(Math.sin(dy), Math.cos(dy)) / Math.max(rdt, 1e-3); VIEW.yaw = yaw; VIEW.bank = (VIEW.bank || 0) + (clamp(dy * 0.05, -0.035, 0.035) - (VIEW.bank || 0)) * (1 - Math.exp(-rdt * 5)) }  /* 0.14.0 banks into a turn */
   /* 0.15.0 the view follows the crosshair a little, up to 2.9 degrees each way (Steel Badge) */
   { const nx = G.state === 'play' ? clamp(AIM.x / innerWidth * 2 - 1, -1, 1) : 0, ny = G.state === 'play' ? clamp(AIM.y / innerHeight * 2 - 1, -1, 1) : 0, q = 1 - Math.exp(-rdt * 5); VIEW.swx = (VIEW.swx || 0) + (nx - (VIEW.swx || 0)) * q; VIEW.swy = (VIEW.swy || 0) + (ny - (VIEW.swy || 0)) * q; cam.rotateY(-VIEW.swx * 0.05); cam.rotateX(-VIEW.swy * 0.022) }
   cam.rotateZ(s * 0.03 * Math.sin(t * 2.3) + (P.dead ? 0.25 : 0) + VIEW.bank);
@@ -396,6 +422,7 @@ function scan(o, d, g, tracerOn) {
   /* 0.13.0: a round that clears low cover (a bench, a barrier) carries on to the wall behind it; it used to fly through the building */
   if (hl > 1e-4) { const ux = d.x / hl, uz = d.z / hl; let s0 = 0;
     for (let k = 0; k < 4 && s0 < 80; k++) { const c = rayCover(o.x + ux * s0, o.z + uz * s0, ux, uz, 80 - s0, 0.05); if (!c) break; const s = s0 + c.t, tp = s / hl, yy = o.y + d.y * tp;
+      if (c.box.thin) { if (yy <= c.box.h && yy > 0) { sparks(o.x + d.x * tp, yy, o.z + d.z * tp, 3, [0.42, 0.3, 0.18], 4); impact('stone', o.x + ux * s, o.z + uz * s) } s0 = s + 0.4; continue }  /* 0.19.0 board fences: a crawler behind one could be seen through the gaps but never hit */
       if (yy <= c.box.h + 0.05) { stopT = tp; prop = c.box; break } s0 = s + 2 * Math.max(c.box.hx, c.box.hz) + 0.05 } }
   if (d.y < 0) { const tg = -o.y / d.y; if (tg < stopT) { stopT = tg; prop = null } }
   // pickups lying on the street: shoot them to take them
@@ -537,7 +564,7 @@ function spawnPoint(b, mode = '') {
   const F = typeof b.from === 'function' ? b.from() : b.from;
   if (F && !R && !B) { if (!F.length) return null; if (Math.random() < (b.fromK ?? 0.75)) { const f = F[Math.random() * F.length | 0]; return [f[0] + rnd(-0.35, 0.35), f[1] + rnd(-0.35, 0.35)] } }
   let best = null, bs = -1;
-  for (let i = 0; i < 48; i++) { const a = base + rnd(-1, 1) * (R || B ? 0.45 : b.horde ? 0.5 : 1.25), d = R ? rnd(5.5, 10) : B || LVL.mode || b.horde ? rnd(b.d[0], b.d[1] + 6) : rnd(Math.max(4.5, b.d[0] * ARC), Math.max(8, (b.d[1] + 6) * ARC)),  /* 0.14.0 arcade size: they come from about half the distance. The horde keeps its range: it needs the haze to walk out of, or it would pop up in plain view */ x = VIEW.x + Math.sin(a) * d, z = VIEW.z + Math.cos(a) * d;
+  for (let i = 0; i < 48; i++) { const a = base + rnd(-1, 1) * (R || B ? 0.45 : b.horde ? 0.5 : 0.95), d = R ? rnd(5.5, 10) : B || LVL.mode || b.horde ? rnd(b.d[0], b.d[1] + 6) : rnd(Math.max(4.5, b.d[0] * ARC), Math.max(8, (b.d[1] + 6) * ARC)),  /* 0.14.0 arcade size: they come from about half the distance. The horde keeps its range: it needs the haze to walk out of, or it would pop up in plain view */ x = VIEW.x + Math.sin(a) * d, z = VIEW.z + Math.cos(a) * d;
     if (Math.abs(x) > 38.5 || Math.abs(z) > 38.5 || blocked(x, z) || !freeOfBld(x, z, 0.8)) continue;
     const v = inView(x, z, R || B ? 0.8 : 1.06), h = v && hidden(x, z);  /* 0.6.2: risers and the boss well inside the screen, never at its edge */
     /* behind cover scores best, then past the screen edge, then deep in the haze (fog closes from 16 m) */
@@ -553,17 +580,17 @@ function cullBehind() {  // zombies left far behind the rail are dropped quietly
   for (const e of EN) { if (!e.alive) continue; const dx = e.x - VIEW.x, dz = e.z - VIEW.z, d = Math.hypot(dx, dz); if (d > 13 && (dx * VIEW.tx + dz * VIEW.tz) < -4 || d > 46) { e.alive = false; e.dead = 6; e.c.root.visible = false } }
 }
 function startBeat(i) {
-  const b = G.stopNode.stop.beats[i]; G.beat = i; G.q = []; G.beatT = b.wait ?? (b.horde ? 1.4 : 0.45); LVL.beat?.(b);  /* 0.8.0 less dead air at each beat (was 2.2 / 1.1 s); 0.8.1 a beat may wait (the train) */
+  const b = G.stopNode.stop.beats[i]; G.beat = i; G.q = []; G.beatT = b.wait ?? (b.horde ? 1.4 : 0.45); const turn = Math.max(0, Math.abs(wrapA(yawTo(b.look[0], b.look[1]) - VIEW.yw)) - 0.4) / 3; G.beatT += turn;  /* 0.19.0 nobody comes in until you have turned to face them */ LVL.beat?.(b);  /* 0.8.0 less dead air at each beat (was 2.2 / 1.1 s); 0.8.1 a beat may wait (the train) */
   for (const [t, n] of b.waves) for (let k = 0, m = b.horde || b.boss ? n : Math.max(1, Math.round(n * 0.6)); k < m; k++) G.q.push(t);  /* 0.15.0 a few at a time, each one worth a shot (was a swarm) */ G.grp = 0; if (!b.horde) G.q.sort(() => Math.random() - 0.5);
   G.spFail = 0;
-  if (!b.horde && !b.boss && !b.train) for (let k = 0, n = i === 0 ? 2 : 1; k < n; k++) { const j = G.q.indexOf('walker'); if (j < 0) break; G.q.splice(j, 1); later(0.5 + k * 0.9, () => { if (G.state === 'play' && !riser(b)) G.q.push('walker') }) }
+  if (!b.horde && !b.boss && !b.train) for (let k = 0, n = i === 0 ? 2 : 1; k < n; k++) { const j = G.q.indexOf('walker'); if (j < 0) break; G.q.splice(j, 1); later(0.5 + turn + k * 0.9, () => { if (G.state === 'play' && !riser(b)) G.q.push('walker') }) }
   /* 0.2.1: the beat's crate waits until the heavy gun in hand is spent */
   const crate = () => { if (G.state === 'end' || G.state === 'title') return; if (GS.w !== 'rifle') return later(1, crate); const a = Math.atan2(b.look[0] - VIEW.x, b.look[1] - VIEW.z) + rnd(-0.3, 0.3); dropGun(VIEW.x + Math.sin(a) * 7.5, VIEW.z + Math.cos(a) * 7.5, b.crate) }; if (b.crate) later(0.6, crate);
   if (b.boss) later(1.2, () => { const p = spawnPoint({ look: b.look, d: [16, 20] }, 'boss') || [b.look[0], b.look[1] + 18];  /* 0.5.1: the boss enters in plain view, never behind cover */ const e = spawn('boss', p[0], p[1]); e.hp = e.max = 2800; G.boss = e; $('boss').classList.add('on'); music('boss'); banner('The Marauder', 'Shoot The Red Ring'); shake(0.4) });
   if (b.horde) { banner('Here They Come', 'Hold The Trigger'); snd('roar', { vol: 0.8 }) }
 }
 function startStop(ni) {
-  G.stopNode = ROUTE[ni]; G.phase = 'stop'; G.stop = STOPS.indexOf(ni); G.stopTaken = 0; cullBehind();
+  G.stopNode = ROUTE[ni]; G.phase = 'stop'; for (const e of EN) if (e.lie) { e.lie = false; e.c.cur.paused = false; e.rise = 1.15 } G.stop = STOPS.indexOf(ni); G.stopTaken = 0; cullBehind();
   $('stL').textContent = 'Stop ' + (G.stop + 1) + ' Of ' + STOPS.length; $('st').textContent = G.stopNode.stop.name;
   banner(G.stopNode.stop.name, 'Stop ' + (G.stop + 1)); post(G.stopNode.stop.name); startBeat(0);
 }
@@ -574,15 +601,28 @@ function frontOnly(dt) { const fx = cam.matrixWorld.elements[8] * -1, fz = cam.m
     const dot = (dx * ux + dz * uz) / d; if (dot > edgeDot) continue;
     const a = Math.atan2(dx, dz), want = Math.atan2(ux, uz); let da = want - a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
     const na = a + Math.sign(da) * Math.min(Math.abs(da), dt * 3.2), r = Math.max(d, 2.2); e.x = VIEW.x + Math.sin(na) * r; e.z = VIEW.z + Math.cos(na) * r } }
+function startWalk() { G.phase = 'move'; G.moveT0 = CLOCK.t; G.s0 = G.s; G.held = 0; G.walkN = -1; VIEW.sp = 0 }
 function nearAlive() { let n = 0; for (const e of EN) if (e.alive && Math.hypot(e.x - VIEW.x, e.z - VIEW.z) < 48) n++; return n }
+/* 0.19.0 something happens on the long walks: a body lying near your line gets up as you come to it */
+function stepAmbush(dt, gone, left) {
+  if (G.walkN === undefined || G.walkN < 0) { G.walkN = !LVL.mode && left > 9 ? (left > 15 ? 2 : 1) : 0; G.walkE = null }
+  if (G.walkN > 0 && left > 5 && (gone > 1 || G.stop < 0)) { for (let k = 0; k < 6; k++) { const at = G.s + Math.min(left - 2, rnd(9, 11)); routeAt(at, _r); const sd = (Math.random() < 0.5 ? -1 : 1) * rnd(0.9, 1.7), x = _r.x + _r.tz * sd, z = _r.z - _r.tx * sd;
+      if (blocked(x, z) || !freeOfBld(x, z, 0.4) || hidden(x, z)) continue; const e = spawn('walker', x, z); if (!rise(e, 1.15)) { e.alive = false; e.dead = 6; e.c.root.visible = false; break }
+      e.lie = true; e.c.cur.paused = true; e.rise = 99; FX.blood.add(x, z, rnd(1, 1.4)); if (!G.walkE || !G.walkE.alive) G.walkE = e; break } G.walkN-- ; G.walkW = 1.2 }
+  for (const e of EN) if (e.lie && e.alive && Math.hypot(e.x - VIEW.x, e.z - VIEW.z) < 7.8) { e.lie = false; e.c.cur.paused = false; e.rise = 1.15; e.face = Math.atan2(VIEW.x - e.x, VIEW.z - e.z); snd('zmoan', { vol: 0.7, x: e.x, z: e.z }) }
+}
 function stepDirector(dt) {
   if (G.phase === 'move') {
     const next = ROUTE[STOPS[G.stop + 1]], goal = next ? next.s : ROUTE_LEN;  // the next stop by index (a distance test skipped a stop when the rail ended within 1 cm of it)
-    const left = goal - G.s, sp = 5.2 * clamp(Math.min(left / 1.5, (CLOCK.t - G.moveT0) / 0.35), 0.25, 1); G.speedK = sp / 5.2;  // 0.2.0: constant speed, a short start and settle (eased splines tested worse for comfort)
+    const left = goal - G.s, gone = G.s - G.s0;
+    /* 0.19.0 turn first, then walk: while you still face the wrong way at the start of a walk your feet wait for your head. A zombie on the way slows you, and one in your face stops you until it is down (20 s at most, so nothing can hold the ride for good) */
+    let top = 5.2 * clamp(left / 1.5, 0.22, 1); if (gone < 3) top *= clamp(1.45 - Math.abs(wrapA(VIEW.yw - yawAt(G.s + 1))) / 1.1, 0, 1);
+    stepAmbush(dt, gone, left); if (G.held < 20) { let d = 9; for (const e of EN) if (e.alive && !e.lie) { const q = Math.hypot(e.x - VIEW.x, e.z - VIEW.z); if (q < d && Math.abs(wrapA(yawTo(e.x, e.z) - yawAt(G.s))) < 1.2) d = q } if (d < 6.5) { top *= clamp((d - 3.4) / 3.1, 0, 1); G.held += dt } }
+    const sp = VIEW.sp = (VIEW.sp || 0) + clamp(top - (VIEW.sp || 0), -dt * 16, dt * 11); G.speedK = sp / 5.2;
     G.s = Math.min(goal, G.s + sp * dt); VIEW.bob += dt * sp * 1.5;
     if (G.s >= goal - 0.001) { if (next) startStop(ROUTE.indexOf(next)); else win() }
   } else if (G.phase === 'stop') {
-    G.speedK = Math.max(0, G.speedK - dt * 2);
+    G.speedK = Math.max(0, G.speedK - dt * 2); VIEW.sp = 0;
     /* 0.14.0 the last wave of a stop: push in along the rail, up to 1.5 m */
     { const S0 = G.stopNode, nx = ROUTE[STOPS[G.stop + 1]]; if (nx && S0.stop.beats.length > 1 && G.beat === S0.stop.beats.length - 1 && G.beatT <= 0) G.s = Math.max(G.s, Math.min(G.s + dt * 0.3, S0.s + 1.5, nx.s - 1)) }
     const b = G.stopNode.stop.beats[G.beat]; G.beatT -= dt;
@@ -598,7 +638,8 @@ function stepDirector(dt) {
         if (moved || !far) { e.wx = e.x; e.wz = e.z; e.stuck = 0 } else e.stuck = (e.stuck || 0) + 0.5;
         if (inView(e.x, e.z, 0.85) && !hidden(e.x, e.z) && (e.stuck || 0) < 4) { e.lost = 0; continue }
         if (e.stuck >= 4) { e.lost = 4; e.stuck = 0 }
-        if ((e.lost = (e.lost || 0) + 0.5) < 4) continue; e.lost = 0; e.re = (e.re || 0) + 1;  /* 0.6.2: 4 s out of sight (was 7) */
+        e.lost = (e.lost || 0) + 0.5; if (e.crawl && e.lost >= 2.5) { damage(e, 999, 0, 0); continue }  /* 0.19.0 a crawler can't climb after you: out of sight, it bleeds out */
+        if (e.lost < 4) continue; e.lost = 0; e.re = (e.re || 0) + 1;  /* 0.6.2: 4 s out of sight (was 7) */
         /* 0.5.1: the boss is never dropped; out of sight 7 s, he walks back into plain view */
         if (e.type === 'boss') { const q = spawnPoint({ look: b.look, d: [14, 18] }, 'boss'); if (q) { e.x = q[0]; e.z = q[1]; e.vx = e.vz = 0; e.c.root.position.set(e.x, 0, e.z) } continue }
         /* 0.6.2: it walks back in where you can see it (it used to re-enter from cover or off-screen, and could get lost again) */
@@ -606,7 +647,7 @@ function stepDirector(dt) {
     if (G.beatT <= 0 && !G.q.length && nearAlive() === 0 && !G.boss) {
       if (G.beat + 1 < G.stopNode.stop.beats.length) startBeat(G.beat + 1);
       else { const bonus = 1000 * (G.stop + 1) + (G.stopTaken === 0 ? 2000 : 0); addScore(bonus); banner(G.stopTaken === 0 ? 'Flawless' : 'Clear', '+' + bonus.toLocaleString()); snd('radio', { vol: 0.5 });
-        if (G.stop === STOPS.length - 1) { G.phase = 'done'; later(1.8, win) } else { G.phase = 'move'; G.moveT0 = CLOCK.t; G.ambT = 2.5; G.stopNode = null; music('fight') } }
+        if (G.stop === STOPS.length - 1) { G.phase = 'done'; later(1.8, win) } else { startWalk(); G.stopNode = null; music('fight') } }
     }
   }
   routeAt(G.s, _r); VIEW.x = _r.x; VIEW.z = _r.z; VIEW.tx += (_r.tx - VIEW.tx) * Math.min(1, dt * 4); VIEW.tz += (_r.tz - VIEW.tz) * Math.min(1, dt * 4);
@@ -628,9 +669,9 @@ async function startLevel(li, fresh) {
   clearEnemies(); clearPickups(); clearFX(); clearGore(); resetAlive(); clearLater(); if (resetBarrels) resetBarrels(); for (const n of NADES) S.remove(n.m); NADES.length = 0;
   resetPlayer(ROUTE[0].p[0], ROUTE[0].p[1]); P.c.root.visible = false; P.max = P.hp = SET.easy ? 7 : 5;  /* 0.15.0 lives, as in the others */ P.frags = fresh ? 3 : Math.max(3, P.frags);
   if (fresh) Object.assign(G, { score: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, conts: 0, taken: 0, t0: CLOCK.t, runFrom: li });
-  Object.assign(G, { state: 'play', chain: 0, chainT: 0, stop: -1, beat: -1, phase: 'move', s: 0, q: [], spT: 0, ambT: 3, stopTaken: 0, boss: null, paused: false, moveT0: CLOCK.t, speedK: 0, stopNode: null, scoreDirty: true, hpDirty: true,
+  Object.assign(G, { state: 'play', chain: 0, chainT: 0, stop: -1, beat: -1, phase: 'move', s: 0, q: [], spT: 0, stopTaken: 0, boss: null, paused: false, moveT0: CLOCK.t, speedK: 0, stopNode: null, scoreDirty: true, hpDirty: true,
     lv0: { score: G.score, kills: G.kills, hs: G.hs, shots: G.shots, hits: G.hits, taken: G.taken, conts: G.conts, t: CLOCK.t } });
-  routeAt(0, _r); VIEW.x = _r.x; VIEW.z = _r.z; VIEW.tx = _r.tx; VIEW.tz = _r.tz; VIEW.lx = VIEW.x + _r.tx * 12; VIEW.ly = 1.35; VIEW.lz = VIEW.z + _r.tz * 12;
+  startWalk(); routeAt(0, _r); VIEW.yw = Math.atan2(_r.tx, _r.tz); VIEW.x = _r.x; VIEW.z = _r.z; VIEW.tx = _r.tx; VIEW.tz = _r.tz; VIEW.lx = VIEW.x + _r.tx * 12; VIEW.ly = 1.35; VIEW.lz = VIEW.z + _r.tz * 12;
   if (moved) { cam.position.set(VIEW.x, EYE, VIEW.z); cam.lookAt(VIEW.lx, VIEW.ly, VIEW.lz); cam.updateMatrixWorld(); R.shadowMap.needsUpdate = true;
     /* 0.15.1 another level has other lights, so its shaders are new the first time: build them behind the black card instead of freezing for 4 s */
     if (!LV.warm.has(wid)) { LV.warm.add(wid); G.state = 'load'; fadeTo(1, 'Loading ' + (L.full || L.name)); await new Promise(r => setTimeout(r, 60)); rewarm(); await buildShaders(cam); if (me !== LV.n) return; warmDraw(); unwarm(); G.state = 'play'; G.t0 += CLOCK.t - G.moveT0; G.lv0.t = G.moveT0 = CLOCK.t } }
@@ -703,7 +744,7 @@ function stepXH(dt) { const el = $('xh'); el.style.transform = `translate(${AIM.
 // ---------- the showcase bot: aims at the nearest zombie on screen and holds the trigger ----------
 function stepBot(dt) {
   let best = null, bd = 1e9; for (const e of EN) { if (!e.alive) continue; if (G.botHuman && hidden(e.x, e.z)) continue;  /* test bot that plays like a person: only what it can see */
-    if (e.type === 'boss') weakPos(e, _sp).project(cam); else _sp.set(e.x, 1.45 + (e.c && e.c.root ? e.c.root.position.y || 0 : 0), e.z).project(cam); if (_sp.z > 1 || Math.abs(_sp.x) > 0.95 || Math.abs(_sp.y) > 0.95) continue; const d = Math.hypot(e.x - VIEW.x, e.z - VIEW.z); if (d < bd) { bd = d; best = _sp.clone() } }
+    if (e.type === 'boss') weakPos(e, _sp).project(cam); else { const hb = headBone(e); if (hb) { hb.getWorldPosition(_sp); _sp.y -= 0.12 } else _sp.set(e.x, 1.45 + (e.c && e.c.root ? e.c.root.position.y || 0 : 0), e.z); _sp.project(cam); if (Math.abs(_sp.x) < 0.95) _sp.y = clamp(_sp.y, -0.9, 0.9) } if (_sp.z > 1 || Math.abs(_sp.x) > 0.95 || Math.abs(_sp.y) > 0.95) continue; const d = Math.hypot(e.x - VIEW.x, e.z - VIEW.z); if (d < bd) { bd = d; best = _sp.clone() } }
   for (const p of PICK) if (p.kind === 'gun' && p.t < p.life) { _sp.set(p.x, 0.6, p.z).project(cam); if (_sp.z < 1 && Math.abs(_sp.x) < 0.9 && Math.abs(_sp.y) < 0.9) { best = _sp.clone(); break } }
   if (!best) { G.botFire = false; AIM.x += (innerWidth / 2 - AIM.x) * dt * 2; AIM.y += (innerHeight * 0.55 - AIM.y) * dt * 2; return }
   const tx = (best.x + 1) / 2 * innerWidth, ty = (1 - best.y) / 2 * innerHeight, k = 1 - Math.exp(-dt * 9); AIM.x += (tx - AIM.x) * k; AIM.y += (ty - AIM.y) * k;
@@ -729,7 +770,7 @@ function tick(rdt, doDraw = true) {
   else if (G.state === 'tally') { G.tallyT -= rdt; $('tC').textContent = 'Continue In ' + Math.max(0, Math.ceil(G.tallyT)); if (G.tallyT <= 0) nextLevel() }
   else if (G.state === 'ride' || G.state === 'load') {}
   else { G.speedK = 0; stepTitleCam() }
-  drawHorde(sdt); stepProps(sdt); stepWorld(sdt, VIEW.x + VIEW.tx * 10, VIEW.z + VIEW.tz * 10); stepFX(sdt); stepGore(sdt); stepAlive(sdt, VIEW.x, VIEW.z, EN);
+  drawHorde(sdt); stepProps(sdt); stepWorld(sdt, VIEW.x + VIEW.tx * 10, VIEW.z + VIEW.tz * 10); stepFX(sdt); stepGore(sdt); stepAlive(sdt, VIEW.x, VIEW.z, EN, G.state === 'play' && G.phase === 'move' ? VIEW : null);
   if (G.state === 'play') stepAmbience(sdt, W.fires, [-25, -25]);
   FX.blobs.begin(); for (const e of EN) if (e.alive || e.dead < 3) FX.blobs.put(e.x, e.z, e.type === 'boss' ? 3.4 : 1.2); FX.blobs.end();
   stepXH(rdt); stepLocks();
