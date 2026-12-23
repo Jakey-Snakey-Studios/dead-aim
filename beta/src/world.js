@@ -399,14 +399,20 @@ export function damageCar(c, dmg, hooks) {
   if (c.hp > 0) return;
   c.fuse = rnd(0.3, 0.45); if (c.fire) c.fire.s = 0.95; else { const [fx, fz] = carFront(c); W.fires.push(c.fire = { x: fx, z: fz, y: 1.05, t: 0, acc: 0, s: 0.95 }) }
 }
+const soot = m => { if (!m.isMesh || !m.material) return; if (m.material.transparent || m.material.opacity < 1 || /glass|window|optics/i.test(m.name + m.material.name)) { m.visible = false; m.parent.remove(m); return }
+    m.material = m.material.clone(); m.material.color.lerp(new THREE.Color(0x1c1916), 0.82); m.material.roughness = 0.95; m.material.metalness = 0.15; if (m.material.emissive) m.material.emissive.setRGB(0, 0, 0); m.material.onBeforeCompile = () => {}; m.material.customProgramCacheKey = () => 'soot' };
+/* 0.15.2 one hidden mesh of each kind of wreck material, so its shaders are built while loading (the first car to blow up froze the game for half a second) */
+export function warmWrecks() { const G = new THREE.Group(), kits = new Set(), seen = new Set(); G.visible = false;
+  for (const c of W.cars) { if (!c.kit || kits.has(c.kit)) continue; kits.add(c.kit);
+    for (const flat of [true, false]) { const g = new THREE.Group(), o = prep(c.kit.scene.clone(true), true); g.add(o); const L = []; o.traverse(m => L.push(m)); L.forEach(soot); g.updateMatrixWorld(true); if (flat) bake(g, 99);
+      const keep = []; g.traverse(m => { if (!m.isMesh) return; const q = m.material, k = [...Object.keys(q).map(p => { const v = q[p]; return v && v.isTexture ? p + v.channel + v.colorSpace + v.mapping : /uuid|name|rough|metal|opacity|Intensity|^version|^id$/.test(p) ? '' : typeof v === 'object' || typeof v === 'function' ? '' : p + v }), m.receiveShadow, m.castShadow, Object.entries(m.geometry.attributes).map(([n, v]) => n + v.itemSize)].join(); if (!seen.has(k)) { seen.add(k); keep.push(m) } }); for (const m of keep) { m.matrixAutoUpdate = true; G.add(m) } } }
+  S.add(G) }
 function boomCar(c) { const hooks = c.hooks; c.fuse = 0; c.jolt = 0; c.dead = true; c.stage = 3;
   // the wreck: a fresh copy of the car, one wheel torn off, sooted, glass gone, then merged again (same draw count as before)
   const w = c.o; for (const m of w.children.slice()) { w.remove(m); if (m.isMesh) m.geometry.dispose() }
   const o = prep(c.kit.scene.clone(true), true); o.rotation.y = c.iry; w.add(o); o.updateMatrixWorld(true);
   const wheels = []; o.traverse(m => { if (/^Wheel_[A-H]\d*(_1)?$/.test(m.name) && !wheels.some(q => q.getObjectById(m.id))) wheels.push(m) });
   const tear = wheels.length ? [wheels[Math.floor(Math.random() * wheels.length)]] : [];
-  const soot = m => { if (!m.isMesh || !m.material) return; if (m.material.transparent || m.material.opacity < 1 || /glass|window|optics/i.test(m.name + m.material.name)) { m.visible = false; m.parent.remove(m); return }
-    m.material = m.material.clone(); m.material.color.lerp(new THREE.Color(0x1c1916), 0.82); m.material.roughness = 0.95; m.material.metalness = 0.15; if (m.material.emissive) m.material.emissive.setRGB(0, 0, 0); m.material.onBeforeCompile = () => {}; m.material.customProgramCacheKey = () => 'soot' };
   const meshes = []; o.traverse(m => meshes.push(m)); meshes.forEach(soot);
   w.updateMatrixWorld(true);
   for (const wh of tear) { const p = new THREE.Vector3(); wh.getWorldPosition(p); const q = new THREE.Quaternion(); wh.getWorldQuaternion(q); const sc = new THREE.Vector3(); wh.getWorldScale(sc);

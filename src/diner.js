@@ -2,7 +2,7 @@
 // Built into its own root group with its own world state (collision boxes, lamps, fires), shown only while it plays.
 // Layout (x east, z south, the rail runs north): the street (z 22-36), the dining room (x -10..10, z 10..22), the kitchen (z 2..10),
 // then the back alley (z -3..2) running west to a tall board fence at x -31. Yards behind fences open off the alley's north side.
-import { THREE, S, PBR, opt, glowTex, rnd } from './core.js';
+import { THREE, S, PBR, opt, HOLD, glowTex, rnd } from './core.js';
 import { W, addBox, levelBuild, regLevel, bake, boxUV, grime } from './world.js';
 import { unifyWorld } from './cast.js';
 
@@ -64,6 +64,7 @@ function glowy(w, re, col, k) { if (!w) return; w.traverse(m => { if (!m.isMesh)
 export async function buildDiner() {
   if (ROOT) return ROOT;
   await Promise.all(Object.entries(FILES).map(([k, f]) => opt('assets/' + f + '.glb').then(g => { M[k] = g })));
+  if (HOLD.wait) await HOLD.wait();
   const { out, st } = levelBuild(() => {
     ROOT = new THREE.Group(); ROOT.name = 'level-diner';
     W.lampHeads = []; W.fires = []; W.climb = [];

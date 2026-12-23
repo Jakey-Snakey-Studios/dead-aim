@@ -25,7 +25,7 @@ export const ARENA = 40;
 // ---------- renderer ----------
 export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH, powerPreference: 'high-performance' });
 export let PR = +Q.get('pr') || Math.min(devicePixelRatio, DESK ? 2 : 1.25); // desktop draws at the screen's full resolution (up to 2x); touch keeps 1.25
-const PR_MIN = TOUCH ? 0.85 : 1.0;
+const PR_MIN = TOUCH ? 0.85 : 0.75;  /* 0.15.2 a PC on a slow graphics chip may drop too (it was stuck at full size) */
 R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
 // One light stack on every device (Dead Man's Hand recipe): AgX tone mapping, exponential fog, PMREM environment,
 // a warm sodium key and a cold blue hemisphere fill. No desktop-only post look.
@@ -55,11 +55,20 @@ export function warmGuns() { VMR.S.environment = S.environment; VMR.S.environmen
 /* 0.15.1 build every shader S needs, side by side, without blocking the page. three.js checks each of a few thousand objects even when
    they share a material; one object per kind of material and mesh is enough. rt: build for drawing into a render target */
 export function buildShaders(camera, rt = null) { const seen = new Set(), L = [];
-  S.traverse(o => { if (!o.material) return; const g = o.geometry, A = g ? g.attributes : {};
-    const k = [o.isInstancedMesh ? 1 : 0, o.instanceColor ? 1 : 0, o.isSkinnedMesh ? 1 : 0, o.receiveShadow ? 1 : 0, o.isPoints ? 1 : 0, Object.keys(A).join(), A.color ? A.color.itemSize : 0, g ? Object.keys(g.morphAttributes).join() : ''].join('|');
+  /* 0.15.2 a see-through, two-sided material is drawn in one go: three.js otherwise flips it back and front for every object and re-checks its shader each time */
+  S.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true; const g = o.geometry, A = g ? g.attributes : {};
+    const k = [o.isInstancedMesh ? 1 : 0, o.instanceColor ? 1 : 0, o.isSkinnedMesh ? 1 : 0, o.receiveShadow ? 1 : 0, o.isPoints ? 1 : 0, Object.keys(A).join(), A.color ? A.color.itemSize : 0, g ? Object.entries(g.morphAttributes).map(([k, v]) => k + v.length).join() : ''].join('|');
     let n = false; for (const m of [].concat(o.material)) { const q = m.uuid + k; if (!seen.has(q)) { seen.add(q); n = true } } if (n) L.push(o) });
   const was = R.getRenderTarget(); R.setRenderTarget(rt);
   const p = R.compileAsync({ traverse: f => L.forEach(f), traverseVisible() {} }, camera, S); R.setRenderTarget(was); return p }
+/* 0.15.2 draw everything in the level once, into a corner of the screen behind the loading card, so every texture and model is on the graphics
+   card before play (they went up mid-fight, the first time each came into view). PC only: phones keep loading as they go to save memory */
+export function warmDraw() { if (!DESK) return; const back = [];
+  const dark = o => { let d = false; o.traverse(x => { if (x.isLight) d = true }); return d };  /* a hidden light would change every shader */
+  const walk = o => { if (o.userData.never || (!o.visible && dark(o))) return; if (!o.visible || (o.frustumCulled && o.isObject3D)) { back.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false } for (const k of o.children) walk(k) };
+  for (const k of S.children) walk(k);
+  R.setViewport(0, 0, 32, 18); R.shadowMap.needsUpdate = true; draw(); const g = R.getContext(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4));
+  for (const [o, v, f] of back) { o.visible = v; o.frustumCulled = f } R.setViewport(0, 0, innerWidth, innerHeight); R.shadowMap.needsUpdate = true }
 export function fitView() {
   R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight;
   // keep about 34 m of street across the short axis whatever the screen shape
@@ -112,7 +121,10 @@ function shrink(g) {
     t.image = c; t.needsUpdate = true } });
   for (const im of done.keys()) if (im.close) im.close();  /* free the full-size decoded bitmaps now */
   return g }
-export function load(p, keepN = false) { LOAD.req++; prog(); return retry(q => GL.loadAsync(q), p).then(g => { LOAD.done++; prog(); return shrink(dequant(g, keepN)) }, e => { LOAD.done++; prog(); throw e }) }
+/* 0.15.2 HOLD.wait: once the game is up, a model may download at any time but is unpacked only when nobody is fighting */
+export const HOLD = { wait: null };
+const getModel = async q => { if (!HOLD.wait) return GL.loadAsync(q); const r = await fetch(q); if (!r.ok) throw new Error(q + ' ' + r.status); const b = await r.arrayBuffer(); await HOLD.wait(); return GL.parseAsync(b, THREE.LoaderUtils.extractUrlBase(q)) };
+export function load(p, keepN = false) { LOAD.req++; prog(); return retry(getModel, p).then(g => { LOAD.done++; prog(); return shrink(dequant(g, keepN)) }, e => { LOAD.done++; prog(); throw e }) }
 export const opt = (p, keepN) => load(p, keepN).catch(e => { console.warn('optional asset skipped', p, e); return null });
 export function tex(n, rep = [1, 1], srgb = false) {
   LOAD.req++;

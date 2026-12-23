@@ -4,7 +4,7 @@
    Layout (x east, z south): the platform runs x -26..30 with the track pit to its north (z -4.5..1, a metre and a bit down) and a
    tunnel at each end; the ticket hall is south of the platform's east half (x 14..30, z 11.5..25) behind a turnstile line, with
    stairs up to the street west, east and south. A service passage leaves the platform's west end and turns a corner. */
-import { THREE, S, opt, glowTex } from './core.js';
+import { THREE, S, opt, HOLD, glowTex } from './core.js';
 import { W, addBox, levelBuild, regLevel, bake, grime } from './world.js';
 import { unifyWorld } from './cast.js';
 import { snd } from './audio.js';
@@ -32,6 +32,7 @@ export async function buildSubway() {
   if (ROOT) return ROOT;
   const [gl, lay, tr, tj] = await Promise.all([opt('assets/subway/station.glb'), fetch('assets/subway/layout.json').then(r => r.json()),
     opt('assets/subway/train.glb').catch(() => null), fetch('assets/subway/train.json').then(r => r.json()).catch(() => ({}))]);
+  if (HOLD.wait) await HOLD.wait();
   const { out, st } = levelBuild(() => {
     ROOT = new THREE.Group(); ROOT.name = 'level-subway';
     W.lampHeads = []; W.fires = []; W.climb = [];

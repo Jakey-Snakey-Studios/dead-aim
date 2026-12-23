@@ -1,19 +1,20 @@
 // Dead Aim: an on-rails zombie lightgun shooter on Major Invasion's night block (Hollis & 9th).
 // The camera rides a set route and stops for fights; you aim at the cursor (a lightgun is a mouse) and shoot.
 // Built on Major Invasion's world, zombies, horde, effects and sound; this file is the rail, the gun and the arcade layer.
-import { VMR, glowTex, THREE, $, S, R, cam, DESK, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, LOWGFX, warmGuns, buildShaders } from './core.js';
+import { VMR, glowTex, THREE, $, S, R, cam, DESK, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, LOWGFX, warmGuns, buildShaders, HOLD, warmDraw } from './core.js';
 import { preloadMusic, loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, sparks, dust, muzzleLight, impactHit } from './fx.js';
 import { LEVELS } from './levels.js';
-import { W, LV, useLevel, lightAll, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, freeOfBld, resetBarrels } from './world.js';
-import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS, DIFF, tellOf, hitBones, hitZone, hitReact, joltBody } from './actors.js';
+import { W, LV, useLevel, lightAll, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, freeOfBld, resetBarrels, warmWrecks } from './world.js';
+import { loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, rewarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS, DIFF, tellOf, hitBones, hitZone, hitReact, joltBody } from './actors.js';
 import { unifyWorld } from './cast.js';
 import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { loadProbe, finishLook, bulletHole } from './look.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Reload } from './pistol.js';
 
-export const VERSION = '0.15.1';
+export const VERSION = '0.15.2';
 export const CHANGES = [
+  ['0.15.2 Steady Hands', 'Controllers: one trigger pull is one shot and the crosshair no longer jumps, even with Steam running', 'A resting or stuck controller no longer takes the aim away from the mouse', 'No more freezes in the first seconds of a level: everything is made ready behind the loading screen', 'Smoother all round, most of all in busy scenes'],
   ['0.15.1 Faster Loading', 'The first load takes about a third of the time it did', 'The title screen no longer freezes for several seconds when it first appears, and neither does your first death'],
   ['0.15.0 Quick Draw', 'Plays like the other shooters: a pistol that fires one shot per trigger pull, eight rounds, a quick reload', 'Three or four zombies at a time. Each takes a spot, winds up under a red ring, then lunges: shoot it first and the attack never comes', 'Five lives instead of a health bar', 'Cars, barriers and tyres stand properly on the street; the holes under the crosswalks are closed', 'The game no longer freezes at the first bullet hole or the first burning car'],
   ['0.14.0 Arcade Pass', 'Zombies read bigger and come at you from much closer', 'One trigger: the rifle reloads by itself when it runs dry, and grenades go off on their own when the street swamps you', 'New hit sparks where every round lands, in place of the white flash. Heads snap, arms swing back and legs buckle where you hit them', 'Keep shooting a falling body: every round jolts it again and scores', 'New muzzle flash on every gun', 'No more red screen when you are hit: the glass cracks at the edge of the screen', 'The Marauder has a weak point that moves as he gets hurt. Hit it while he winds up to break his attack; he calls for help twice', 'Easy mode on the title screen: slower swipes, one attacker at a time, bigger hit areas and longer safety after a hit', 'Fairer fights: nothing swipes from off the screen or before you have had time to see it', 'The camera leans toward the fight, banks into turns and pushes in on the last wave of a stop'],
@@ -83,64 +84,84 @@ function setGun(w) { GS.w = w; P.wpn = w; GS.cd = 0.2; GS.rel = 0; if (w === 'ri
 function giveHeavy(w) { if (!GUN[w]) return; setGun(w); snd('rack', { vol: 0.9 }); banner(GUN[w].name, GUN[w].ammo + ' Rounds') }
 
 // ---------- input: the cursor IS the aim (mouse, lightgun or touch). Off-screen shots reload ----------
-const AIM = { x: innerWidth / 2, y: innerHeight * 0.55, down: false, out: false, fresh: false };
+const AIM = { x: innerWidth / 2, y: innerHeight * 0.55, down: false, out: false, fresh: false, md: false, mt: -1e9 };
 const edge = (x, y) => x <= 1 || y <= 1 || x >= innerWidth - 2 || y >= innerHeight - 2;
-addEventListener('pointermove', e => { AIM.x = e.clientX; AIM.y = e.clientY; AIM.out = edge(e.clientX, e.clientY) });
+/* 0.15.2 one hand on the crosshair at a time (Jacob: "broken controls"). Steam's desktop layout sends the same controller out twice, as a
+   controller and as a mouse and keyboard: one pull fired twice, the crosshair jumped between two places, and Start paused and unpaused.
+   While a stick is tilted the mouse is its echo and is ignored; a press seen both ways counts once; a mouse that really moves takes over */
+const ECHO = 220;
+addEventListener('pointermove', e => {
+  if (e.isTrusted && e.pointerType === 'mouse' && G.state === 'play') {
+    if (performance.now() - PADS.stickT < ECHO || padNow().tilt) return;
+    if (PADS.on) { PADS.mv += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0); if (PADS.mv < 6) return }
+  }
+  if (e.isTrusted) padOff();
+  AIM.x = e.clientX; AIM.y = e.clientY; AIM.out = edge(e.clientX, e.clientY) });
 addEventListener('pointerdown', e => {
-  unlock(); AIM.x = e.clientX; AIM.y = e.clientY; AIM.out = edge(e.clientX, e.clientY);
+  unlock();
+  if (G.state === 'play' && !G.paused && e.isTrusted && e.pointerType === 'mouse') {
+    if (e.button === 0 && (PADS.fire || performance.now() - PADS.fireT < ECHO || padNow().fire)) return;  /* the controller's own trigger, seen again as a click */
+    if (!PADS.on) { AIM.x = e.clientX; AIM.y = e.clientY; AIM.out = edge(e.clientX, e.clientY) }
+  } else { AIM.x = e.clientX; AIM.y = e.clientY; AIM.out = edge(e.clientX, e.clientY); if (e.isTrusted) padOff() }
   if (G.state === 'cont' && e.button === 0 && !e.target.closest('.btn')) { doContinue(); return }
   if (G.state !== 'play' || G.paused) return;
   /* 0.14.0 one trigger (Jacob, 21 Dec): the trigger is the only button. A shot off the screen still tops the rifle up */
   if (e.button !== 0) { e.preventDefault(); return }
   if (AIM.out) { startReload(); return }
-  AIM.down = true; AIM.fresh = true
+  AIM.md = AIM.down = true; AIM.fresh = true; AIM.mt = performance.now()
 });
-addEventListener('pointerup', e => { if (e.button === 0) AIM.down = false });
-addEventListener('pointercancel', () => AIM.down = false);
-document.addEventListener('mouseleave', () => { AIM.out = true });
+addEventListener('pointerup', e => { if (e.button === 0) { AIM.md = false; AIM.down = PADS.fire } });
+addEventListener('pointercancel', () => { AIM.md = false; AIM.down = PADS.fire });
+document.addEventListener('mouseleave', () => { if (!PADS.on) AIM.out = true });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('auxclick', e => e.preventDefault());
+let escT = -1e9;
+/* a key that arrives with a controller button is Steam's copy of that button */
+addEventListener('keydown', e => { if (!e.isTrusted) return; if (performance.now() - PADS.btnT < ECHO || padNow().btn) { e.preventDefault(); e.stopImmediatePropagation() } else padOff() }, true);
 addEventListener('keydown', e => {
   if (e.repeat) return; const k = e.key.toLowerCase();
-  if (k === 'escape' || k === 'p') { if (G.state === 'play') G.paused ? resume() : pause(); return }
+  if (k === 'escape' || k === 'p') { if (G.state === 'play') { escT = performance.now(); G.paused ? resume() : pause() } return }
   if (G.state !== 'play' || G.paused) return;
   if (k === 'r') startReload(); if (k === 'g' || k === 'q') throwNade();
 });
-addEventListener('blur', () => { AIM.down = false; if (G.state === 'play' && !G.paused && !G.bot) pause() });
+addEventListener('blur', () => { AIM.md = AIM.down = false; if (G.state === 'play' && !G.paused && !G.bot) pause() });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play' && !G.paused && !G.bot) pause() });
 
 // ---------- game controller: the sticks steer the crosshair (like the bot drives AIM), RT shoots ----------
 // Menus use the Studio Pad Kit (jss-pad.js). The pad only takes over while it was the last thing used: a mouse,
 // lightgun, touch or key hands control straight back. Attract demos (#showcase) never read the pad.
-const PADS = { on: false, prev: [], fire: false };
+const PADS = { on: false, prev: [], fire: false, stickT: -1e9, btnT: -1e9, fireT: -1e9, mv: 0, seen: {} };
 function getPad() {
   if (SHOWCASE) return null;
   if (window.JSSPAD) return JSSPAD.pad();
   const ps = navigator.getGamepads ? navigator.getGamepads() : []; for (const g of ps) if (g && g.connected) return g; return null;
 }
-function padOff() { if (!PADS.on) return; PADS.on = false; if (PADS.fire) { PADS.fire = false; AIM.down = false } document.documentElement.classList.remove('padxh') }
-addEventListener('pointermove', e => { if (e.isTrusted && Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0) > 2) padOff() });
-addEventListener('pointerdown', e => { if (e.isTrusted) padOff() }, true);
-addEventListener('keydown', e => { if (e.isTrusted) padOff() }, true);
-function stick(x, y) { const m = Math.hypot(x, y), dz = 0.15; if (m < dz) return [0, 0]; const n = Math.min(1, (m - dz) / (1 - dz)), v = 0.25 * n + 2 * n * n * n; return [x / m * v, y / m * v] }  // screen heights per second: fine near the centre, fast at full tilt
+/* a button that is down, or a stick that is off centre, when a pad first shows up counts only once it has moved: a stuck pad can't hold the aim */
+function readPad(gp) { const s = PADS.seen[gp.index] || (PADS.seen[gp.index] = { up: [], ok: [], a0: [...gp.axes] });
+  const held = gp.buttons.map((b, i) => { const d = b.pressed || b.value > 0.5; if (!d) s.up[i] = true; return d && !!s.up[i] });
+  const ax = i => { const v = gp.axes[i] || 0; if (!s.ok[i] && (Math.abs(s.a0[i] || 0) < 0.3 || Math.abs(v) < 0.15 || Math.abs(v - s.a0[i]) > 0.25)) s.ok[i] = true; return s.ok[i] ? v : 0 };
+  const b7 = gp.buttons[7]; return { held, l: stick(ax(0), ax(1)), r: stick(ax(2), ax(3)), rt: !!(b7 && s.up[7] && (b7.pressed || b7.value > 0.35)) } }
+/* the pad as it is this moment, for telling a real mouse or key from Steam's copy */
+function padNow() { const gp = getPad(); if (!gp) return { tilt: false, btn: false, fire: false }; const p = readPad(gp); return { tilt: !!(p.l[0] || p.l[1] || p.r[0] || p.r[1]), btn: p.rt || p.held.some(Boolean), fire: p.rt } }
+function padOff() { if (!PADS.on) return; PADS.on = false; if (PADS.fire) { PADS.fire = false; AIM.down = AIM.md } document.documentElement.classList.remove('padxh') }
+function stick(x, y) { const m = Math.hypot(x, y), dz = 0.18; if (m < dz) return [0, 0]; const n = Math.min(1, (m - dz) / (1 - dz)), v = 0.25 * n + 2 * n * n * n; return [x / m * v, y / m * v] }  // screen heights per second: fine near the centre, fast at full tilt
 function stepPad(rdt) {
   const gp = getPad(); if (!gp) { padOff(); PADS.prev = []; return }
-  const held = gp.buttons.map(b => b.pressed || b.value > 0.5), edge = i => held[i] && !PADS.prev[i];
-  const a = gp.axes, l = stick(a[0] || 0, a[1] || 0), r = stick(a[2] || 0, a[3] || 0);
-  if (held.some(Boolean) || l[0] || l[1] || r[0] || r[1]) { if (!PADS.on) { PADS.on = true; document.documentElement.classList.add('padxh') } }
-  if (edge(9)) {   // Start: pause and resume (the kit leaves Start to us), or start from the title
+  const { held, l, r, rt } = readPad(gp), now = performance.now(), edge = i => held[i] && !PADS.prev[i], tilt = l[0] || l[1] || r[0] || r[1];
+  if (tilt) PADS.stickT = now; if (rt || held.some(Boolean)) PADS.btnT = now;
+  if (tilt || held.some((h, i) => h && !PADS.prev[i])) { PADS.mv = 0; if (!PADS.on) { PADS.on = true; document.documentElement.classList.add('padxh') } }
+  if (edge(9) && now - escT > ECHO) {   // Start: pause and resume (the kit leaves Start to us), or start from the title
     if (G.state === 'play' && !G.bot) G.paused ? resume() : pause();
     else if (G.state === 'title' && $('bPlay').style.display !== 'none') { unlock(); start() }
   }
   if (PADS.on && G.state === 'play' && !G.paused && !G.bot) {
     const dt = Math.min(0.05, rdt), sp = innerHeight * dt;
-    if (l[0] || l[1] || r[0] || r[1]) { AIM.x = clamp(AIM.x + (l[0] + r[0]) * sp, 3, innerWidth - 4); AIM.y = clamp(AIM.y + (l[1] + r[1]) * sp, 3, innerHeight - 4); AIM.out = false }
-    const rt = !!(gp.buttons[7] && (gp.buttons[7].pressed || gp.buttons[7].value > 0.35));
-    if (rt && !PADS.fire) { unlock(); AIM.down = true; AIM.fresh = true } else if (!rt && PADS.fire) AIM.down = false;
+    if (tilt) { AIM.x = clamp(AIM.x + (l[0] + r[0]) * sp, 3, innerWidth - 4); AIM.y = clamp(AIM.y + (l[1] + r[1]) * sp, 3, innerHeight - 4); AIM.out = false }
+    if (rt && !PADS.fire) { unlock(); PADS.fireT = now; AIM.down = true; if (now - AIM.mt > ECHO) AIM.fresh = true } else if (!rt && PADS.fire) { PADS.fireT = now; AIM.down = AIM.md }
     PADS.fire = rt;
     /* 0.14.0: RT is the only button in play; reloads and grenades happen on their own */
   } else if (G.state === 'cont' && edge(7)) doContinue();   // shoot to continue
-  else if (PADS.fire) { PADS.fire = false; AIM.down = false }
+  else if (PADS.fire) { PADS.fire = false; AIM.down = AIM.md }
   PADS.prev = held;
 }
 window.JSS_PAD = {
@@ -587,6 +608,8 @@ function banner(t, s = '') { $('msgT').textContent = t; $('msgS').textContent = 
 const post = cap => { if (SHOWCASE) try { parent.postMessage({ jssCap: cap }, '*') } catch (e) {} };
 export function start(li = 0) { return startLevel(li, true) }
 /* 0.6.0: load (the first time) and enter a level. fresh: a new run (score and stats reset); otherwise the run carries on from the last level */
+/* 0.15.2 the next level is read in and built only while nobody is fighting: building Rosie's in the first seconds of play froze the street for a third of a second at a time */
+HOLD.wait = () => new Promise(r => { const q = () => G.state === 'play' && !G.paused ? setTimeout(q, 200) : r(); q() });
 const lvLoad = li => { const L = LEVELS[li]; if (!L.build) return Promise.resolve(); return L.ready || (L.ready = L.build()) };
 async function startLevel(li, fresh) {
   const L = LEVELS[li]; if (!L) return; const me = ++LV.n; G.lv = li;
@@ -600,7 +623,7 @@ async function startLevel(li, fresh) {
   routeAt(0, _r); VIEW.x = _r.x; VIEW.z = _r.z; VIEW.tx = _r.tx; VIEW.tz = _r.tz; VIEW.lx = VIEW.x + _r.tx * 12; VIEW.ly = 1.35; VIEW.lz = VIEW.z + _r.tz * 12;
   if (moved) { cam.position.set(VIEW.x, EYE, VIEW.z); cam.lookAt(VIEW.lx, VIEW.ly, VIEW.lz); cam.updateMatrixWorld(); R.shadowMap.needsUpdate = true;
     /* 0.15.1 another level has other lights, so its shaders are new the first time: build them behind the black card instead of freezing for 4 s */
-    if (!LV.warm.has(wid)) { LV.warm.add(wid); G.state = 'load'; fadeTo(1, 'Loading ' + (L.full || L.name)); await new Promise(r => setTimeout(r, 60)); await buildShaders(cam); if (me !== LV.n) return; G.state = 'play'; G.t0 += CLOCK.t - G.moveT0; G.lv0.t = G.moveT0 = CLOCK.t } }
+    if (!LV.warm.has(wid)) { LV.warm.add(wid); G.state = 'load'; fadeTo(1, 'Loading ' + (L.full || L.name)); await new Promise(r => setTimeout(r, 60)); rewarm(); await buildShaders(cam); if (me !== LV.n) return; warmDraw(); unwarm(); G.state = 'play'; G.t0 += CLOCK.t - G.moveT0; G.lv0.t = G.moveT0 = CLOCK.t } }
   $('stL').textContent = L.place; $('st').textContent = L.time; setGun('rifle'); for (const id of ['title', 'end', 'cont', 'pause', 'tally']) $(id).classList.remove('on'); $('boss').classList.remove('on');
   $('hud').classList.add('on'); document.body.classList.add('play'); ambience(true); music('fight'); banner(L.mode ? L.name : 'Level ' + (li + 1), L.mode ? L.tag : L.full || L.name); post(L.place + ', ' + L.time);
   document.documentElement.classList.remove('sc-wait'); hud(true); fadeTo(0);
@@ -656,9 +679,14 @@ const LOCKS = []; function stepLocks() { let n = 0; const sh = Math.min(innerWid
     if (boss) weakPos(e, _sp); else { _sp.set(e.x, 1.35, e.z) } const dist = _sp.distanceTo(cam.position); _sp.project(cam); if (_sp.z > 1) continue;
     let el = LOCKS[n]; if (!el) { el = document.createElement('div'); el.className = 'lock'; document.body.appendChild(el); LOCKS.push(el) } n++;
     const atk = !boss || e.state === 'throw' || e.state === 'cwind', k = !atk ? 0 : clamp(e.t / (e.state === 'cwind' ? 0.95 * DIFF.tell : tellOf(e)), 0, 1), hpx = innerHeight / (2 * dist * Math.tan(cam.fov * Math.PI / 360));
-    const sz = boss ? clamp(hpx * 1.0, sh * 0.09, sh * 0.3) * (atk ? 1.9 - k * 0.9 : 1) : clamp(hpx * 1.3, sh * 0.18, sh * 0.4) * (1 - k * 0.6); el.style.display = 'block'; el.style.width = el.style.height = sz + 'px';
-    el.style.transform = `translate(${(_sp.x + 1) / 2 * innerWidth - sz / 2}px,${(1 - _sp.y) / 2 * innerHeight - sz / 2}px)`; el.classList.toggle('hot', atk && k > 0.7) }
-  for (let i = n; i < LOCKS.length; i++) LOCKS[i].style.display = 'none' }
+    const sz = boss ? clamp(hpx * 1.0, sh * 0.09, sh * 0.3) * (atk ? 1.9 - k * 0.9 : 1) : clamp(hpx * 1.3, sh * 0.18, sh * 0.4) * (1 - k * 0.6); /* 0.15.2 one size, scaled: changing its width laid out and repainted the ring every frame */ const B = Math.round(sh * 0.4); if (el.B !== B) { el.B = B; el.style.width = el.style.height = B + 'px' } if (!el.on) { el.on = true; el.style.display = 'block' }
+    el.style.transform = `translate(${(_sp.x + 1) / 2 * innerWidth - sz / 2}px,${(1 - _sp.y) / 2 * innerHeight - sz / 2}px) scale(${sz / B})`; el.classList.toggle('hot', atk && k > 0.7) }
+  for (let i = n; i < LOCKS.length; i++) if (LOCKS[i].on) { LOCKS[i].on = false; LOCKS[i].style.display = 'none' } }
+/* 0.15.2 paint each on-screen overlay once, all but invisible, before the title: the browser froze for up to a fifth of a second the first time each one showed */
+async function warmHud() { const w = document.createElement('div'); w.style.cssText = 'position:fixed;inset:0;opacity:.01;pointer-events:none;z-index:9999';
+  for (const id of ['hud', 'msg', 'hurt', 'xh', 'boss']) { const c = $(id).cloneNode(true); c.classList.add('on', 'hit'); c.style.cssText += ';display:block;opacity:1;animation:none'; w.appendChild(c) }
+  for (const k of ['lock', 'lock hot', 'pop', 'pop hs']) { const d = document.createElement('div'); d.className = k; d.textContent = k[0] === 'p' ? '100' : ''; d.style.cssText = 'display:block;width:40vh;height:40vh'; w.appendChild(d) }
+  document.body.appendChild(w); for (let i = 0; i < 3; i++) await new Promise(r => setTimeout(r, 50)); w.remove() }
 function stepXH(dt) { const el = $('xh'); el.style.transform = `translate(${AIM.x}px,${AIM.y}px) scale(var(--xs,1))`;  /* scale after the move, so it stays centred on the aim */ if (xhT > 0 && (xhT -= dt) <= 0) el.classList.remove('hit', 'kill') }
 
 // ---------- the showcase bot: aims at the nearest zombie on screen and holds the trigger ----------
@@ -713,7 +741,7 @@ function stepTitleCam() { const t = CLOCK.t * 0.05; VIEW.x = 2.8 + Math.sin(t) *
 /* 0.13.1 no frame cap: the game draws at the screen's refresh rate (0.8.0 held it at 60). Everything steps by real time, so speed is the same at any rate */
 function frame(now) { requestAnimationFrame(frame); if (G.manual) return; const raw = (now - last) / 1000; last = now; stepPad(raw); if (G.paused) return;
   const n = Math.min(4, Math.max(1, Math.ceil(raw / (1 / 30) - 0.01))), st = Math.min(raw, 4 / 30) / n; for (let i = 0; i < n; i++) tick(st, i === n - 1);
-  if (G.state === 'play') { VM.visible = !SET.lg && !P.dead; perfT += raw; perfN++; if (perfT > 3) { if (perfT / perfN > 1 / 45) lowerRes(); perfT = perfN = 0 } } }
+  if (G.state === 'play') { VM.visible = !SET.lg && !P.dead; if (raw < 0.1) { perfT += raw; perfN++ } if (perfT > 3) { if (perfT / perfN > 1 / 50) lowerRes(); perfT = perfN = 0 } } }
 
 // ---------- title buttons and settings ----------
 function applySet() { document.documentElement.classList.toggle('lg', SET.lg); document.documentElement.classList.toggle('noxh', !SET.xh);
@@ -749,15 +777,15 @@ $('ver').textContent = 'v' + VERSION; applySet();
   await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde(), loadFP(), loadProbe()]);
   bakeNear();  /* 0.12.0 the near horde bakes from the street zombies, so after the cast is in */
   unifyWorld(S); bakeLamps(); bakeLamps([0, 0]); lightAll(); await finishLook();
-  { let n = 0; S.traverse(o => { if (o.isMesh && /aircon/i.test(o.name + (o.parent ? o.parent.name : ''))) { o.visible = false; n++ } }); console.log('roof units hidden', n) }  // built for the top-down camera; never seen from the street
+  { let n = 0; S.traverse(o => { if (o.isMesh && /aircon/i.test(o.name + (o.parent ? o.parent.name : ''))) { o.visible = false; o.userData.never = true; n++ } }); console.log('roof units hidden', n) }  // built for the top-down camera; never seen from the street
   R.shadowMap.autoUpdate = false;  // the moon's shadows redraw every other frame (half the shadow cost; nothing moves far in 33 ms)
   makePlayer(); W.P = P; W.EN = EN; P.c.root.visible = false; buildVM();
   warmPools({ worker: 33, officer: 33, cop: 9, runner: 34, boss: 1 });  /* 0.9.2: +22 each for horde zombies swapped to full rigs up close */
   dropGun(0, -60); explosion(0, -60, 0.1, { loud: false });
   for (const v of Object.values(VMG)) v.g.visible = true; vmFlash.visible = true;
   cam.position.set(2.8, EYE, 30); cam.lookAt(0, 1.4, 0); cam.updateMatrixWorld();
-  warmGuns(); await buildShaders(cam);  /* 0.15.1 every shader builds side by side while the page stays alive */
-  R.shadowMap.needsUpdate = true; draw(); VM2.w = false; draw(); VM2.w = VM2.on;  /* both kinds of held gun are drawn once here, so neither compiles mid-play */
+  warmGuns(); warmWrecks(); await Promise.all([buildShaders(cam), warmHud()]);  /* 0.15.1 every shader builds side by side while the page stays alive */
+  R.shadowMap.needsUpdate = true; draw(); VM2.w = false; draw(); VM2.w = VM2.on;  /* both kinds of held gun are drawn once here, so neither compiles mid-play */ warmDraw();
   unwarm(); clearFX(); clearPickups(); for (const [k, v] of Object.entries(VMG)) v.g.visible = k === 'rifle'; vmFlash.visible = false;
   $('ld').style.display = 'none'; $('bPlay').style.display = 'inline-block'; $('lvRow').style.display = 'flex';
   preloadMusic(); setTimeout(() => lvLoad(1).then(() => lvLoad(2)).catch(e => console.warn('level preload', e)), 1500);  /* Rosie's, then the station, load in the background while the title shows */ G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);

@@ -92,8 +92,10 @@
     var any = gp.buttons.some(function (x) { return x.pressed }) || gp.axes.some(function (v) { return Math.abs(v) > .5 });
     if (any) { S.active = true; S.used = now } JSSPAD.active = S.active;
     var playing = C.playing && C.playing();
-    if (playing || !S.active) { focus(null); hint(false); S.prev = gp.buttons.map(function (x) { return x.pressed }); return }
+    if (!S.active && !playing) { hint(false); S.prev = gp.buttons.map(function (x) { return x.pressed }); return }
+    if (playing) { focus(null); hint(false); S.prev = gp.buttons.map(function (x) { return x.pressed }); return }
     var list = items(); hint(list.length > 0);
+    if (S.el && !S.el.classList.contains('padf')) S.el.classList.add('padf');
     if (!S.el || list.indexOf(S.el) < 0) focus(list.filter(function (e) { return /(^|\s)(on|sel|selected|active|primary|am)(\s|$)/.test(e.className) })[0] || list[0] || null);
     var ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
     var d = b(12) || ay < -.6 ? 'u' : b(13) || ay > .6 ? 'd' : b(14) || ax < -.6 ? 'l' : b(15) || ax > .6 ? 'r' : '';
@@ -109,8 +111,11 @@
     ring(); S.prev = gp.buttons.map(function (x) { return x.pressed });
   }
   window.JSSPAD = { pad: function () { return DEMO() ? null : pad() }, ps: false, active: false, refresh: function () { focus(null) }, held: function (i) { return !!S.prev[i] } };
-  addEventListener('pointerdown', function (e) { if (e.isTrusted) { S.active = false; focus(null); hint(false) } }, true);
-  addEventListener('keydown', function (e) { if (e.isTrusted) { S.active = false; focus(null); hint(false) } }, true);
+  /* Steam's desktop layout sends each pad press again as a key or a click. The kit used to drop its place in the menu for it, so the D-pad
+     never got past the second button. Now the frame only hides, and comes back where it was */
+  function rest(e) { if (!e.isTrusted) return; var p = DEMO() ? null : pad(); if (p && p.buttons.some(function (x) { return x.pressed })) return; S.active = false; if (S.el && S.el.classList) S.el.classList.remove('padf'); ring(); hint(false) }
+  addEventListener('pointerdown', rest, true);
+  addEventListener('keydown', rest, true);
   requestAnimationFrame(tick);
 })();
 

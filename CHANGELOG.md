@@ -1,5 +1,18 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.15.2 (Dec 22, 2026) Steady Hands (Live)
+Jacob: "poor framerate, broken controls".
+- **One hand on the crosshair.** With Steam running, its desktop layout sends an Xbox controller out twice: as a controller, and as a mouse and keyboard. One trigger pull fired two shots, the crosshair jumped between two places, and Start could pause and unpause at once. The mouse is ignored while a stick is tilted, a press seen both ways counts once, and a mouse that really moves takes over.
+- **A stuck or drifting controller can't take the aim.** A stick or button that is already off rest when a pad appears counts only after it has moved. Stick dead zone 15% to 18%.
+- **Menus keep their place.** `jss-pad.js` dropped its menu position on every key press, so with Steam's echo the D-pad could get stuck near the top of a menu. Changed in this game's copy; the studio master and the other games still have it.
+- **Nothing is built mid-fight.** Rosie's and the station were unpacked and built during the first seconds of play. They now wait for a menu, a results card or the loading card (`HOLD` in core.js).
+- **Everything is drawn once behind the loading screen** (`warmDraw`, `warmHud`), so textures, models and overlays no longer go to the graphics card the first time they come into view. PC only for the models, to spare phone memory.
+- **Zombie shaders are built for each level's own lights** (`rewarm` in actors.js). Rosie's and the station have fewer lights than the street, and the waiting zombies weren't in the scene while those shaders were built, so the first one to walk in froze the picture.
+- **Burnt car shaders are built while loading** (`warmWrecks` in world.js). The first car to blow up froze the game for about half a second.
+- **Cheaper frames.** See-through two-sided materials are drawn in one pass (three.js re-checked their shader twice per object), and the lock-on ring is scaled, not laid out again every frame.
+- A PC that averages under 50 fps may now lower its draw resolution, to 75% at most. It was fixed at full size.
+Measured on the RTX laptop at 1920x1200, bot play, tests held to 60 fps. Time lost to stalls over 50 ms: Horde Night 0.64 s to 0.11 s in 24 s (from partway through this work); Level 1 at 0.24 s in 40 s; Rosie's one stall of 0.11 s in 24 s; the station one of 0.10 s in 12 s. No shader is built mid-play in any of them, and blowing up all eight kinds of car costs 10 ms at worst. Controls: 18 checks pass with a simulated controller echoed as mouse and keys; not tried with a real controller and Steam.
+
 ## 0.15.1 (Dec 22, 2026) Faster Loading (Live)
 Jacob: "Fix the loading". Measured on the RTX laptop with a cold browser and local files: about 43 s to a title that responds, now about 12 s. Downloads were about 5 s of it; the rest was shaders built one after another.
 - **The title no longer hides the torch.** Hiding a light changes the light count, so all of the street's shaders were rebuilt on the first title frame (14 s, frozen) and would have been again on a first death. The torch now dims to zero.

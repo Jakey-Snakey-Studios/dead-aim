@@ -2,7 +2,7 @@
 
 Target device (Jacob, Dec 20, 2026): **PC first.** Build, tune and sign off on the RTX laptop in a desktop browser (1920x1080, mouse and keyboard, controller where the game has one, 60 fps cap). The iPad mini is no longer the target or the release gate: keep touch play working where it exists, but never trade PC quality for it. Only Scrap Dome stays iPad mini first.
 
-Stage: Vertical Slice   Current version: 0.15.0
+Stage: Vertical Slice   Current version: 0.15.2
 
 **Paused (Jacob, Dec 20, 2026).** Steel Badge is the lead light gun game and is finished to 1.0 first. This game takes no new features until then; only fixes Jacob reports. (Jacob asked for the other shooters' gameplay upgrades on Dec 22, 2026: 0.14.0.) When it restarts, it gets the shared cabinet layer from Steel Badge (`steel-badge/docs/cabinet-layer.md`: two players, coin/start, attract mode, high scores, calibration) and a locked 1.0 checklist.
 
@@ -19,7 +19,8 @@ Stage: Vertical Slice   Current version: 0.15.0
 - [x] 0.15.0 Quick Draw is live (Jacob: "Make it live", Dec 22, 2026)
 - [ ] Jacob to pick the name for 0.15.0 (working name Quick Draw) — Dec 22, 2026
 - [x] First load takes about 20 s on a cold browser — fixed in 0.15.1 (43 s to 12 s, measured to a title that responds)
-- [ ] A hitch of up to half a second in the first seconds of the station (also in 0.15.0) — Dec 22, 2026
+- [x] Poor framerate and broken controls (Jacob, Dec 22, 2026): fixed in 0.15.2
+- [x] A hitch of up to half a second in the first seconds of the station: fixed in 0.15.2 — Dec 22, 2026
 - [x] Fixed with 0.15.0 going live: the public game had the off-mark cars, the crosswalk gaps, the double-drawn gun and the mid-play freezes — Dec 22, 2026
 - [ ] Horde Night still reads small (nearest zombie 14% of the screen height, median) — Dec 22, 2026
 

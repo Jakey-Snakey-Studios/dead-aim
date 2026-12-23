@@ -376,6 +376,8 @@ export function newRig(key) { const c = rig(TPL[key]); if (key === 'trooper') at
 function getRig(key) { const p = POOL[key] || (POOL[key] = []); const c = p.pop() || newRig(key); c.root.visible = true; c.m.position.y = c.t.y; S.add(c.root); return c }
 function freeRig(key, c) { if (c.horde) return; unkick(c); if (c.kicks) c.kicks.length = 0; S.remove(c.root); c.root.rotation.set(0, 0, 0); if (c.m) c.m.rotation.x = 0; if (c.mats) for (const m of c.mats) if (m.userData.e0) m.emissive.copy(m.userData.e0); c.root.position.y = 0; (POOL[key] || (POOL[key] = [])).push(c) }
 export function warmPools(n) { for (const [k, cnt] of Object.entries(n)) { if (!TPL[k]) continue; for (let i = 0; i < cnt; i++) { const c = newRig(k); c.root.position.set(i * 2 - 20, 0, -12); S.add(c.root); (POOL[k] || (POOL[k] = [])).push(c) } } }
+/* 0.15.2 one of each waiting zombie back in the scene while a level's shaders are built: each level has its own lights, so its own zombie shaders */
+export function rewarm() { for (const p of Object.values(POOL)) if (p.length) { p[0].root.visible = true; S.add(p[0].root) } }
 export function unwarm() { for (const p of Object.values(POOL)) for (const c of p) S.remove(c.root) }
 /* Dead Aim 0.4.2: start a fresh zombie lying down, so it climbs to its feet over dur seconds */
 export function rise(e, dur = 1.7) { const c = e.c, a = c.acts && c.acts.die; if (!c.mx || !a) return false;
@@ -640,11 +642,11 @@ const RING = new THREE.RingGeometry(0.62, 0.78, 40).rotateX(-Math.PI / 2), BEAM 
 // from this camera. It is now a slim 3.4 m column that fades out towards the top (alpha map), so it reads as soft light, not a solid shape
 const BEAM_FADE = (() => { const c = document.createElement('canvas'); c.width = 1; c.height = 64; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 64);
   gr.addColorStop(0, '#000'); gr.addColorStop(0.55, '#3a3a3a'); gr.addColorStop(0.9, '#fff'); gr.addColorStop(1, '#999'); x.fillStyle = gr; x.fillRect(0, 0, 1, 64); return new THREE.CanvasTexture(c) })();
-const BMAT = new THREE.MeshBasicMaterial({ color: PCOL.gun, alphaMap: BEAM_FADE, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+const BMAT = new THREE.MeshBasicMaterial({ forceSinglePass: true, color: PCOL.gun, alphaMap: BEAM_FADE, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
 // 0.33.1: each pickup owns one steady glow sprite. It used to re-spawn a 34 ms glow particle every frame, so two or three overlapped
 // depending on frame timing (the glow pulsed) and, in a busy fight, the shared particle pool dropped them (the glow blinked out)
 const GMAT = {}; const gmat = k => GMAT[k] || (GMAT[k] = new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(PCOL[k]).multiplyScalar(k === 'gun' ? 0.75 : 0.55), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-const PMAT = {}; const pmat = (k, o) => PMAT[k + o] || (PMAT[k + o] = new THREE.MeshBasicMaterial({ color: PCOL[k], transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+const PMAT = {}; const pmat = (k, o) => PMAT[k + o] || (PMAT[k + o] = new THREE.MeshBasicMaterial({ forceSinglePass: true, color: PCOL[k], transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
 function drop(kind, x, z, w) { const src = kind === 'gun' ? PKG[w] : PK[kind], m = src ? src.clone(true) : null; if (!m) return;
   /* 0.34.1 (Jacob: "powerup assets are clipping"): a kill beside a wall, car or barrier dropped its pickup inside it. Push the spot clear first,
      and spin the heavy weapon at 1.1 m (was 1.6 m) so it turns inside its ring instead of sweeping through bodies and poles */
