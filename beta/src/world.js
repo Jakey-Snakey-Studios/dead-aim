@@ -568,7 +568,7 @@ function lamp(i, x, z, ry, hx, hz, top, px = x, pz = z) { const p = { x, z, hp: 
 const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz || 1, k = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l, 0, 1); return Math.hypot(x - a[0] - dx * k, z - a[1] - dz * k) };
 export function lampClear(p, dir) { const R = W.rail; if (!R) return 99; const sx = Math.sin(dir), sz = Math.cos(dir), along = p.ax * sx + p.az * sz, qx = p.ax - sx * along, qz = p.az - sz * along; let m = 99;
   for (let t = 0; t <= 1.0001; t += 0.1) { const pts = [[p.px + sx * 6.4 * t, p.pz + sz * 6.4 * t], [p.px + sx * 6.4 + qx * t, p.pz + sz * 6.4 + qz * t]];
-    for (const [x, z] of pts) for (let i = 0; i < R.length - 1; i++) m = Math.min(m, segD(x, z, R[i], R[i + 1])) } return m }
+    for (const [x, z] of pts) for (let i = 0; i < R.length - 1; i++) m = Math.min(m, segD(x, z, R[i], R[i + 1])); if (W.sight) for (const [x, z] of pts) for (const [a, b] of W.sight) m = Math.min(m, segD(x, z, a, b) + 0.2) /* 0.21.0 nor across what you look at from a stop */ } return m }
 function fallDir(p, want) { let best = want, bm = -1;
   for (let k = 0; k <= 12; k++) for (const sg of k ? [1, -1] : [1]) { const d = want + sg * k * Math.PI / 12, m = lampClear(p, d); if (m >= 2) return d; if (m > bm) { bm = m; best = d } }
   return best }
@@ -619,7 +619,7 @@ export async function buildLevel() {
   const pre = new Set(S.children);  /* 0.6.0: everything added from here on belongs to the block (level 1) */
   K.lamp = K.streetlight; steelLamp(K.lamp);
 
-  KW = K.dtf || null; K.trashbin = K.trash;  /* 0.21.0 the scanned steel bin; the plain green one had no surface */
+  KW = K.dtf || null; K.trashbin = K.trash; K.barrel = K.trash;  /* 0.21.0 the scanned steel bin; the plain green one had no surface */
   // ground: dirt and gravel blended in world space, roads, lane paint, sidewalks and curbs
   const gm = PBR('Ground037', [1, 1], { rough: 0.95, col: 0x6f6a62 }); const tB = tex('Gravel043_c', [1, 1], true), tG = tex('Grass004_c', [1, 1], true);
   gm.onBeforeCompile = sh => { sh.uniforms.tB = { value: tB }; sh.uniforms.tG = { value: tG }; sh.uniforms.tNoise = { value: NOISE };

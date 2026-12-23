@@ -14,8 +14,9 @@ import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { loadProbe, finishLook, bulletHole } from './look.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Reload } from './pistol.js';
 
-export const VERSION = '0.21.0';
+export const VERSION = '0.21.1';
 export const CHANGES = [
+  ['0.21.1 Clear View', 'Fallen lamp posts stay out of your line of fire', 'The Marauder\'s health bar sits at the bottom, off its head', 'Steel counters in the diner kitchen', 'A lamp at the dark corner of the dead end'],
   ['0.21.0 Flesh And Steel', 'Every wall, car and zombie now has a lit side and a shaded side, with dark corners and highlights', 'The dead share one look up close and in a crowd: sick skin, blood on the mouth, chest and hands, cloth that looks like cloth', 'They climb the yard fences and drop down, run straight down the station stairs, and flood out of the train', 'The shops and brick blocks stand at full height with lit rooms behind the glass', 'New turnstiles, a steel train with glass, posters, a menu board and litter', 'The dead-end fence is gone: the horde comes round the dark corner'],
   ['0.20.1 The Marauder Keeps Its Distance', 'The Marauder walks in from down the street instead of landing on top of you, and you turn to face it if it gets round you'],
   ['0.20.0 Out Of The Dark', 'Zombies come round corners, out of the dark and off the train. None appear in front of you', 'The crowd builds: a few at first, more and more the longer a fight runs', 'They walk round cars, drums, stools and bins instead of through them', 'Nothing you cannot see can hit you', 'New cars, trucks, a bus and fuel drums, and burnt-out wrecks that look burnt', 'Street lights have real steel and concrete surfaces', 'Phones use about a third less graphics memory by the last level'],
@@ -84,7 +85,7 @@ function setRoute(L) { LVL = L; ROUTE = L.route; STOPS = ROUTE.map((n, i) => n.s
     const x0 = p[0] + (a.p[0] - p[0]) * c / la, z0 = p[1] + (a.p[1] - p[1]) * c / la, x1 = p[0] + (b.p[0] - p[0]) * c / lb, z1 = p[1] + (b.p[1] - p[1]) * c / lb;
     for (let k = 0; k <= 12; k++) { const t = k / 12, u = 1 - t; add(u * u * x0 + 2 * u * t * p[0] + t * t * x1, u * u * z0 + 2 * u * t * p[1] + t * t * z1); if (k === 6) n.s = ROUTE_LEN } }
   W.rail = ROUTE.map(n => n.p) }  /* world.js keeps fallen lamps off the rail */
-setRoute(LEVELS[0]);
+setRoute(LEVELS[0]); W.sight = ROUTE.filter(r => r.stop).flatMap(r => r.stop.beats.map(b => { const dx = b.look[0] - r.p[0], dz = b.look[1] - r.p[1], l = Math.hypot(dx, dz) || 1, k = Math.min(l, 9); return [r.p, [r.p[0] + dx / l * k, r.p[1] + dz / l * k]] }));
 function routeAt(s, out) { s = clamp(s, 0, ROUTE_LEN); let i = 0; while (i < PTS.length - 2 && s > PTS[i + 1].s) i++; const a = PTS[i], b = PTS[i + 1], l = b.s - a.s, k = (s - a.s) / l;
   out.x = a.x + (b.x - a.x) * k; out.z = a.z + (b.z - a.z) * k; out.tx = (b.x - a.x) / l; out.tz = (b.z - a.z) / l; return out }
 

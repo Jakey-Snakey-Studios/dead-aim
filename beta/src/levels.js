@@ -53,7 +53,7 @@ export const LEVELS = [
         { look: [-9, -10], waves: [['walker', 7], ['runner', 3]], d: [5, 12], from: [[-12.4, -11.8], [-10.4, -12.4], [-8, -11.8], [-5.8, -12.4]], fromK: 0.85 },
         { look: [-30, -0.5], waves: [['walker', 8], ['runner', 4]], d: [8, 18] }] } },
       { p: [-21, -0.5], stop: { name: 'Dead End', beats: [
-        { look: [-40, -0.5], waves: [['horde', 40]], d: [10, 18], horde: true, crate: 'mini', from: [[-37.5, -6.5], [-37, -8.5], [-38.5, -8.5], [-37.5, -11], [-36.5, -13], [-38.6, -13]], fromK: 1 }] } }
+        { look: [-40, -0.5], waves: [['horde', 40]], d: [10, 18], horde: true, crate: 'mini', from: [[-37.5, -4.8], [-37, -6.2], [-38.5, -6], [-37.5, -8.5], [-36.5, -10.5], [-38.6, -10.5]], fromK: 1 }] } }
     ] },
   /* Level 3: down the stairs into the ticket hall, through the turnstiles to the platform, a train pulls in full of them, then west
      along the platform to the service passage. Zombies come down the street stairs, climb the turnstiles and benches, pour out of the

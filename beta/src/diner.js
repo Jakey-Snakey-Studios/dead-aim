@@ -87,6 +87,7 @@ export async function buildDiner() {
 
     /* 0.21.0 the kitchen's fridge and stoves had no surface at all; the chrome trim is the same metal */
     for (const k of ['fridge', 'stove']) if (M[k]) M[k].scene.traverse(m => { if (m.isMesh) for (const q of [].concat(m.material)) if (q.isMeshStandardMaterial && !q.transparent) steel(q, { key: 'kit' + k, tint: 0.85, rough: 0.36, metal: 0.55, low: 0.35, keep: true }) });
+    if (M.cabinets) M.cabinets.scene.traverse(m => { if (m.isMesh) for (const q of [].concat(m.material)) if (q.isMeshStandardMaterial) { q.color.setHex(0xa8aeb0); steel(q, { key: 'kitcab', tint: 0.66, rough: 0.38, metal: 0.5, low: 0.3 }) } });  /* a diner kitchen works on steel; the brown wood read as mud */
     const chrome = steel(new THREE.MeshStandardMaterial({ color: 0xaeb4b8 }), { key: 'chrome', low: 0.05, rough: 0.24 }), dark = new THREE.MeshStandardMaterial({ color: 0x1a1512, roughness: 0.6 }), woodF = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.5 });
     // ---------- ground ----------
     floor(-10, 10, 10, 22, dfloor).material.map.repeat.set(20 / 3, 12 / 3);
@@ -185,7 +186,7 @@ export async function buildDiner() {
     /* 0.14.1: the two drainpipes are gone. The model is a whole sheet of gutter parts in one mesh, so at 8 m tall it hung giant pipes across the alley and through the camera */
     for (const [x, z, r] of [[-20, -3.25, 0], [16, -3.25, 0], [-8, 2.3, Math.PI]]) put('aircon', x, z, r, { len: 1, y: 1.9, box: false });
     for (const [x, z, r] of [[6, 2.25, Math.PI], [-22, 2.25, Math.PI], [16, 2.25, Math.PI]]) { const s = put('seclight', x, z, r, { len: 0.4, y: 2.9, box: false }); lamp(x, 2.9, z + (z > 0 ? -0.24 : 0.24)) }
-    lamp(-38, 3.4, -8.5);
+    lamp(-38, 3.4, -8.5); lamp(-36.8, 3.6, -4.2);
     // dumpsters, bins and junk along both walls (cover the zombies use)
     put('dumpster', 14.6, 1.1, Math.PI, { len: 1.9, box: true }); put('dumpster', -2.8, -2.2, 0, { len: 1.9, box: true }); put('dumpster', -19, -2.2, 0, { len: 1.9, box: true });
     put('dumpster', -26.5, 1.1, Math.PI, { len: 1.9, box: true });

@@ -1,5 +1,8 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.21.1 (Dec 23, 2026) Clear View (Test Page)
+Found in the Review 4 clips. A shot-down lamp post never falls across what you look at from a stop. The Marauder's name and health bar moved to the bottom of the screen, off its head. The plain green drums are scanned steel bins. The diner kitchen has steel counters. A second lamp lights the corner the dead-end horde comes round, and they start closer to it.
+
 ## 0.21.0 (Dec 23, 2026) Flesh And Steel (Test Page, Working Name)
 Jacob's 26 notes on Review 3, and "polish up the environments and npcs to have them all match in quality and shading and move smoothly".
 - **Shading.** The baked street-light map knew how bright a spot was, not where the light came from, so everything took flat light. A second map (built at load, 256 px) holds the way to the light and how closed in the ground is. One block of shader gives every surface a lit and a shaded side, a highlight, dark corners and surface relief from its own picture, on every device.
