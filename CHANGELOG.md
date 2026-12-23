@@ -1,5 +1,14 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.17.0 (Dec 22, 2026) The Living Street (Test Page)
+Jacob: "full and dynamic environments with assets and matching designs". First part, Level 1.
+- **The street closes in.** Three brick corner blocks (the Downtown kit we already use) stand where there were open lots.
+- **Weather.** Rain, rings on the wet road, blown paper, steam from the drains and far lightning, with recorded rain and thunder. All moved on the graphics card (`alive.js`).
+- **Loose things react.** Cones, drums, bins, boxes and rubbish bags jump, tumble and settle when shot; blasts throw them, and zombies knock the light ones aside.
+- **Phone version.** 420 raindrops instead of 2,200, no road rings, half the loose things, no extra textures; 15 to 20% more triangles in most views.
+- Tested on PC at 1920x1200: 9.2 ms of processor time a frame (median) at Level 1 and 7.1 ms in Horde Night, longest stall 0.17 s. The 6 ms target is still open.
+- Still to come: set entrances (windows, doors, cars), swinging signs and flickering neon, and the other levels.
+
 ## 0.16.0 (Dec 22, 2026) Gore And Reactions (Test Page)
 Jacob: "Let's push this towards a modern House of the Dead shooter. More reaction animations from hit enemies? Blow off heads on head shot?" Studied from The House of the Dead 2 Remake (2025), the House of the Dead Remake and Scarlet Dawn; measurements and links are in DESIGN.md.
 - **Heads burst.** A headshot kill splits the head into skull caps, face, jaw and back, cut from the zombie's own model, or takes only the top off. Now and then the body staggers on for a moment without it.
