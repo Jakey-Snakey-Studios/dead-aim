@@ -17,20 +17,25 @@ try {
     await pg.goto(`http://localhost:${srv.address().port}/beta/index.html?look=${k}`);
     await pg.waitForFunction(() => window.__ready, null, { timeout: 90000 });
     if (!n) console.log('card', await pg.evaluate(() => { const g = __da.R.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e && g.getParameter(e.UNMASKED_RENDERER_WEBGL) }));
+    /* every level is built first, and from then on nothing moves but our own steps: seeded dice, a clock that only ticks when we do */
+    await pg.evaluate(async () => { const D = __da; D.manual(true); D.G.botHuman = true; D.bot(true);
+      for (let i = 0; i < 900 && !D.LEVELS.every(l => !l.build || l.ready); i++) await new Promise(r => setTimeout(r, 100)); await Promise.all(D.LEVELS.map(l => l.ready));
+      const real = performance.now.bind(performance); let t = 1e6, held = false; performance.now = () => held ? t : real();
+      window.__hold = on => { held = on }; window.__step = () => { t += 1000 / 60 };
+      window.__seed = a => { Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } } });
     for (const [name, [id, stop, secs, gun, blast]] of MOM) {
-      const li = await pg.evaluate(id => { const D = __da, li = D.LEVELS.findIndex(l => l.id === id); D.manual(false); D.G.botHuman = true; D.bot(true); D.start(li); return li }, id);
-      await pg.waitForFunction(() => __da.G.state === 'play', null, { timeout: 60000 });
-      const got = await pg.evaluate(async ({ stop, secs, gun, blast, seed }) => {
-        const D = __da, G = D.G; D.manual(true);
-        let a = seed; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 };
-        const step = async (f, max) => { for (let i = 0; i < max && !f(i); i++) { D.P.hp = Math.max(D.P.hp, 5); D.tick(1 / 60, i % 120 === 119); if (i % 30 === 0) await new Promise(r => setTimeout(r, 0)) } };
+      const got = await pg.evaluate(async ({ id, stop, secs, gun, blast }) => {
+        const D = __da, G = D.G, li = D.LEVELS.findIndex(l => l.id === id), { CLOCK, clearLater } = await import('./beta/src/core.js'), { explosion } = await import('./beta/src/fx.js');
+        await D.start(li); await new Promise(r => setTimeout(r, 300)); clearLater(); CLOCK.t = 1000; CLOCK.f = 0; __seed(777 + li * 10 + stop); await D.start(li);   /* the second start is warm: nothing left to load */
+        __hold(true); const step = async (f, max) => { for (let i = 0; i < max && !f(i); i++) { D.P.hp = Math.max(D.P.hp, 5); __step(); D.tick(1 / 60, i % 120 === 119); if (i % 30 === 0) await new Promise(r => setTimeout(r, 0)) } };
         await step(() => G.stop >= stop && G.phase === 'stop', 60 * 240); const at = [G.stop, G.phase, G.state];
         if (gun) D.giveHeavy(gun);
         await step(i => i >= secs * 60, 99999);
         if (blast) {   /* the third nearest of the dead, so the fire is in view and not in the lens */
-          const { explosion } = await import('./beta/src/fx.js'), far = e => Math.hypot(e.x - D.VIEW.x, e.z - D.VIEW.z), e = D.EN.filter(e => e.alive).sort((p, q) => far(p) - far(q))[2] || { x: D.VIEW.x, z: D.VIEW.z - 9 };
+          const far = e => Math.hypot(e.x - D.VIEW.x, e.z - D.VIEW.z), e = D.EN.filter(e => e.alive).sort((p, q) => far(p) - far(q))[2] || { x: D.VIEW.x, z: D.VIEW.z - 9 };
           explosion(e.x, e.z, 1, { loud: false }); await step(i => i >= 14, 99) }
-        return { at, alive: D.EN.filter(e => e.alive).length, gun: D.GS.w } }, { stop, secs, gun, blast, seed: 777 + li * 10 + stop });
+        __hold(false); return { at, alive: D.EN.filter(e => e.alive).length, gun: D.GS.w, same: [G.score, G.shots, +D.cam.position.x.toFixed(3), +D.cam.position.z.toFixed(3), +D.cam.quaternion.y.toFixed(4)].join() } }, { id, stop, secs, gun, blast });
+      await new Promise(r => setTimeout(r, 900));   /* the black card fades in real time */
       await pg.evaluate(() => new Promise(r => requestAnimationFrame(() => { __da.R.shadowMap.needsUpdate = true; __da.draw(); requestAnimationFrame(r) })));
       if (ORDER.indexOf(k) === n) await pg.screenshot({ path: `${OUT}/${name}_${k === '0' ? 'old' : 'new'}.jpg`, type: 'jpeg', quality: 90 });
       const T = [];
