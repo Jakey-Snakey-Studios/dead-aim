@@ -201,10 +201,12 @@ export function initFX() {
 }
 export function stepFX(dt) {
   FX.needles.step(dt); for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'impact', 'arm']) FX[k].step(dt);
-  if (FXS) FXS.step(dt, cam); FX.lines.step(dt); FX.lasers.step(dt); FX.chunks.step(dt); stepWaves(dt);
+  if (FXS) { if (thin > 0) { thin -= dt; const k = Math.exp(-dt * 3.4); for (const n of ['smoke', 'cloud', 'burst']) for (const p of FXS.sheets[n]?.P || []) if (p.y < 6) { p.a0 *= k; p.a1 *= k } } FXS.step(dt, cam) } FX.lines.step(dt); FX.lasers.step(dt); FX.chunks.step(dt); stepWaves(dt);
   for (const l of LIGHTS) { const u = l.userData; if (l.intensity > 0) { u.t += dt; const k = Math.max(0, 1 - u.t / u.d); l.intensity = u.i0 * k * k; if (k <= 0) l.intensity = 0 } }
   { const u = MZ.userData; u.hot -= dt; u.lvl = u.hot > 0 ? Math.min(1, u.lvl + dt * 40) : Math.max(0, u.lvl - dt / 0.08); MZ.intensity = u.lvl * MZ_CAP * (0.88 + Math.random() * 0.12) }
 }
+/* 0.26.0 the air clears once a stop is won: smoke already up fades over about a second (it hid the Marauder walking in) */
+let thin = 0; export function clearAir() { thin = 1.3 }
 export const beginFX = () => FX.rings.clear();
 export function clearFX() { if (FXS) { FXS.clear(); FX.flames.clear() } for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'impact', 'arm', 'needles', 'lines', 'lasers', 'chunks', 'scorch', 'blood', 'splat', 'pool', 'ichor']) FX[k].clear() }
 

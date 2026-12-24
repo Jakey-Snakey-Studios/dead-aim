@@ -7,14 +7,14 @@ import { NOISE, GN, bx } from './world.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /* local: work from the model's own shape (for a thing that moves). seam: panel joints every so many metres. ribs: [from, to] height of a ribbed band. low: height below which grime gathers */
-export function steel(m, { key = 'a', local = false, seam = 0, ribs = null, low = 0.5, base = 0, tint = 1, rough = 0.34, metal = 0.75, keep = false } = {}) {
+export function steel(m, { key = 'a', local = false, seam = 0, ribs = null, low = 0.5, base = 0, tint = 1, rough = 0.34, metal = 0.75, keep = false, fine = false } = {}) {
   m.metalness = metal; m.roughness = rough; m.metalnessMap = m.roughnessMap = m.normalMap = null; if (!keep) { m.map = null } m.userData.metal = m.userData.wet = true;
   const f = v => v.toFixed(3);
   m.onBeforeCompile = sh => { sh.uniforms.tNoise = { value: NOISE };
     sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vSp,vSn;\nvoid main() {').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n' + (local ? 'vSp=transformed;vSn=objectNormal;' : 'vSp=(modelMatrix*vec4(transformed,1.0)).xyz;vSn=mat3(modelMatrix)*objectNormal;'));
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vSp,vSn;float sRg;' + GN + '\nvoid main() {')
       .replace('#include <map_fragment>', '#include <map_fragment>\n{vec3 an=abs(vSn);vec2 su=an.y>max(an.x,an.z)?vSp.xz:an.x>an.z?vSp.zy:vSp.xy;' +
-        'float st=gf(vec2(su.x*0.7,su.y*38.0)),bl=gf(su*2.1+7.0),rn=gf(vec2(su.x*9.0,su.y*0.5+3.0));float hy=vSp.y-(' + f(base) + ');' +
+        'float st='+(fine?'0.35+0.4*gf(vec2(su.x*3.0,su.y*230.0))':'gf(vec2(su.x*0.7,su.y*38.0))')+',bl=gf(su*2.1+7.0),rn=gf(vec2(su.x*9.0,su.y*0.5+3.0));float hy=vSp.y-(' + f(base) + ');' +
         'diffuseColor.rgb*=' + f(tint) + '*(0.72+0.42*st)*(0.82+0.3*bl);' +
         'float dr=smoothstep(0.52,0.78,rn)*0.45+(1.0-smoothstep(0.0,' + f(low) + ',hy))*(0.35+0.5*bl);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.075,0.058,0.042),clamp(dr,0.0,0.8));' +
         (seam ? 'float jx=abs(fract(su.x/' + f(seam) + ')-0.5)*2.0;float jl=smoothstep(' + f(1 - 0.03 / seam) + ',' + f(1 - 0.012 / seam) + ',jx);diffuseColor.rgb*=1.0-0.75*jl;vec2 rv=vec2((1.0-jx)*' + f(seam / 2) + '-0.05,fract(su.y/0.16)*0.16-0.08);diffuseColor.rgb*=1.0-0.45*smoothstep(0.013,0.008,length(rv));' : '') +

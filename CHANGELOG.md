@@ -1,5 +1,16 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.26.0 (Dec 24, 2026) Break Through (Test Page, Working Name)
+Claude's twelve marks on Hollis Street Review 7.
+- **The Fences:** the yard fence is three runs now. The boards shake, the middle run bursts and they come through the hole, with a barrel fire behind it.
+- **Fences** shake where somebody climbs or leans, and in the wait before the first one comes over (The Yard, The Back Door).
+- **The kitchen:** brushed steel units, a splashback, stock on the counters; zombies also climb in through the serving hatch.
+- **Dining room:** lights on the walls outside, so whoever is at the window shows as a shape.
+- **Dead End:** the stop is 3 m closer to the corner they come round.
+- **Labels:** one headshot label that counts up; in the boss fight gun names sit by the ammo; a dark fade behind the score.
+- **Smoke** fades in about a second once a stop is won.
+- **Held guns:** the .50 cal and its ammo box sit lower; more light on the gun in the station and the diner.
+
 ## 0.25.0 (Dec 24, 2026) Over The Top (Test Page, Working Name)
 Step 1 of Jacob's Horde Mode plan.
 - **Grenades:** a shot above the screen throws one, where they stand thickest in view (it used to land 9 m straight ahead). With a mouse or a light gun they no longer go off by themselves. Touch: tap the grenade; touch and controller keep the automatic throw.

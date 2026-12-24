@@ -81,6 +81,8 @@ function dress(scene) { scene.updateMatrixWorld(true); const mats = {};
   scene.traverse(m => { if (!m.isMesh) return; const n = m.material.name;
     /* the seven plain blocks go; new turnstiles stand in their places (below) */
     if (n === 'brushed') moveTris(m, c => c.x > 15.6 && c.z > 13.3 && c.z < 14.7 && (c.x < 26.85 ? c.y < 1.3 : c.x < 27.4 && c.y < 1.04 && Math.abs(c.x - 27) > 0.004));
+    /* 0.26.0 the To Trains sign hung over the middle of your way, right behind the score: 5.8 m to the side */
+    if (/^(plate|signtxt|steel)/.test(n)) moveTris(m, c => c.x > 20.8 && c.x < 23.2 && c.y > 2.7 && Math.abs(c.z - 11.8) < 0.06, v => { v.x -= 5.8 });
     /* the two road barriers in the passage stood across it and the horde ran over them: now each is pushed back along its wall and there is a way through */
     if (n === 'concrete_road_barrier') for (const [bx, bz, tz] of [[-27.4, 5.9, 5.42], [-29, 8.2, 8.6]]) moveTris(m, c => Math.abs(c.x - bx) < 0.75 && Math.abs(c.z - bz) < 1.3, (v, q) => { const x = v.x - bx, z = v.z - bz; v.x = bx + z; v.z = tz - x; const a = q.x; q.x = q.z; q.z = -a });
     /* 0.22.0 the drums by the tunnel stood where they now climb up from the track: against the wall */
