@@ -151,6 +151,22 @@ const MZ_CAP = 1.3;
 export function muzzleLight(x, y, z) { MZ.position.set(x, y + 1.6, z); MZ.userData.hot = 0.09 }
 
 export const FX = {};
+/* 0.23.1 ?fx=1 (test page only): the studio's shared effects, lib/jss-fx.js. Without the switch nothing here loads and FX.on stays unset, so the game plays as it did.
+   With it, the shared pictures take over the blast, fire, smoke and dust sheets together; blood, water and hit stars stay ours */
+let FXS = null; const FXK = [0.42, 0.34, 0.32];
+FX.load = async renderer => { if (!/[?&]fx=1\b/.test(location.search)) return; const { createFx } = await import('../../lib/jss-fx.js');
+  const X = createFx({ S, base: 'assets/fxs/', lite: TOUCH, renderer, tint: FXK, ground: (x, z) => FLOOR.y(x, z), use: TOUCH ? ['boom_a', 'burst', 'smoke', 'fire', 'flame'] : ['boom_hd', 'boom_a', 'boom_b', 'burst', 'smoke', 'cloud', 'fire', 'flame'] }); await X.ready;
+  for (const k of ['boom', 'fire', 'smoke']) { FX[k].clear(); FX[k].mesh.visible = false }
+  /* old recipes, new pictures. One night tint on everything that is not itself on fire; a flipbook moves by itself, so fewer do the same job */
+  const to = (n, tint, share = 1) => ({ add(o) { if (share < 1 && Math.random() > share) return o; const c = o.c || [1, 1, 1]; return X.sheets[n].add({ ...o, c: tint ? c.map((v, i) => v * FXK[i]) : c }) }, step() { }, clear() { } });
+  FX.smoke = to('smoke', true, 0.7); FX.fire = to('fire', false); FX.dust = to('burst', true); FXS = FX.on = X; FX.flames = new Map(); X.warm() };
+/* a fire that stands and burns, in place of a stream of sprites: one tall flame and a short one beside it */
+FX.burn = (f, near) => { const M = FX.flames, q = M.get(f); if (!near) { if (q) { q.forEach(a => a.stop()); M.delete(f) } return } const h = 2.1 * f.s;
+  if (!q) M.set(f, [FXS.flame(f.x, f.y - 0.25, f.z, h), FXS.flame(f.x + 0.45 * f.s, f.y - 0.25, f.z + 0.3 * f.s, h * 0.66)].map(a => (a.p.c = [0.5, 0.27, 0.12], a))); else q.forEach((a, i) => { a.p.s0 = a.p.s1 = i ? h * 0.66 : h; a.move(f.x + (i ? 0.45 * f.s : 0), f.y - 0.25, f.z + (i ? 0.3 * f.s : 0)) }) };
+FX.keepFires = L => { for (const f of FX.flames.keys()) if (!L.includes(f)) FX.burn(f, false) };
+/* a round on brick, road or metal: a small kick of dust out from the face it hit */
+FX.chip = (x, y, z, dx, dy, dz) => FXS.burst(x, y, z, 0.8, { c: [2, 1.8, 1.6], n: { x: -dx, y: Math.max(0.25, -dy), z: -dz }, count: TOUCH ? 1 : 2 });
+FX.gun = (x, y, z, d, heavy) => FXS.sheets.smoke.add({ x: x + d.x * 0.25, y: y + d.y * 0.25, z: z + d.z * 0.25, vx: d.x * 1.6, vy: 0.35, vz: d.z * 1.6, drag: 3, life: heavy ? 0.7 : 0.9, s0: 0.08, s1: heavy ? 0.6 : 0.42, c: [0.8 * FXK[0], 0.8 * FXK[1], 0.8 * FXK[2]], a0: heavy ? 0.16 : 0.24, a1: 0, fade: 0.1, gy: -1e6, near: 0 });
 export function initFX() {
   const sheet = (p, c, r, add, cap) => new Sheet(fxTex(p), c, r, add, cap);
   FX.boom = sheet(TOUCH ? 'assets/fx/explflip_s.webp' : 'assets/fx/explflip.webp', 6, 6, false, 16); FX.boom.mesh.material.uniforms.blend.value = 1;
@@ -173,12 +189,12 @@ export function initFX() {
 }
 export function stepFX(dt) {
   FX.needles.step(dt); for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'impact', 'arm']) FX[k].step(dt);
-  FX.lines.step(dt); FX.lasers.step(dt); FX.chunks.step(dt); stepWaves(dt);
+  if (FXS) FXS.step(dt, cam); FX.lines.step(dt); FX.lasers.step(dt); FX.chunks.step(dt); stepWaves(dt);
   for (const l of LIGHTS) { const u = l.userData; if (l.intensity > 0) { u.t += dt; const k = Math.max(0, 1 - u.t / u.d); l.intensity = u.i0 * k * k; if (k <= 0) l.intensity = 0 } }
   { const u = MZ.userData; u.hot -= dt; u.lvl = u.hot > 0 ? Math.min(1, u.lvl + dt * 40) : Math.max(0, u.lvl - dt / 0.08); MZ.intensity = u.lvl * MZ_CAP * (0.88 + Math.random() * 0.12) }
 }
 export const beginFX = () => FX.rings.clear();
-export function clearFX() { for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'impact', 'arm', 'needles', 'lines', 'lasers', 'chunks', 'scorch', 'blood', 'splat', 'pool', 'ichor']) FX[k].clear() }
+export function clearFX() { if (FXS) { FXS.clear(); FX.flames.clear() } for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'impact', 'arm', 'needles', 'lines', 'lasers', 'chunks', 'scorch', 'blood', 'splat', 'pool', 'ichor']) FX[k].clear() }
 
 /* 0.14.0 (from Steel Badge, redrawn in 0.23.0 to match its 0.8.7): the arcade hit star, a hard white star that melts through yellow to uneven orange points,
    about half as wide as a man is tall. Painted solid, not added as light. 2x2 variants */
@@ -267,7 +283,7 @@ export function hitFX(x, y, z, dx, dz, alien, big = false) {
   if (Math.random() < (big ? 1 : 0.35)) (alien ? FX.ichor : FX.blood).add(x + dx * rnd(0.6, 1.6), z + dz * rnd(0.6, 1.6), rnd(0.6, big ? 1.8 : 1.1));
 }
 export function dust(x, z, dx = 0, dz = 0) {
-  FX.puff.add({ x, y: 0.2, z, vx: -dx * 1.5 + rnd(-.5, .5), vy: rnd(0.6, 1.4), vz: -dz * 1.5 + rnd(-.5, .5), life: 0.5, s0: 0.3, s1: 0.9, c: [0.55, 0.52, 0.48], a0: 0.6, a1: 0, drag: 2 });
+  (FX.dust || FX.puff).add({ x, y: 0.2, z, vx: -dx * 1.5 + rnd(-.5, .5), vy: rnd(0.6, 1.4), vz: -dz * 1.5 + rnd(-.5, .5), life: 0.5, s0: 0.3, s1: 0.9, c: [0.55, 0.52, 0.48], a0: 0.6, a1: 0, drag: 2 });
   sparks(x, 0.2, z, 2, [1, 0.8, 0.5], 4);
 }
 export function gibs(x, y, z, alien, n = 7, power = 1) {
@@ -281,11 +297,12 @@ export function brass(x, y, z, dx, dz) {
 const BRASS = new THREE.Color(0xc89a3a), ROCK = new THREE.Color(0x3e3b38);
 // a big explosion: flipbook fireball, flame burst, sparks, lingering smoke, debris, scorch, light, shake and hit-stop
 export function explosion(x, z, size = 1, { loud = true, debris = true } = {}) {
+  if (FXS) FXS.explosion(x, FLOOR.y(x, z) + 0.9 * size, z, size, { smoke: size < 0.5 ? 0 : 0.8 }); else {
   FX.boom.add({ x, y: 1.4 * size, z, life: 1.4, s0: 5.5 * size, s1: 6.5 * size, r: rnd(-0.3, 0.3), f0: 0, f1: 35, a0: 1, a1: 1, fade: 0.75 });
   for (let i = 0; i < (TOUCH ? 14 : 24) * size; i++) { const a = rnd(0, 6.28), u = rnd(0.3, 1);
     FX.fire.add({ x: x + Math.cos(a) * 0.4, y: 0.6, z: z + Math.sin(a) * 0.4, vx: Math.cos(a) * 6 * u * size, vy: rnd(2, 6), vz: Math.sin(a) * 6 * u * size, life: rnd(0.35, 0.7), s0: rnd(1, 1.8) * size, s1: rnd(2, 3) * size, c: [1, rnd(0.6, 0.9), 0.5], a0: 1, a1: 0, drag: 4, vr: rnd(-2, 2) }) }
-  for (let i = 0; i < (TOUCH ? 6 : 10); i++) FX.smoke.add({ x: x + rnd(-1, 1), y: rnd(0.8, 2), z: z + rnd(-1, 1), vx: rnd(-1, 1), vy: rnd(0.6, 1.6), vz: rnd(-1, 1), life: rnd(2.6, 4), s0: 2 * size, s1: 5.2 * size, c: [0.9, 0.87, 0.84], a0: 0.26, a1: 0, drag: 0.9, vr: rnd(-.25, .25), fade: 0.25 });
-  FX.glow.add({ x, y: 1.2, z, life: 0.4, s0: 7 * size, s1: 5 * size, c: [1, 0.5, 0.18], a0: 0.6, a1: 0 });
+  for (let i = 0; i < (TOUCH ? 6 : 10); i++) FX.smoke.add({ x: x + rnd(-1, 1), y: rnd(0.8, 2), z: z + rnd(-1, 1), vx: rnd(-1, 1), vy: rnd(0.6, 1.6), vz: rnd(-1, 1), life: rnd(2.6, 4), s0: 2 * size, s1: 5.2 * size, c: [0.9, 0.87, 0.84], a0: 0.26, a1: 0, drag: 0.9, vr: rnd(-.25, .25), fade: 0.25 }) }
+  FX.glow.add({ x, y: 1.2, z, life: 0.4, s0: 7 * size, s1: 5 * size, c: [1, 0.5, 0.18], a0: FXS ? 0.22 : 0.6, a1: 0 });
   sparks(x, 0.8, z, TOUCH ? 14 : 26, [1, 0.7, 0.3], 14 * size);
   if (debris) for (let i = 0; i < (TOUCH ? 2 : 4); i++) { const a = rnd(0, 6.28), sp = rnd(4, 11) * size;
     FX.chunks.add({ x, y: 0.5, z, vx: Math.cos(a) * sp, vy: rnd(5, 11), vz: Math.sin(a) * sp, s: [rnd(0.05, 0.12), rnd(0.04, 0.09), rnd(0.05, 0.11)], col: ROCK, life: rnd(3, 4.5) }) }
@@ -305,9 +322,9 @@ function stepWaves(dt) { for (let i = WAVES.length - 1; i >= 0; i--) { const w =
   const e = 1 - (1 - k) * (1 - k); FX.rings.add(w.x, w.z, w.r * 2 * (0.15 + 0.85 * e), 0, 1, new THREE.Color().setRGB(1 - k * 0.5, 0.45 - k * 0.3, 0.12).multiplyScalar((1 - k) * 0.9)) } }
 export function carBlast(x, z, size = 1.6) {
   explosion(x, z, size); hitStop(0.1);
-  FX.flashS.add({ x, y: 1.4, z, life: 0.16, s0: 6 * size, s1: 9 * size, c: [1, 0.95, 0.85], a0: 1, a1: 0 });
-  FX.glow.add({ x, y: 1.0, z, life: 0.7, s0: 11 * size, s1: 7 * size, c: [1, 0.42, 0.12], a0: 0.55, a1: 0 });
-  for (let i = 0; i < (TOUCH ? 10 : 16); i++) { const a = i / (TOUCH ? 10 : 16) * 6.28 + rnd(-0.15, 0.15), sp = rnd(7, 12) * size * 0.7;
+  if (!FXS) FX.flashS.add({ x, y: 1.4, z, life: 0.16, s0: 6 * size, s1: 9 * size, c: [1, 0.95, 0.85], a0: 1, a1: 0 });
+  if (!FXS) FX.glow.add({ x, y: 1.0, z, life: 0.7, s0: 11 * size, s1: 7 * size, c: [1, 0.42, 0.12], a0: 0.55, a1: 0 });
+  if (!FXS) for (let i = 0; i < (TOUCH ? 10 : 16); i++) { const a = i / (TOUCH ? 10 : 16) * 6.28 + rnd(-0.15, 0.15), sp = rnd(7, 12) * size * 0.7;
     FX.puff.add({ x: x + Math.cos(a) * 1.2, y: 0.35, z: z + Math.sin(a) * 1.2, vx: Math.cos(a) * sp, vy: rnd(0.2, 0.8), vz: Math.sin(a) * sp, life: rnd(0.8, 1.3), s0: 1.1, s1: 3.2, c: [0.5, 0.46, 0.42], a0: 0.65, a1: 0, drag: 2.6, fade: 0.1 }) }
   for (let i = 0; i < (TOUCH ? 10 : 18); i++) { const a = rnd(0, 6.28), u = rnd(1, 6);
     FX.lines.add({ p: [x + rnd(-0.6, 0.6), rnd(1, 2.5), z + rnd(-0.6, 0.6)], v: [Math.cos(a) * u, rnd(4, 10), Math.sin(a) * u], len: 0.12, grav: 7, life: rnd(1, 2.1), w: 0.06, c: [1, 0.55, 0.18] }) }

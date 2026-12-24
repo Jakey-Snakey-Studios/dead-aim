@@ -421,9 +421,10 @@ export function stepWorld(dt, px, pz) { stepLook(dt);
   if (W.moon) { const d = W.moonDir; if (d) W.moon.position.set(px + d[0], d[1], pz + d[2]); else W.moon.position.set(px - 14, 30, pz + 10); W.moon.target.position.set(px, 0, pz) }
   if (W.mistT) W.mistT.value += dt;
   // fires: flames and smoke rising, flicker, nearest ones lit
-  for (const f of W.fires) { f.t += dt; f.acc += dt;
+  if (FX.on) FX.keepFires(W.fires);
+  for (const f of W.fires) { f.t += dt; f.acc += dt; if (FX.on) FX.burn(f, Math.hypot(f.x - px, f.z - pz) <= 32);
     if (f.acc > (TOUCH ? 0.11 : 0.06)) { f.acc = 0; const d = Math.hypot(f.x - px, f.z - pz); if (d > 32) continue;
-      FX.fire.add({ x: f.x + rnd(-.5, .5) * f.s, y: f.y, z: f.z + rnd(-.4, .4) * f.s, vy: rnd(1.2, 2.4), vx: rnd(-.2, .2), vz: rnd(-.2, .2), life: rnd(0.5, 0.8), s0: rnd(0.8, 1.2) * f.s, s1: 0.3, c: [1, 0.75, 0.45], a0: 0.9, a1: 0, vr: rnd(-1, 1) });
+      if (!FX.on) FX.fire.add({ x: f.x + rnd(-.5, .5) * f.s, y: f.y, z: f.z + rnd(-.4, .4) * f.s, vy: rnd(1.2, 2.4), vx: rnd(-.2, .2), vz: rnd(-.2, .2), life: rnd(0.5, 0.8), s0: rnd(0.8, 1.2) * f.s, s1: 0.3, c: [1, 0.75, 0.45], a0: 0.9, a1: 0, vr: rnd(-1, 1) });
       if (f.emb && Math.random() < 0.35) FX.lines.add({ p: [f.x + rnd(-1, 1), f.y + 0.5, f.z + rnd(-1, 1)], v: [rnd(-.6, .6), rnd(2, 4), rnd(-.6, .6)], len: 0.08, grav: -0.5, life: rnd(1, 1.8), w: 0.05, c: [1, 0.55, 0.2] });
       if (Math.random() < 0.4) FX.smoke.add({ x: f.x, y: f.y + 1, z: f.z, vy: rnd(1, 1.6), vx: rnd(.1, .5), vz: rnd(-.6, -.1), life: rnd(2.5, 3.5), s0: 1, s1: 3.5 * f.s, c: [0.78, 0.62, 0.5], a0: 0.28, a1: 0, fade: 0.2, vr: rnd(-.3, .3) }) } }
   const near = W.fires.slice().sort((a, b) => Math.hypot(a.x - px, a.z - pz) - Math.hypot(b.x - px, b.z - pz));
@@ -511,7 +512,7 @@ function stepCars(dt, px, pz) {
     if (c.fuse > 0) { c.fuse -= dt; if (Math.random() < dt * 30) { const [fx, fz] = carFront(c); FX.fire.add({ x: fx + rnd(-.4, .4), y: 1, z: fz + rnd(-.4, .4), vy: rnd(3, 5), vx: rnd(-.5, .5), vz: rnd(-.5, .5), life: rnd(0.3, 0.5), s0: rnd(1, 1.6), s1: 0.4, c: [1, 0.8, 0.5], a0: 1, a1: 0 }) } if (c.fuse <= 0) boomCar(c); continue }
     if (!c.dead && c.stage === 2) { c.hp -= dt * 22; if (c.hp <= 0) damageCar(c, 1, c.hooks) }
     if (!c.dead && c.stage >= 1) { c.acc = (c.acc || 0) + dt; if (c.acc > (TOUCH ? 0.14 : 0.08)) { c.acc = 0; if (Math.hypot(c.x - px, c.z - pz) > 40) continue; const [fx, fz] = carFront(c, 0.3), dk = c.stage === 2;
-      (dk ? FX.smoke : FX.puff).add({ x: fx + rnd(-.3, .3), y: 1.1, z: fz + rnd(-.3, .3), vx: rnd(-.2, .3), vy: rnd(1, 1.8), vz: rnd(-.3, .2), life: rnd(2, 3), s0: 0.9, s1: dk ? 3.6 : 3.4, c: dk ? [0.2, 0.19, 0.18] : [0.72, 0.71, 0.69], a0: dk ? 0.6 : 0.5, a1: 0, fade: 0.06, vr: rnd(-.4, .4) }) } }
+      (dk || FX.on ? FX.smoke : FX.puff).add({ x: fx + rnd(-.3, .3), y: 1.1, z: fz + rnd(-.3, .3), vx: rnd(-.2, .3), vy: rnd(1, 1.8), vz: rnd(-.3, .2), life: rnd(2, 3), s0: 0.9, s1: dk ? 3.6 : 3.4, c: dk ? [0.2, 0.19, 0.18] : [0.72, 0.71, 0.69], a0: dk ? 0.6 : 0.5, a1: 0, fade: 0.06, vr: rnd(-.4, .4) }) } }
     if (c.air) { c.vy -= 22 * dt; c.y += c.vy * dt; c.o.rotation.z += c.wr * dt; c.o.rotation.x += c.wp * dt;
       if (c.y <= -0.12 && c.vy < 0) { if (c.vy < -4) { c.vy *= -0.25; c.wr *= 0.3; c.wp *= 0.3; dustCloud(c.x, c.z, 4, 1.4); snd('hitcar', { vol: 0.6, x: c.x, z: c.z }) } else { c.air = false; c.vy = 0; c.y = -0.12;
         c.rz = clamp(c.o.rotation.z, -0.09, 0.09); c.o.rotation.z = c.rz; c.o.rotation.x = clamp(c.o.rotation.x, -0.06, 0.06) } }
@@ -540,7 +541,7 @@ function burst(x, z, n, col, size, power = 1, y = 0.6) {
   for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), sp = rnd(2, 6) * power;
     FX.chunks.add({ x: x + rnd(-0.5, 0.5), y: rnd(y * 0.5, y * 1.3), z: z + rnd(-0.5, 0.5), vx: Math.cos(a) * sp, vy: rnd(3, 7) * power, vz: Math.sin(a) * sp, s: [rnd(0.25, 0.6) * size, rnd(0.2, 0.45) * size, rnd(0.25, 0.6) * size], col, life: rnd(3, 4.5) }) }
 }
-function dustCloud(x, z, n, s, col = [0.6, 0.58, 0.55]) { for (let i = 0; i < n; i++) FX.puff.add({ x: x + rnd(-1, 1) * s, y: 0.5, z: z + rnd(-0.6, 0.6) * s, vy: rnd(0.4, 1.2), vx: rnd(-1, 1), vz: rnd(-1, 1), life: rnd(1.2, 2), s0: s, s1: s * 2.8, c: col, a0: 0.7, a1: 0, drag: 1.5, fade: 0.1 }) }
+function dustCloud(x, z, n, s, col = [0.6, 0.58, 0.55]) { for (let i = 0; i < n; i++) (FX.dust || FX.puff).add({ x: x + rnd(-1, 1) * s, y: 0.5, z: z + rnd(-0.6, 0.6) * s, vy: rnd(0.4, 1.2), vx: rnd(-1, 1), vz: rnd(-1, 1), life: rnd(1.2, 2), s0: s, s1: s * 2.8, c: col, a0: 0.7, a1: 0, drag: 1.5, fade: 0.1 }) }
 // one damage entry point for every destructible; big = from a blast
 export function hurtProp(p, dmg, big, hooks) {
   if (p.car) return damageCar(p, dmg, hooks);

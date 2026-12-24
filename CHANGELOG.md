@@ -1,5 +1,11 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.23.1 With ?fx=1 (Dec 24, 2026) Shared Effects Trial (Test Page Only)
+Off unless the address ends in ?fx=1: without it nothing extra loads and 0.23.1 plays as it did.
+- The studio's shared effects (lib/jss-fx.js 0.3.0, pictures in assets/fxs/) take over blasts, car and barrel fires, the burning bus, smoke, steam, gun smoke and bullet dust. Blood, water and hit stars stay ours.
+- **Cost** at 1080p on the RTX 4060, four car blasts and four grenades in under nine seconds. Drawing the effects, worst 5%: 1.7 ms beside the bus (ours 1.6), 1.7 ms in Horde Night (ours 2.1).
+- **Whole frame** in the same test, paced at 60 fps, median / worst 5%: bus 8.7 to 9.2 / 12.3 to 12.7 ms (ours 8.9 to 9.2 / 12.2 to 12.8); Horde Night 9.7 / 16.4 ms (ours 10.9 / 18.4). Both miss 10 ms in the worst 5% with or without the shared effects.
+
 ## 0.23.1 (Dec 24, 2026) Eyes Front (Test Page, Working Name)
 Found in the first take of the Review 6 clips.
 - **Camera.** It turned to face anyone close by, even someone behind a wall, so the yard fight opened on a brick front and the boss fight on the side of a van. It now ignores anyone it could not see, and one you walked past on the way in is cleared when the fight starts.

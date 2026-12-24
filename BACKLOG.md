@@ -26,7 +26,9 @@ Stage: Vertical Slice   Current version: 0.15.2
 - [ ] 0.21.0 Flesh And Steel (working name): Review 3 notes, on the test page, waiting for Jacob's sign-off — Dec 23, 2026
 - [ ] 0.22.0 Meltdown (working name): Review 4 notes and speed, on the test page, waiting for Jacob's sign-off — Dec 23, 2026
 - [ ] 0.23.0 Round The Bus (working name): new Level 1 set, camera shots, set ways in, boss, impacts, van; on the test page, waiting for Jacob's sign-off — Dec 23, 2026
-- [ ] Real models for the turnstiles, ticket booth and street litter bin (none in the library; the turnstiles and booth are built in code) — Dec 23, 2026
+- [ ] Horde Night speed: 1080p worst 5% is 16 to 18 ms with blasts going off (target 10); the opening beside the bus is 12 to 13 ms. Not the effects: they draw in 2 ms or less — Dec 24, 2026
+- [ ] ?fx=1 shared effects trial on the test page: Jacob to pick old or new — Dec 24, 2026
+- [ ] (picks and licenses in docs/assets-wanted.md) Real models for the turnstiles, ticket booth and street litter bin (none in the library; the turnstiles and booth are built in code) — Dec 23, 2026
 - [ ] Jacob's crash report (Dec 23, 2026): no crash of the laptop, browser or driver in the Windows logs. Phone memory lowered in 0.20.0; needs a check on a real phone — Dec 23, 2026
 - [ ] Footsteps: needs a real recording of boots on wet road, tile and concrete; none in the library — Dec 23, 2026
 - [ ] The Platform: about 10 s of nothing to shoot while the train pulls in; give the player something to do — Dec 23, 2026

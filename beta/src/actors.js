@@ -284,7 +284,7 @@ function shoot(px, pz, ox, oy, oz, dx, dz, dmg, len, kb = 1, fall = false, pierc
     for (let k = 1; k <= pierce && k < _hits.length && _hits[k][0] < far; k++) { d *= 0.8; const [t, e] = _hits[k]; FX.flashS.add({ x: px + dx * t, y: 1.15, z: pz + dz * t, life: 0.04, s0: 0.45, s1: 0.7, c: [1, 0.9, 0.8], a0: 0.7, a1: 0 }); damage(e, d, dx, dz, kb) } }
   const hx = px + dx * (cov ? cov.t : bt), hz = pz + dz * (cov ? cov.t : bt);
   tracer(ox, oy, oz, hx, cov ? 0.9 : best ? 1.2 : 0.4, hz);
-  if (cov) { const o = cov.box.obj; sparks(hx, 0.9, hz, 3); FX.puff.add({ x: hx, y: 0.9, z: hz, vx: -dx, vy: 0.6, vz: -dz, life: 0.6, s0: 0.25, s1: 0.8, c: [0.6, 0.58, 0.55], a0: 0.7, a1: 0, drag: 2 });
+  if (cov) { const o = cov.box.obj; sparks(hx, 0.9, hz, 3); (FX.dust || FX.puff).add({ x: hx, y: 0.9, z: hz, vx: -dx, vy: 0.6, vz: -dz, life: 0.6, s0: 0.25, s1: 0.8, c: [0.6, 0.58, 0.55], a0: 0.7, a1: 0, drag: 2 });
     FX.chunks.add({ x: hx, y: 0.9, z: hz, vx: -dx * 2 + rnd(-1, 1), vy: rnd(2, 4), vz: -dz * 2 + rnd(-1, 1), s: [0.06, 0.05, 0.06], col: new THREE.Color(0x8a857e), life: 2 });
     impact(surf(o), hx, hz);
     if (o) hurtProp(o, dmg * 0.25, false, HOOK); return }
@@ -356,7 +356,7 @@ function stepNades(dt) {
 }
 // the frag's own punch on top of the shared explosion: a dust shockwave ring and extra hit-stop
 function fragBlast(x, z) {
-  for (let i = 0; i < (TOUCH ? 12 : 20); i++) { const a = i / (TOUCH ? 12 : 20) * 6.283; FX.puff.add({ x: x + Math.cos(a) * 0.6, y: 0.25, z: z + Math.sin(a) * 0.6, vx: Math.cos(a) * 11, vy: 0.3, vz: Math.sin(a) * 11, life: 0.9, s0: 0.9, s1: 2.4, c: [0.55, 0.52, 0.48], a0: 0.45, a1: 0, drag: 4 }) }
+  for (let i = 0; i < (TOUCH ? 12 : 20); i++) { const a = i / (TOUCH ? 12 : 20) * 6.283; (FX.dust || FX.puff).add({ x: x + Math.cos(a) * 0.6, y: 0.25, z: z + Math.sin(a) * 0.6, vx: Math.cos(a) * 11, vy: 0.3, vz: Math.sin(a) * 11, life: 0.9, s0: 0.9, s1: 2.4, c: [0.55, 0.52, 0.48], a0: 0.45, a1: 0, drag: 4 }) }
   hitStop(0.05); HOOK.blast(x, z, NR, 180);
 }
 

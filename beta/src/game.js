@@ -429,7 +429,7 @@ function fire() {
   // feel: the recorded shot, flash, light, kick, shake
   if (GS.w === 'rifle') gunshot(true); else heavyShot(GS.w);
   if (VM.visible) popFlash();
-  muzzleLight(_mz.x, _mz.y - 1.6, _mz.z);
+  if (FX.on) FX.gun(_mz.x, _mz.y, _mz.z, _dir, GS.w !== 'rifle'); muzzleLight(_mz.x, _mz.y - 1.6, _mz.z);
   VIEW.kick += g.kick * 0.16; if (g.shake) shake(g.shake);
   if (Math.random() < 0.5) snd('shell', { vol: 0.18, delay: 0.25, gap: 0.08 });
 }
@@ -470,8 +470,8 @@ function scan(o, d, g, tracerOn) {
   else if (left > 0 && stopT < 80) {  // the round reached a surface
     const x = o.x + d.x * stopT, y = o.y + d.y * stopT, z = o.z + d.z * stopT; endT = stopT;
     if (prop && prop.obj) { hurtProp(prop.obj, g.dmg * 0.8, false, { blast }); sparks(x, y, z, 4, [1, 0.8, 0.45], 6); impact('car', x, z); if (prop.h > 2.5) bulletHole(W, x, y, z, d.x, d.y, d.z) }  /* tall = a building front, never a car or barrel that moves */
-    else if (prop) { sparks(x, y, z, 3, [0.9, 0.85, 0.7], 5); dust(x, z, -d.x, -d.z); impact('stone', x, z); bulletHole(W, x, y, z, d.x, d.y, d.z) }
-    else { dust(x, z, -d.x, -d.z); if (Math.random() < 0.4) impact('stone', x, z); bulletHole(W, x, y, z, d.x, d.y, d.z) }
+    else if (prop) { sparks(x, y, z, 3, [0.9, 0.85, 0.7], 5); if (FX.on) FX.chip(x, y, z, d.x, d.y, d.z); else dust(x, z, -d.x, -d.z); impact('stone', x, z); bulletHole(W, x, y, z, d.x, d.y, d.z) }
+    else { if (FX.on) FX.chip(x, y, z, d.x, d.y, d.z); else dust(x, z, -d.x, -d.z); if (Math.random() < 0.4) impact('stone', x, z); bulletHole(W, x, y, z, d.x, d.y, d.z) }
   }
   if (tracerOn && Math.random() < 0.55) { const t = Math.min(endT, 60); FX.lines.add({ A: [_mz.x, _mz.y, _mz.z], B: [o.x + d.x * t, o.y + d.y * t, o.z + d.z * t], life: 0.04, w: 0.035, c: [1, 0.85, 0.55], slide: true }) }
   return hitAny;
@@ -917,7 +917,7 @@ $('ver').textContent = 'v' + VERSION; applySet();
   /* 0.7.0 PC first: the desktop haze closes at 74 m and the camera draws to 78 m (touch keeps 62 and 66) */
   S.fog = new THREE.Fog(S.fog.color.getHex(), 16, DESK ? 74 : 62);
   initFX(); initGore(); lights();
-  await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde(), loadFP(), loadProbe()]);
+  await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde(), loadFP(), loadProbe(), FX.load && FX.load(R)]);
   bakeNear();  /* 0.12.0 the near horde bakes from the street zombies, so after the cast is in */
   unifyWorld(S); bakeLamps(); bakeLamps([0, 0]); lightAll(); await finishLook();
   { let n = 0; S.traverse(o => { if (o.isMesh && /aircon/i.test(o.name + (o.parent ? o.parent.name : ''))) { o.visible = false; o.userData.never = true; n++ } }); console.log('roof units hidden', n) }  // built for the top-down camera; never seen from the street
