@@ -26,7 +26,7 @@ Stage: Vertical Slice   Current version: 0.15.2
 - [ ] 0.21.0 Flesh And Steel (working name): Review 3 notes, on the test page, waiting for Jacob's sign-off — Dec 23, 2026
 - [ ] 0.22.0 Meltdown (working name): Review 4 notes and speed, on the test page, waiting for Jacob's sign-off — Dec 23, 2026
 - [ ] 0.23.0 Round The Bus (working name): new Level 1 set, camera shots, set ways in, boss, impacts, van; on the test page, waiting for Jacob's sign-off — Dec 23, 2026
-- [ ] Horde Night speed: 1080p median 9.6 to 11.3 ms, worst 5% 14.4 to 16.9 ms after 0.23.3 (target 10). Next: in the slow frames issuing the draws takes over 7 ms on the processor against 3 normally; find out why it jumps. On the card the cost is mostly pixels (a quarter of them saves 3.4) and see-through effects (1.4) — Dec 24, 2026
+- [ ] Horde Night speed: 7.8 ms median, 10.2 ms worst 5% at 1080p after 0.23.3 when the laptop is free (target 10, so just over). The draw jump from 3 to 7 ms was the laptop: it follows a fixed sum timed beside it (0.83). Leave room for the shared look, which will add cost — Dec 24, 2026
 - [ ] Footsteps for the dead (after 0.23.1): boots, tile and water from Game Assets\Audio\Footsteps, credits in its SOURCE.txt. Vary pitch and volume, quiet under gunfire, cap how many play at once in Horde Night. Listen first — Dec 24, 2026
 - [ ] ?fx=1 shared effects trial on the test page: Jacob to pick old or new — Dec 24, 2026
 - [ ] (picks and licenses in docs/assets-wanted.md) Real models for the turnstiles, ticket booth and street litter bin (none in the library; the turnstiles and booth are built in code) — Dec 23, 2026

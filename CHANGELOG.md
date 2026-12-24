@@ -5,7 +5,7 @@ Speed only. Seeded frames against 0.23.2: identical in the diner and the station
 - **Lights:** a lamp out of reach or switched off is skipped, spot by spot. Rough or unlit surfaces no longer work out 24 street-lamp highlights and throw the answer away. One frozen frame drawn both ways in turn at 1080p: 1.7 ms saved in Horde Night, 0.7 ms beside the burning bus.
 - Levels that are put away no longer have their parts checked for movement on every draw (0.4 ms beside the bus, measured by switching all such checks off).
 - Lighter flood lamp (65,000 to 19,500 triangles) and generator (26,400 to 17,600).
-- **In play** at 1080p, median / worst 5%: Horde Night 9.6 to 11.3 / 14.4 to 16.9 ms, still over 10. No fresh 0.23.2 run to set beside it: both were stopped by heat. The bus 8.2 / 12.5 ms against 8.0 / 10.1 for 0.23.2 in one run each: the card's share fell (4.4 to 4.1), the processor's worst 5% rose (4.1 to 7.2), not traced.
+- **In play** at 1080p, 0.23.2 and 0.23.3 in alternating short blocks, counting only frames when the laptop itself was running freely (a fixed sum timed beside each frame), median / worst 5%: Horde Night 10.1 / 13.3 to 7.8 / 10.2 ms, the burning bus 7.6 / 9.1 to 6.8 / 8.9 ms. All frames: Horde Night 10.2 / 14.6 to 9.5 / 15.5 (the laptop was busier during its 0.23.3 blocks), the bus 7.7 / 11.0 to 6.9 / 9.1. The card's own timer, median: 5.4 to 3.3 and 3.7 to 3.3 ms. These replace earlier figures taken while other work was filling the laptop's processor.
 
 ## 0.23.2 (Dec 24, 2026) Smoother Fights (Test Page, Working Name)
 Speed, plus one picture fix. Until a car blows up, the same seeded moments drawn by 0.23.1 and 0.23.2: no difference in quiet scenes in all four modes, 0.04% of pixels or less in a Horde Night fight.
