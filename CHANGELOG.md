@@ -1,5 +1,15 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.23.2 (Dec 24, 2026) Smoother Fights (Test Page, Working Name)
+Speed, plus one picture fix. Until a car blows up, the same seeded moments drawn by 0.23.1 and 0.23.2: no difference in quiet scenes in all four modes, 0.04% of pixels or less in a Horde Night fight.
+- **Fixed:** on Hollis Street a car that blew up stayed whole, with its wreck laid over it, sunk in the road (vans) or 24 m away (wagons). It now burns out where it stood. The misplaced wrecks were in Horde Night too.
+- **Stalls fixed:** a street light going out held one frame for 30 ms or more (now about 2 ms a frame over 27 frames); a car blowing up 30 to 50 ms (now about 4, the wreck is built while the fuse burns); the first shot into the road about 60 ms (now done while loading).
+- **Pathfinding:** ran every eighth frame even when nothing had moved, and its queue ran off its own end. Now only when you cross a metre of ground or something in the way changes.
+- **Draws:** Horde Night about 425 to 250 a frame with shadows and the burning bus about 300 to 250 (measured before the car fix, which adds a few back on Hollis Street). Loose body parts share draws, shop signs take two draws instead of six, empty effect layers are skipped.
+- **Measured** at 1080p, median / worst 5% / max: bus 8.6 to 8.8 / 10.2 to 10.6 / 16 to 21 ms before, 8.5 / 10.1 to 10.4 / 14 to 31 ms after, car fix included (the 31 was one frame in one run, cause not traced). About level on typical frames; the gain is the stalls. Horde Night still misses 10 ms: 10.5 / 15 to 17 / 19 to 21 ms after. Before was 9.1 to 11.8 / 11.7 to 17.6 / 16 to 42 ms; the runs vary too much to claim a gain there beyond the stalls, and several were cut short by heat.
+- Tried and dropped: drawing near things first (no gain here). Shadows were already redrawn every other frame.
+- ?fx=1 only: brighter bullet dust.
+
 ## 0.23.1 With ?fx=1 (Dec 24, 2026) Shared Effects Trial (Test Page Only)
 Off unless the address ends in ?fx=1: without it nothing extra loads and 0.23.1 plays as it did.
 - The studio's shared effects (lib/jss-fx.js 0.3.0, pictures in assets/fxs/) take over blasts, car and barrel fires, the burning bus, smoke, steam, gun smoke and bullet dust. Blood, water and hit stars stay ours.

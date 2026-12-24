@@ -31,7 +31,7 @@ function sign(text, x, y, z, ry, w, h, col, { neon = true, up = false, bg = '#0c
   const draw = () => { g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); g.fillStyle = col; g.strokeStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; if (neon) { g.shadowColor = col; g.shadowBlur = 16 } const L = up ? [...text] : [text], step = c.height / (L.length + 0.4), fs = up ? Math.min(step * 0.98, c.width * 0.86) : c.height * 0.66;
     g.font = `900 ${fs}px Cinzel, Georgia, serif`; L.forEach((t, i) => g.fillText(t, c.width / 2, up ? step * (i + 0.72) : c.height * 0.54, c.width * 0.92)); g.lineWidth = 5; g.strokeRect(7, 7, c.width - 14, c.height - 14) };
   draw(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; try { document.fonts.load('900 40px Cinzel').then(() => { draw(); t.needsUpdate = true }) } catch (e) { }
-  const m = neon ? new THREE.MeshBasicMaterial({ map: t }) : new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 }), o = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.16), [0, 1, 2, 3].map(() => DARK).concat(m, m)); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = false; ROOT.add(o); return o }
+  const m = neon ? new THREE.MeshBasicMaterial({ map: t }) : new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 }), box = new THREE.BoxGeometry(w, h, 0.16), o = new THREE.Mesh(box, [DARK, m]); box.clearGroups(); box.addGroup(0, 24, 0); box.addGroup(24, 12, 1); /* 0.23.2 the four edges are one draw and the two faces another: it was six a sign */ o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = false; ROOT.add(o); return o }
 let DARK = null;
 
 export async function buildHollis() {
@@ -139,7 +139,9 @@ export async function buildHollis() {
     const E = 40.5; for (const [x, z, a, b] of [[0, -E - 5, 60, 5], [0, E + 5, 60, 5], [-E - 5, 0, 5, 60], [E + 5, 0, 5, 60]]) addBox(x, z, a, b, 0, 9);
     return ROOT;
   });
-  unifyWorld(out); bake(out);
+  unifyWorld(out);
+  /* 0.23.2 cars that can blow up stay out of the merged street: a wreck used to land on top of its own whole car */
+  const live = []; for (const c of st.cars || []) c.o.traverse(m => { if (m.isMesh && !m.userData.dyn) { m.userData.dyn = true; live.push(m) } }); bake(out); for (const m of live) m.userData.dyn = false;
   if (LOOK.env) { const seen = new Set(); out.traverse(o => { if (!o.isMesh || !o.material) return; for (const m of [].concat(o.material)) if (!seen.has(m) && m.isMeshStandardMaterial && !m.envMap) { seen.add(m); m.envMap = LOOK.env; m.envMapIntensity = m.userData.envK ?? (m.roughness < 0.6 ? 0.8 : 0.4); m.needsUpdate = true } }) }
   out.visible = false; S.add(out);
   /* night, but one you can see in: a blue sky fill, haze that turns distance into shape, and the key light low behind whoever comes down the street */

@@ -94,7 +94,7 @@ async function captureProbe() {
 
 /* after the level's materials are final and the lamp field is baked (game.js, at load): capture the street once from the
    middle of the block and give the block's lit materials that probe as their environment */
-export async function finishLook() { if (LOOK.on) holes();  /* 0.14.1: made while loading; the first bullet hole used to freeze the game for a fifth of a second */ if (!LOOK.on || LOOK.env) return; const root = LOOK.root;
+export async function finishLook() { if (LOOK.on) { holes(); LOOK.gy ??= groundY(LOOK.root, 2.8, 25) /* 0.23.2 the road's height for bullet holes too: finding it held the first shot into the road for 60 ms */ }  /* 0.14.1: made while loading; the first bullet hole used to freeze the game for a fifth of a second */ if (!LOOK.on || LOOK.env) return; const root = LOOK.root;
   const cube = await savedProbe || await captureProbe(), pm = new THREE.PMREMGenerator(R), env = LOOK.env = pm.fromCubemap(cube).texture; pm.dispose();
   if (cube.isRenderTargetTexture) { if (!/[?&]probe=live\b/.test(location.search)) LOOK.probeRT.dispose() } else cube.dispose();
   /* parked cars (Comrade1280's passenger pack): clear-coated paint, dark glass, rubber tyres */

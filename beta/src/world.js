@@ -61,15 +61,16 @@ function rebuildBlock() {
       if (Math.abs(lx) < b.hx + 0.35 && Math.abs(lz) < b.hz + 0.35) BLOCK[cell(x + 0.5, z + 0.5)] = 1 } }
   W.dirty = false;
 }
-let flowAt = -1;
+/* 0.23.2 the field only changes when you cross into another metre of ground or something in the way moves, so it is worked out only then. The queue goes round
+   (a corner reached twice used to run it off its end, and one refresh took 3 to 5 ms: every eighth frame was a slow one) */
+let flowC = -1; const INQ = new Uint8Array(N * N), STEP = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 export function flow(px, pz) {
-  if (W.dirty) rebuildBlock();
-  DIST.fill(1e9); let h = 0, t = 0; const s = cell(px, pz); DIST[s] = 0; Q[t++] = s;
-  while (h < t) { const c = Q[h++], cx = c % N, cz = (c / N) | 0, d = DIST[c];
-    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dz) continue; const x = cx + dx, z = cz + dz; if (x < 0 || z < 0 || x >= N || z >= N) continue;
-      const n = x + z * N; if (BLOCK[n]) continue; if (dx && dz && (BLOCK[cx + dx + cz * N] || BLOCK[cx + (cz + dz) * N])) continue;
-      const nd = d + (dx && dz ? 1.414 : 1); if (nd < DIST[n]) { DIST[n] = nd; Q[t++] = n } } }
-  flowAt = CLOCK.t;
+  const s = cell(px, pz); if (!W.dirty && s === flowC) return; if (W.dirty) rebuildBlock(); flowC = s;
+  const L = N * N; DIST.fill(1e9); INQ.fill(0); let h = 0, t = 1, n = 1; DIST[s] = 0; Q[0] = s; INQ[s] = 1;
+  while (n > 0) { const c = Q[h]; if (++h === L) h = 0; n--; INQ[c] = 0; const cx = c % N, cz = (c / N) | 0, d = DIST[c];
+    for (let i = 0; i < 8; i++) { const dx = STEP[i][0], dz = STEP[i][1], x = cx + dx, z = cz + dz; if (x < 0 || z < 0 || x >= N || z >= N) continue;
+      const m = x + z * N, nd = Math.fround(d + (dx && dz ? 1.414 : 1)); if (nd >= DIST[m] || BLOCK[m]) continue; if (dx && dz && (BLOCK[x + cz * N] || BLOCK[cx + z * N])) continue;
+      DIST[m] = nd; if (!INQ[m]) { INQ[m] = 1; Q[t] = m; if (++t === L) t = 0; n++ } } }
 }
 // direction to walk from (x,z): toward the lowest-distance neighbour
 const OUT = { x: 0, z: 0, d: 0 };
@@ -110,7 +111,16 @@ function place(g, x, y, z, ry = 0, s = 1, parent = STATIC) { const o = prep(g.sc
 const _gr = new THREE.Raycaster(); let GM = [];
 function gy(x, z) { if (!GM.length) return 0; _gr.set(new THREE.Vector3(x, 3, z), new THREE.Vector3(0, -1, 0)); _gr.far = 4; const h = _gr.intersectObjects(GM, false)[0]; return h ? h.point.y : 0 }
 /* the ground under everybody's feet, looked up once for each half metre and remembered */
-const GH = new Map(); FLOOR.y = (x, z) => { if (!GM.length || LV.cur && LV.cur !== 'block') return 0; const fx = x * 2 - 0.5, fz = z * 2 - 0.5, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, at = (a, b) => { const k = (a + 200) * 1000 + b + 200; let h = GH.get(k); if (h === undefined) GH.set(k, h = gy((a + 0.5) / 2, (b + 0.5) / 2)); return h };
+/* 0.23.2 the table is filled in one go while loading: each miss used to test every triangle of the street, and a fight on fresh ground could stop the game for 60 ms */
+let GH = null; const GW = 400;
+function groundTable() { const T = GH = new Float32Array(GW * GW), got = new Uint8Array(GW * GW), v = [0, 1, 2].map(() => new THREE.Vector3());
+  for (const m of GM) { const g = m.geometry, P = g.attributes.position, X = g.index, n = X ? X.count : P.count, sd = [].concat(m.material)[0].side, up = m.matrixWorld.determinant() < 0 ? -1 : 1;
+    for (let t = 0; t + 2 < n; t += 3) { for (let c = 0; c < 3; c++) v[c].fromBufferAttribute(P, X ? X.getX(t + c) : t + c).applyMatrix4(m.matrixWorld); const [a, b, c] = v;
+      const D = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z); if (Math.abs(D) < 1e-12 || (sd === THREE.FrontSide && D * up < 0) || (sd === THREE.BackSide && D * up > 0)) continue;  /* D over zero: it faces the sky */
+      const x0 = Math.max(0, Math.ceil(Math.min(a.x, b.x, c.x) * 2 - 0.5) + 200), x1 = Math.min(GW - 1, Math.floor(Math.max(a.x, b.x, c.x) * 2 - 0.5) + 200), z0 = Math.max(0, Math.ceil(Math.min(a.z, b.z, c.z) * 2 - 0.5) + 200), z1 = Math.min(GW - 1, Math.floor(Math.max(a.z, b.z, c.z) * 2 - 0.5) + 200);
+      for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const x = (i - 199.5) / 2, z = (j - 199.5) / 2, u = ((z - a.z) * (c.x - a.x) - (x - a.x) * (c.z - a.z)) / D, w = ((b.z - a.z) * (x - a.x) - (b.x - a.x) * (z - a.z)) / D; if (u < 0 || w < 0 || u + w > 1) continue;
+        const y = a.y + u * (b.y - a.y) + w * (c.y - a.y), q = j * GW + i; if (y > 3 || y < -1 || got[q] && y <= T[q]) continue; got[q] = 1; T[q] = y } } } }
+FLOOR.y = (x, z) => { if (!GM.length || LV.cur && LV.cur !== 'block') return 0; if (!GH) groundTable(); const fx = x * 2 - 0.5, fz = z * 2 - 0.5, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, at = (a, b) => a < -200 || b < -200 || a > 199 || b > 199 ? 0 : GH[(b + 200) * GW + a + 200];
   return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v };
 function piece(g, name, x, y, z, ry, parent) { const src = g.scene.getObjectByName(name); if (!src) return null; const o = src.clone(true); o.position.set(x, y, z); o.rotation.set(src.rotation.x, src.rotation.y + ry, src.rotation.z); prep(o, false); parent.add(o); return o }
 function fitTo(o, len, axis = 'h') { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o), s = b.getSize(_v); const k = len / (axis === 'y' ? s.y : Math.max(s.x, s.z)); o.scale.multiplyScalar(k); o.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(o); o.position.y -= b2.min.y; return o }
@@ -206,7 +216,11 @@ const SODIUM = [1.0, 0.62, 0.3];
 // the bake: a heightfield of every solid box, then each texel adds the lamps it can see (a short march toward each head).
 // 0.33.1: given a spot (a lamp that just fell), only the texels its light reached are rebaked: the whole map cost 50-70 ms on
 // a desktop, a visible hitch on an iPad. The window carries a margin so the spread and blur at its edge match the full bake
-export function bakeLamps(at = null) { if (!W.lampHeads) return; const { N, X0, S: SZ, K } = LF, cs = SZ / N, hf = new Float32Array(N * N), D = new Float32Array(N * N * 3), LC = W.lampCol, sum = c => c[0] + c[1] + c[2], V = new Float32Array(N * N * 3), heads = W.lampHeads;
+/* 0.23.2 work that may take its time: a couple of milliseconds a frame, oldest first. Putting out one street light used to hold a frame for 30 ms or more */
+const JOBS = [], finish = g => { while (!g.next().done); };
+function stepJobs() { const t = performance.now(); while (JOBS.length && performance.now() - t < 2) if (JOBS[0].next().done) JOBS.shift() }
+export function bakeLamps(at = null) { const g = lampBake(at); if (at) JOBS.push(g); else { JOBS.length = 0; finish(g) } }
+function* lampBake(at) { if (!W.lampHeads) return; const { N, X0, S: SZ, K } = LF, cs = SZ / N, hf = new Float32Array(N * N), D = new Float32Array(N * N * 3), LC = W.lampCol, sum = c => c[0] + c[1] + c[2], V = new Float32Array(N * N * 3), heads = W.lampHeads;
   const C = LF.cfg || {}, R = C.R ?? 11.5, I = C.I ?? 80, COL0 = C.col || SODIUM, S0 = sum(COL0), M = 7, full = !at, wi = v => Math.floor((v - X0) / cs);
   const o0 = full ? 0 : Math.max(0, wi(at[0] - R) - 1), o1 = full ? N - 1 : Math.min(N - 1, wi(at[0] + R) + 1), p0 = full ? 0 : Math.max(0, wi(at[1] - R) - 1), p1 = full ? N - 1 : Math.min(N - 1, wi(at[1] + R) + 1); // texels written
   const a0 = Math.max(0, o0 - M), a1 = Math.min(N - 1, o1 + M), b0 = Math.max(0, p0 - M), b1 = Math.min(N - 1, p1 + M);                                       // texels computed
@@ -219,7 +233,7 @@ export function bakeLamps(at = null) { if (!W.lampHeads) return; const { N, X0, 
     /* 0.23.0 a lamp may have its own colour and strength: [r, g, b, times the level's strength] */
     const lc = LC && LC[l], COL = lc ? lc.slice(0, 3).map(v => v * S0 / sum(lc.slice(0, 3))) : COL0, IK = I * (lc ? lc[3] ?? 1 : 1);
     const i0 = Math.max(a0, Math.floor((hx - R - X0) / cs)), i1 = Math.min(a1, Math.ceil((hx + R - X0) / cs)), j0 = Math.max(b0, Math.floor((hz - R - X0) / cs)), j1 = Math.min(b1, Math.ceil((hz + R - X0) / cs)); if (i0 > i1 || j0 > j1) continue;
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * N + i; if (hf[q] > 0) continue;
+    for (let j = j0; j <= j1; j++, yield) for (let i = i0; i <= i1; i++) { const q = j * N + i; if (hf[q] > 0) continue;
       const x = X0 + (i + 0.5) * cs, z = X0 + (j + 0.5) * cs, dx = hx - x, dz = hz - z, h2 = dx * dx + dz * dz; if (h2 > R * R) continue;
       const dy = hy - 0.3, d2 = h2 + dy * dy, w = 1 - (h2 / (R * R)) ** 2, cos = dy / Math.sqrt(d2); let e = IK * cos * cos * cos * w * w / d2;
       const n = Math.ceil(Math.sqrt(h2) / (cs * 1.2)); for (let k = 1; k < n; k++) { const t = k / n, y = 0.3 + dy * t, ii = Math.floor((x + dx * t - X0) / cs), jj = Math.floor((z + dz * t - X0) / cs);
@@ -227,13 +241,13 @@ export function bakeLamps(at = null) { if (!W.lampHeads) return; const { N, X0, 
       if (e > 0) { D[q * 3] += e * COL[0]; D[q * 3 + 1] += e * COL[1]; D[q * 3 + 2] += e * COL[2]; const l1 = e / Math.sqrt(d2); V[q * 3] += dx * l1; V[q * 3 + 1] += dy * l1; V[q * 3 + 2] += dz * l1 } } }
   // solid texels take the light of the open ground beside them (so a wall facing a lamp is lit at its foot)
   const c0 = Math.max(1, a0), c1 = Math.min(N - 2, a1), d0 = Math.max(1, b0), d1 = Math.min(N - 2, b1);
-  for (let pass = 0; pass < 3; pass++) { const src = D.slice(), sv = V.slice(); for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) { const q = j * N + i; if (!hf[q]) continue; let bo = -1, bv = D[q * 3]; for (const o of [q - 1, q + 1, q - N, q + N]) if (src[o * 3] > bv) { bv = src[o * 3]; bo = o } if (bo >= 0) for (let c = 0; c < 3; c++) V[q * 3 + c] = sv[bo * 3 + c];
+  for (let pass = 0; pass < 3; pass++) { const src = D.slice(), sv = V.slice(); for (let j = d0; j <= d1; j++, yield) for (let i = c0; i <= c1; i++) { const q = j * N + i; if (!hf[q]) continue; let bo = -1, bv = D[q * 3]; for (const o of [q - 1, q + 1, q - N, q + N]) if (src[o * 3] > bv) { bv = src[o * 3]; bo = o } if (bo >= 0) for (let c = 0; c < 3; c++) V[q * 3 + c] = sv[bo * 3 + c];
     for (const o of [q - 1, q + 1, q - N, q + N]) for (let c = 0; c < 3; c++) if (src[o * 3 + c] > D[q * 3 + c]) D[q * 3 + c] = src[o * 3 + c] } }
   // soften the shadow edges (two box-blur passes)
-  for (let pass = 0; pass < 2; pass++) { const src = D.slice(); for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) for (let c = 0; c < 3; c++) { let s = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) s += src[((j + v) * N + i + u) * 3 + c]; D[(j * N + i) * 3 + c] = s / 9 } const sv = V.slice(); for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) for (let c = 0; c < 3; c++) { let s = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) s += sv[((j + v) * N + i + u) * 3 + c]; V[(j * N + i) * 3 + c] = s / 9 } }
-  const px = LF.tex.image.data; for (let j = p0; j <= p1; j++) for (let i = o0; i <= o1; i++) { const q = j * N + i; for (let c = 0; c < 3; c++) px[q * 4 + c] = Math.round(Math.sqrt(Math.min(1, D[q * 3 + c] / K)) * 255); px[q * 4 + 3] = 255 }
+  for (let pass = 0; pass < 2; pass++) { const src = D.slice(); for (let j = d0; j <= d1; j++, yield) for (let i = c0; i <= c1; i++) for (let c = 0; c < 3; c++) { let s = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) s += src[((j + v) * N + i + u) * 3 + c]; D[(j * N + i) * 3 + c] = s / 9 } const sv = V.slice(); for (let j = d0; j <= d1; j++, yield) for (let i = c0; i <= c1; i++) for (let c = 0; c < 3; c++) { let s = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) s += sv[((j + v) * N + i + u) * 3 + c]; V[(j * N + i) * 3 + c] = s / 9 } }
+  const px = LF.tex.image.data; for (let j = p0; j <= p1; j++, yield) for (let i = o0; i <= o1; i++) { const q = j * N + i; for (let c = 0; c < 3; c++) px[q * 4 + c] = Math.round(Math.sqrt(Math.min(1, D[q * 3 + c] / K)) * 255); px[q * 4 + 3] = 255 }
   { const pd = LF.dir.image.data, kn = []; for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) { const r = Math.hypot(u, v); if (r <= 3.2) kn.push([v * N + u, Math.exp(-r * r / 4.5)]) } let kw = 0; for (const k of kn) kw += k[1];
-    for (let j = p0; j <= p1; j++) for (let i = o0; i <= o1; i++) { const q = j * N + i, L = Math.hypot(V[q * 3], V[q * 3 + 1], V[q * 3 + 2]), E = (D[q * 3] + D[q * 3 + 1] + D[q * 3 + 2]) / S0 || 0; const k = E > 1e-5 ? Math.min(1, L / E) / (L || 1) : 0;
+    for (let j = p0; j <= p1; j++, yield) for (let i = o0; i <= o1; i++) { const q = j * N + i, L = Math.hypot(V[q * 3], V[q * 3 + 1], V[q * 3 + 2]), E = (D[q * 3] + D[q * 3 + 1] + D[q * 3 + 2]) / S0 || 0; const k = E > 1e-5 ? Math.min(1, L / E) / (L || 1) : 0;
       for (let c = 0; c < 3; c++) pd[q * 4 + c] = Math.round((k ? V[q * 3 + c] * k : c === 1 ? 0.6 : 0) * 127.5 + 127.5);
       let s = 0; if (i > 2 && j > 2 && i < N - 3 && j < N - 3) for (const [o, w] of kn) if (hf[q + o] > 0.6) s += w * Math.min(1, hf[q + o] / 1.4); pd[q * 4 + 3] = Math.round(255 * (1 - 0.72 * Math.min(1, s / kw * 1.5))) }
     LF.dir.needsUpdate = true; let hy = 0; for (let l = 0; l < heads.length / 3; l++) hy += heads[l * 3 + 1]; if (heads.length) LK.x = clamp(hy / (heads.length / 3), 2, 8) }
@@ -371,17 +385,18 @@ function roadPaint(col, key) { const m = new THREE.MeshStandardMaterial({ color:
       .replace('#include <map_fragment>', 'float pw=gf(vGW.xz*1.9+11.0)*0.55+gf(vGW.xz*6.1+3.0)*0.45;if(pw>0.6)discard;diffuseColor.rgb*=(0.55+0.45*gf(vGW.xz*0.8+5.0))*mix(1.0,0.62,smoothstep(0.44,0.6,pw));') };
   m.customProgramCacheKey = () => 'mark_' + key; return m }
 // merge every static mesh per material, chunked so frustum culling still helps
-function bake(root, chunk = 40) {
+const bake = (root, chunk) => finish(bakeG(root, chunk));
+function* bakeG(root, chunk = 40) {
   // geometry goes into root's local space (baking straight to world space double-moved every live car's body)
   root.updateMatrixWorld(true); const groups = new Map(), drop = [], inv = root.matrixWorld.clone().invert(), _lm = new THREE.Matrix4();
-  root.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.userData.dyn || Array.isArray(o.material) || (o.material.transparent && o.material.name !== 'MI_StreetDecals')) return;
+  const all = []; root.traverse(o => all.push(o)); for (const o of all) { if (!o.isMesh || o.isInstancedMesh || o.userData.dyn || Array.isArray(o.material) || (o.material.transparent && o.material.name !== 'MI_StreetDecals')) continue; yield;
     const g0 = o.geometry; g0.computeBoundingBox(); const c = g0.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(o.matrixWorld);
     let g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv', 'color']) { const a = g0.attributes[k]; if (!a) continue; const n = a.count, sz = a.itemSize, f = new Float32Array(n * sz);
-      for (let i = 0; i < n; i++) { f[i * sz] = a.getX(i); if (sz > 1) f[i * sz + 1] = a.getY(i); if (sz > 2) f[i * sz + 2] = a.getZ(i) } g.setAttribute(k, new THREE.BufferAttribute(f, sz)) }
+      if (a.isBufferAttribute && !a.normalized && a.array.length === n * sz) f.set(a.array); else for (let i = 0; i < n; i++) { f[i * sz] = a.getX(i); if (sz > 1) f[i * sz + 1] = a.getY(i); if (sz > 2) f[i * sz + 2] = a.getZ(i) } g.setAttribute(k, new THREE.BufferAttribute(f, sz)) }
     if (g0.index) g.setIndex(Array.from(g0.index.array)); g.applyMatrix4(_lm.multiplyMatrices(inv, o.matrixWorld)); if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));  /* 0.22.0 corners stay shared between triangles: about a third of the points to work out, and of the memory */
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); if (!g.attributes.normal) g.computeVertexNormals();
     const key = o.material.uuid + '|' + o.castShadow + '|' + Math.floor(c.x / chunk) + '|' + Math.floor(c.z / chunk);
-    if (!groups.has(key)) groups.set(key, { m: o.material, cast: o.castShadow, gs: [] }); groups.get(key).gs.push(g); drop.push(o) });
+    if (!groups.has(key)) groups.set(key, { m: o.material, cast: o.castShadow, gs: [] }); groups.get(key).gs.push(g); drop.push(o) }
   for (const o of drop) o.parent.remove(o);
   prune(root);
   /* 0.22.0 cutting the street into squares only pays for heavy materials. A light one was up to sixteen draws for a few thousand corners: now it is one or four */
@@ -392,7 +407,7 @@ function bake(root, chunk = 40) {
   for (const l of sh.values()) { if (l.length < 2) continue; let n = 0; for (const G of l) for (const g of G.gs) n += g.attributes.position.count; const P = new Float32Array(n * 3), X = []; let at = 0; for (const G of l) { G.cast = false; for (const g of G.gs) { P.set(g.attributes.position.array, at); const v0 = at / 3; for (const i of g.index.array) X.push(v0 + i); at += g.attributes.position.count * 3 } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(X); g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: l[0].m.side, colorWrite: false, depthWrite: false })); mesh.name = 'shadow-shape'; mesh.castShadow = true; mesh.matrixAutoUpdate = false; mesh.userData.shadowOnly = true; mesh.raycast = () => {};
     mesh.onBeforeRender = () => { g.drawRange.count = 0 }; mesh.onBeforeShadow = () => { g.drawRange.count = Infinity }; mesh.onAfterRender = () => { g.drawRange.count = Infinity }; root.add(mesh) }
-  for (const { m, cast, gs } of groups.values()) { const g = mergeGeometries(gs, false); if (!g) continue; g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; root.add(mesh) }
+  for (const { m, cast, gs } of groups.values()) { yield; const g = mergeGeometries(gs, false); if (!g) continue; g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; root.add(mesh) }
 }
 
 // ---------- lights ----------
@@ -417,7 +432,7 @@ export function lights() {
 }
 export function aimTorch(px, pz, ax, az, on) { const t = W.torch; if (!t) return; const l = Math.hypot(ax, az) || 1;
   t.intensity = on ? 44 : 0; if (W.heroL) W.heroL.position.set(px, 3.2, pz); t.position.set(px + ax / l * 0.5, 2.1, pz + az / l * 0.5); t.target.position.set(px + ax / l * 7, 0, pz + az / l * 7) }
-export function stepWorld(dt, px, pz) { stepLook(dt);
+export function stepWorld(dt, px, pz) { stepLook(dt); stepJobs();
   if (W.moon) { const d = W.moonDir; if (d) W.moon.position.set(px + d[0], d[1], pz + d[2]); else W.moon.position.set(px - 14, 30, pz + 10); W.moon.target.position.set(px, 0, pz) }
   if (W.mistT) W.mistT.value += dt;
   // fires: flames and smoke rising, flicker, nearest ones lit
@@ -466,7 +481,7 @@ export function damageCar(c, dmg, hooks) {
   if (c.hp < c.max * 0.35 && c.stage < 2) { c.stage = 2; burn(c.o, 0.72); const [fx, fz] = carFront(c); FX.scorch.add(fx, fz, 2);
     W.fires.push(c.fire = { x: fx, z: fz, y: 1.05, t: 0, acc: 0, s: 0.75 }); snd('crumble', { vol: 0.3, x: c.x, z: c.z }) }
   if (c.hp > 0) return;
-  c.fuse = rnd(0.3, 0.45); if (c.fire) c.fire.s = 0.95; else { const [fx, fz] = carFront(c); W.fires.push(c.fire = { x: fx, z: fz, y: 1.05, t: 0, acc: 0, s: 0.95 }) }
+  JOBS.push(c.wreck = wreckG(c)); c.fuse = rnd(0.3, 0.45); if (c.fire) c.fire.s = 0.95; else { const [fx, fz] = carFront(c); W.fires.push(c.fire = { x: fx, z: fz, y: 1.05, t: 0, acc: 0, s: 0.95 }) }
 }
 const soot = m => { if (!m.isMesh || !m.material) return; if (m.material.transparent || m.material.opacity < 1 || /glass|window|optics/i.test(m.name + m.material.name)) { m.visible = false; m.parent.remove(m); return }
     m.material = m.material.clone(); m.material.color.lerp(new THREE.Color(0x1c1916), 0.82); m.material.roughness = 0.95; m.material.metalness = 0.15; if (m.material.emissive) m.material.emissive.setRGB(0, 0, 0); /* 0.20.0 burnt through: char, bare rust and ash in patches, no clean paint left anywhere */
@@ -479,18 +494,21 @@ export function warmWrecks() { const G = new THREE.Group(), kits = new Set(), se
     for (const flat of [true, false]) { const g = new THREE.Group(), o = prep(c.kit.scene.clone(true), true); g.add(o); const L = []; o.traverse(m => L.push(m)); L.forEach(soot); g.updateMatrixWorld(true); if (flat) bake(g, 99);
       const keep = []; g.traverse(m => { if (!m.isMesh) return; const q = m.material, k = [...Object.keys(q).map(p => { const v = q[p]; return v && v.isTexture ? p + v.channel + v.colorSpace + v.mapping : /uuid|name|rough|metal|opacity|Intensity|^version|^id$/.test(p) ? '' : typeof v === 'object' || typeof v === 'function' ? '' : p + v }), m.receiveShadow, m.castShadow, Object.entries(m.geometry.attributes).map(([n, v]) => n + v.itemSize)].join(); if (!seen.has(k)) { seen.add(k); keep.push(m) } }); for (const m of keep) { m.matrixAutoUpdate = true; G.add(m) } } }
   S.add(G) }
+/* a fresh copy of the car, one wheel torn off, sooted, glass gone, then merged again (same draw count as before). Out of sight, a little a frame */
+function* wreckG(c) { const w = c.o, hold = new THREE.Group(), tear = []; hold.position.copy(w.position); hold.quaternion.copy(w.quaternion); hold.scale.copy(w.scale);
+  const o = prep(c.kit.scene.clone(true), true); o.position.copy(c.own[0]); o.quaternion.copy(c.own[1]); o.scale.copy(c.own[2]); /* 0.23.2 the car's own centring too: a wagon's wreck lay 24 m off and the vans sank into the road */ hold.add(o); hold.updateMatrixWorld(true); yield;
+  const wheels = []; o.traverse(m => { if (WHEEL.test(m.name) && !wheels.some(q => q.getObjectById(m.id))) wheels.push(m) }); const wh = wheels.length ? wheels[Math.floor(Math.random() * wheels.length)] : null;
+  const meshes = []; o.traverse(m => meshes.push(m)); for (const m of meshes) { soot(m); yield }
+  hold.updateMatrixWorld(true);
+  if (wh) { const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(); wh.getWorldPosition(p); wh.getWorldQuaternion(q); wh.getWorldScale(sc);
+    wh.parent.remove(wh); wh.position.copy(p); wh.quaternion.copy(q); wh.scale.copy(sc); wh.traverse(m => { if (m.isMesh) { m.castShadow = true; m.userData.dyn = true } }); tear.push({ wh, p }) }
+  yield* bakeG(hold, 99); c.wk = { hold, tear } }
 function boomCar(c) { const hooks = c.hooks; c.fuse = 0; c.jolt = 0; c.dead = true; c.stage = 3;
-  // the wreck: a fresh copy of the car, one wheel torn off, sooted, glass gone, then merged again (same draw count as before)
-  const w = c.o; for (const m of w.children.slice()) { w.remove(m); if (m.isMesh) m.geometry.dispose() }
-  const o = prep(c.kit.scene.clone(true), true); o.rotation.y = c.iry; w.add(o); o.updateMatrixWorld(true);
-  const wheels = []; o.traverse(m => { if (WHEEL.test(m.name) && !wheels.some(q => q.getObjectById(m.id))) wheels.push(m) });
-  const tear = wheels.length ? [wheels[Math.floor(Math.random() * wheels.length)]] : [];
-  const meshes = []; o.traverse(m => meshes.push(m)); meshes.forEach(soot);
-  w.updateMatrixWorld(true);
-  for (const wh of tear) { const p = new THREE.Vector3(); wh.getWorldPosition(p); const q = new THREE.Quaternion(); wh.getWorldQuaternion(q); const sc = new THREE.Vector3(); wh.getWorldScale(sc);
-    wh.parent.remove(wh); wh.position.copy(p); wh.quaternion.copy(q); wh.scale.copy(sc); wh.traverse(m => { if (m.isMesh) { m.castShadow = true; m.userData.dyn = true } }); S.add(wh);
+  /* the wreck was built while the fuse burned (wreckG); whatever is left of it is done now */
+  const w = c.o, g = c.wreck || wreckG(c), wi = JOBS.indexOf(g); if (wi >= 0) JOBS.splice(wi, 1); finish(g); const { hold, tear } = c.wk; c.wreck = c.wk = null;
+  for (const m of w.children.slice()) { w.remove(m); if (m.isMesh) m.geometry.dispose() } for (const m of hold.children.slice()) w.add(m); w.updateMatrixWorld(true);
+  for (const { wh, p } of tear) { S.add(wh);
     const a = Math.atan2(p.z - c.z, p.x - c.x) + rnd(-0.5, 0.5), sp = rnd(4, 7); W.parts.push({ o: wh, vx: Math.cos(a) * sp, vy: rnd(7, 10), vz: Math.sin(a) * sp, wx: rnd(-14, 14), wz: rnd(-14, 14), t: 0, r: 0.35, land: 0 }) }
-  bake(w, 99);
   // the hulk is thrown up and spun, then lands low on its rims with a slight tilt
   c.vy = rnd(5.5, 7.5); c.wr = rnd(-2.2, 2.2); c.wp = rnd(-1.4, 1.4); c.y = 0; c.air = true;
   c.box.h = 0.95; W.dirty = true;
@@ -643,7 +661,7 @@ export async function buildLevel() {
   if (K.dtb) canyon(K.dtb, K.dtf);
   /* 0.21.0 phones get the three room pictures on their own (50 KB) instead of the whole buildings file */
   else if (K.dtf) { const F = kitFaceMats(K.dtf); if (F.fake && !F.fake.map) { F.fake.map = tex('room_dark_c', [1, 1], true); F.fake.needsUpdate = true; F.lit.forEach((l, i) => { l.map = l.emissiveMap = tex(i ? 'room_lit_b_c' : 'room_lit_a_c', [1, 1], true); l.emissiveIntensity = 0.5; l.needsUpdate = true }) } }
-  GM = []; if (K.street) { const n0 = STATIC.children.length; streetKit(K.street); for (const c of STATIC.children.slice(n0)) if (!/^Prop_/.test(c.name)) { c.updateMatrixWorld(true); c.traverse(m => { if (m.isMesh) GM.push(m) }) } } else {
+  GM = []; GH = null; if (K.street) { const n0 = STATIC.children.length; streetKit(K.street); for (const c of STATIC.children.slice(n0)) if (!/^Prop_/.test(c.name)) { c.updateMatrixWorld(true); c.traverse(m => { if (m.isMesh) GM.push(m) }) } } else {
     const roadM = PBR('Asphalt031', [1, 1], { rough: 0.62, col: 0x7c8088 }); grime(roadM, { cracks: tex('AsphaltDamage001_c', [1, 1], true), wet: true, key: 'road', ws: true, dirt: 0.16 });
     // one plane per street piece (the crossing used to be covered twice: dark seams where the two planes fought)
     for (const [w, d, x, z] of [[120, 2 * RW, 0, 0], [2 * RW, 60 - RW, 0, (60 + RW) / 2], [2 * RW, 60 - RW, 0, -(60 + RW) / 2]]) { const r = new THREE.Mesh(new THREE.PlaneGeometry(w, d), roadM); r.rotation.x = -Math.PI / 2; r.position.set(x, 0.012, z); r.receiveShadow = true; STATIC.add(r) }
@@ -730,7 +748,7 @@ export async function buildLevel() {
     if (b.max.z - b.min.z > b.max.x - b.min.x) { o.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2)); o.updateMatrixWorld(true) }
     b = new THREE.Box3().setFromObject(o, true); /* real size, vertex by vertex (the pack is in metres). 0.14.1: this note was a // that switched off the centring after it, so every car stood off its mark */ o.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
     const w = new THREE.Group(); w.add(o); w.position.set(x, live ? gy(x, z) : 0, z); w.rotation.y = ry; (live ? S : STATIC).add(w); if (burnt) { burn(o, 0.07); o.traverse(m => { if (m.isMesh && /Glass/i.test(m.material.name)) { m.material.transparent = false; m.material.opacity = 1; m.material.color.setRGB(0.02, 0.02, 0.02); m.material.metalness = 0; m.material.map = null } }); /* 0.34.0: sooted glass (the pack glass glowed lime under the fire) */ W.fires.push({ x, z, y: 1.4, t: rnd(0, 9), acc: 0, s: 1.1 }) }
-    const c = { o: w, x, z, hp: 260, max: 260, dead: burnt, car: true, kit: g, iry: o.rotation.y, ry, hx: (b.max.x - b.min.x) / 2, stage: 0 };
+    const c = { o: w, x, z, hp: 260, max: 260, dead: burnt, car: true, kit: g, own: [o.position.clone(), o.quaternion.clone(), o.scale.clone()], ry, hx: (b.max.x - b.min.x) / 2, stage: 0 };
     c.paint = new THREE.Color(PAINT[g.key] ?? 0x5a5048);
     c.box = addBox(x, z, (b.max.x - b.min.x) / 2 - 0.05, (b.max.z - b.min.z) / 2 - 0.05, ry, Math.min(2.4, b.max.y - b.min.y), live ? c : null); if (live) { bake(w, 99); W.cars.push(c); W.props.push(c) } return c };
   [[-3.5, -14, 1.5], [4.6, 22.4, 1.6], [-15, 2.5, 0.1], [17, -3, 0.05], [-26, 4, 0.12], [28, -4.2, 3.1], [4.6, -29.5, 1.62], [-4.4, 28, 1.5]].forEach(([x, z, ry], i) => carAt(CK[['wagon', 'negotiator', 'van', 'town', 'postvan', 'pickup', 'illinois', 'pickup'][i]], x, z, ry, true));

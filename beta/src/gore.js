@@ -39,9 +39,13 @@ if(uMe>0.){if(gn1*.6+gn2*.4<(uMe-.42)*1.9)discard;diffuseColor.rgb=mix(diffuseCo
   m.customProgramCacheKey = () => key + 'gore3' + (skinned ? 1 : 0); m.needsUpdate = true }
 
 /* once per zombie model: which part each vertex belongs to, and the loose pieces cut from its own triangles */
-const PIECES = {}, SHARE = new Map();
+const PIECES = {}, SHARE = new Map(), PACK = new Map();
 /* every loose piece waits hidden in the scene, so its shader and mesh reach the graphics card behind the loading screen (the first head to burst froze the game for 0.7 s) */
-export function warmGore() { const G = new THREE.Group(); G.visible = false; for (const P of Object.values(PIECES)) for (const L of Object.values(P)) if (Array.isArray(L)) for (const q of L) { const o = new THREE.Mesh(q.g, q.m); o.castShadow = true; G.add(o) } S.add(G) }
+export function warmGore() { for (const P of Object.values(PIECES)) for (const L of Object.values(P)) if (Array.isArray(L)) for (const q of L) pack(q); }
+/* 0.23.2 every loose piece of one kind of zombie goes in one draw (it was one each, twice: up to 88 a frame after a few bombs), and those out of view are left out */
+function pack(q) { if (q.B) return q.B; const L = []; for (const P of Object.values(PIECES)) for (const l of Object.values(P)) if (Array.isArray(l)) for (const p of l) if (p.m === q.m && !p.B) L.push(p);
+  const B = new THREE.BatchedMesh(MAXL + 4, L.reduce((n, p) => n + p.g.attributes.position.count, 0), 0, q.m); B.castShadow = true; B.frustumCulled = false; B.visible = false; B.raycast = () => {}; B.name = 'loose';
+  for (const p of L) { p.id = B.addGeometry(p.g); p.B = B; p.g = null } S.add(B); PACK.set(q.m, B); return B }
 export function dressTemplate(key, scene) {
   scene.updateMatrixWorld(true); const out = PIECES[key] = {}; let hc = null; const _p = new THREE.Vector3();
   /* 0.22.0 the parts of a body (eyes, cap, clothes) are each packed to their own scale. All of them are measured on the biggest part's, so a wound sits in the same place on every one: the cop's burst head used to take the whole chest with it */
@@ -84,17 +88,17 @@ export function holdGore(c) { const G = c.gore; if (G) for (const p in G.lost) {
 
 // ---------- loose pieces ----------
 const LOOSE = [], MAXL = TOUCH ? 16 : 44; let LUMP = null;
-function throwPiece(q, bone, dx, dz, pow, up = 1) { bone.updateWorldMatrix(true, false); bone.matrixWorld.decompose(_a, _q, _s); if (_s.x < 1e-5) return; const o = new THREE.Mesh(q.g, q.m); o.castShadow = true; o.frustumCulled = false; o.scale.copy(_s); o.quaternion.copy(_q); o.position.copy(q.c).applyMatrix4(bone.matrixWorld); S.add(o);
-  const sd = rnd(-1, 1); LOOSE.push({ o, v: new THREE.Vector3(dx * pow * rnd(0.2, 1) - dz * sd * pow * 0.8, rnd(2.6, 5.2) * up, dz * pow * rnd(0.2, 1) + dx * sd * pow * 0.8), w: new THREE.Vector3(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12)), r: Math.max(0.03, q.r * _s.x), t: 0, life: rnd(3, 4.5), drip: 0 });
-  while (LOOSE.length > MAXL) { const L = LOOSE.shift(); S.remove(L.o); } }
+function throwPiece(q, bone, dx, dz, pow, up = 1) { bone.updateWorldMatrix(true, false); bone.matrixWorld.decompose(_a, _q, _s); if (_s.x < 1e-5) return; const o = new THREE.Object3D(), B = pack(q); while (LOOSE.length >= MAXL) dropPiece(0); o.B = B; o.id_ = B.addInstance(q.id); o.scale.copy(_s); o.quaternion.copy(_q); o.position.copy(q.c).applyMatrix4(bone.matrixWorld); o.updateMatrix(); B.setMatrixAt(o.id_, o.matrix); B.visible = true;
+  const sd = rnd(-1, 1); LOOSE.push({ o, v: new THREE.Vector3(dx * pow * rnd(0.2, 1) - dz * sd * pow * 0.8, rnd(2.6, 5.2) * up, dz * pow * rnd(0.2, 1) + dx * sd * pow * 0.8), w: new THREE.Vector3(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12)), r: Math.max(0.03, q.r * _s.x), t: 0, life: rnd(3, 4.5), drip: 0 }) }
+function dropPiece(i) { const { B, id_ } = LOOSE[i].o; LOOSE.splice(i, 1); B.deleteInstance(id_); B.visible = LOOSE.some(L => L.o.B === B) }
 export function chunks(x, y, z, dx, dz, n, pow = 1) { if (!LUMP) return; for (let i = 0; i < n; i++) { const L = LUMP.free(); L.x = x; L.y = y; L.z = z; const a = rnd(0, 6.28), sp = rnd(0.8, 3.6) * pow; L.vx = Math.cos(a) * sp + dx * 1.6 * pow; L.vy = rnd(1.5, 5) * pow; L.vz = Math.sin(a) * sp + dz * 1.6 * pow; L.s = rnd(0.012, 0.042); L.t = 0; L.life = rnd(1.6, 3); L.rx = rnd(0, 6); L.w = rnd(-14, 14); L.on = true; L.hit = false } }
 export function stepGore(dt) { if (!SHEET) return; SHEET.material.uniforms.uT.value = CLOCK.t;
   for (let i = LOOSE.length - 1; i >= 0; i--) { const L = LOOSE[i]; L.t += dt; L.v.y -= 13 * dt; L.o.position.addScaledVector(L.v, dt); _q.setFromAxisAngle(_a.copy(L.w).normalize(), L.w.length() * dt); L.o.quaternion.premultiply(_q);
     if (L.v.y > -4 && (L.drip -= dt) < 0 && L.t < 0.6) { L.drip = 0.05; FX.puff.add({ x: L.o.position.x, y: L.o.position.y, z: L.o.position.z, vx: 0, vy: 0, vz: 0, life: 0.3, s0: 0.09, s1: 0.03, c: [0.3, 0.015, 0.012], a0: 0.9, a1: 0.4, grav: 9 }) }
     const fy = L.v.y < 0 && L.o.position.y < 0.6 ? FLOOR.y(L.o.position.x, L.o.position.z) : 0; if (L.o.position.y < L.r + fy && L.v.y < 0) { L.o.position.y = L.r + fy; if (L.v.y < -2.2) { L.v.y *= -0.32; FX.splat.add(L.o.position.x, L.o.position.z, rnd(0.35, 0.7)); snd('flesh', { vol: 0.25, x: L.o.position.x, z: L.o.position.z, gap: 0.08, rate: 0.8 }) } else L.v.y = 0; L.v.x *= 0.5; L.v.z *= 0.5; L.w.multiplyScalar(0.35) }
-    if (L.t > L.life - 0.9) { L.o.position.y -= dt * (L.r + 0.06) * 1.25; L.o.scale.multiplyScalar(1 - dt * 0.6) }  /* it soaks away into the ground too */ if (L.t > L.life) { S.remove(L.o); LOOSE.splice(i, 1) } }
+    if (L.t > L.life - 0.9) { L.o.position.y -= dt * (L.r + 0.06) * 1.25; L.o.scale.multiplyScalar(1 - dt * 0.6) }  /* it soaks away into the ground too */ if (L.t > L.life) dropPiece(i); else { L.o.updateMatrix(); L.o.B.setMatrixAt(L.o.id_, L.o.matrix) } }
   LUMP.step(dt) }
-export function clearGore() { for (const L of LOOSE) S.remove(L.o); LOOSE.length = 0; if (LUMP) for (const p of LUMP.P) p.on = false; if (SHEET) { for (const o of [SHEET, DROPS]) { o.geometry.attributes.iT.array.fill(-99); o.geometry.attributes.iT.needsUpdate = true } } }
+export function clearGore() { while (LOOSE.length) dropPiece(LOOSE.length - 1); if (LUMP) for (const p of LUMP.P) p.on = false; if (SHEET) { for (const o of [SHEET, DROPS]) { o.geometry.attributes.iT.array.fill(-99); o.geometry.attributes.iT.needsUpdate = true } } }
 
 /* take a part off: part is a key of PARTS; the head can also lose only its top (half) and keep the jaw */
 export function cutPart(c, key, part, dx, dz, pow = 1, half = false) { const G = c.gore, L = PIECES[key]; if (!G || G.lost[part]) return false; const b = G.bones[part]; if (!b) return false; c.root.updateMatrixWorld(true);

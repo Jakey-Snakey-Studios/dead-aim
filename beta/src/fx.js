@@ -1,6 +1,6 @@
 // Effects, all batched: billboard sprite sheets, tracers and sparks, ground decals, blob shadows, debris.
 // Each batch is one draw call however many are alive.
-import { FLOOR, THREE, S, cam, TOUCH, rnd, fxTex, glowTex, shake, hitStop, CLOCK } from './core.js';
+import { FLOOR, THREE, S, cam, TOUCH, DESK, rnd, fxTex, glowTex, shake, hitStop, CLOCK } from './core.js';
 import { snd , blastSound } from './audio.js';
 
 // ---------- billboard sprite sheets ----------
@@ -39,7 +39,7 @@ class Sheet {
       this.srf.array.set([p.s0 + (p.s1 - p.s0) * Math.sqrt(k), p.r, p.f0 + (p.f1 - p.f0 + 0.999) * k], n * 3);
       n++;
     }
-    this.g.instanceCount = n; this.pos.needsUpdate = this.col.needsUpdate = this.srf.needsUpdate = true;
+    this.g.instanceCount = n; if (DESK) this.mesh.visible = n > 0; /* 0.23.2 an empty layer still cost the set-up of a draw, and there are about twenty */ this.pos.needsUpdate = this.col.needsUpdate = this.srf.needsUpdate = true;
   }
   clear() { this.P.length = 0; this.g.instanceCount = 0 }
 }
@@ -73,7 +73,7 @@ class Lines {
       this.a.array.set([ax, ay, az], n * 3); this.b.array.set([bx, by, bz], n * 3);
       this.c.array.set([l.c[0], l.c[1], l.c[2], (l.a ?? 1) * (l.hold ? 1 : 1 - k)], n * 4); this.w.array[n] = l.w; n++;
     }
-    this.g.instanceCount = n; this.a.needsUpdate = this.b.needsUpdate = this.c.needsUpdate = this.w.needsUpdate = true;
+    this.g.instanceCount = n; if (DESK) this.mesh.visible = n > 0; this.a.needsUpdate = this.b.needsUpdate = this.c.needsUpdate = this.w.needsUpdate = true;
   }
   clear() { this.L.length = 0; this.g.instanceCount = 0 }
 }
@@ -92,9 +92,9 @@ class Decals {
   add(x, z, s, r = rnd(0, 6.28), sx = 1, color = null) {
     const o = this.o; o.position.set(x, this.y + FLOOR.y(x, z) + (this.i % 7) * 0.0006, z); o.rotation.set(0, r, 0); o.scale.set(s * sx, 1, s); o.updateMatrix();
     const k = this.i % this.cap; this.im.setMatrixAt(k, o.matrix); if (color) { this.im.setColorAt(k, color); this.im.instanceColor.needsUpdate = true }
-    this.im.count = Math.min(this.cap, this.i + 1); this.i++; this.im.instanceMatrix.needsUpdate = true;
+    this.im.count = Math.min(this.cap, this.i + 1); this.im.visible = true; this.i++; this.im.instanceMatrix.needsUpdate = true;
   }
-  clear() { this.i = 0; this.im.count = 0 }
+  clear() { this.i = 0; this.im.count = 0; if (DESK) this.im.visible = false }
 }
 
 // ---------- debris, gibs and brass: small lit boxes with simple bouncing physics ----------
@@ -118,7 +118,7 @@ class Chunks {
       o.position.set(c.x, c.y, c.z); o.rotation.set(c.rx, c.ry, 0); o.scale.set(c.s[0] * shrink, c.s[1] * shrink, c.s[2] * shrink); o.updateMatrix();
       this.im.setMatrixAt(n, o.matrix); this.im.setColorAt(n, c.col); n++;
     }
-    this.im.count = n; this.im.instanceMatrix.needsUpdate = true; if (this.im.instanceColor) this.im.instanceColor.needsUpdate = true;
+    this.im.count = n; if (DESK) this.im.visible = n > 0; this.im.instanceMatrix.needsUpdate = true; if (this.im.instanceColor) this.im.instanceColor.needsUpdate = true;
   }
   clear() { this.C.length = 0; this.im.count = 0 }
 }
@@ -165,7 +165,7 @@ FX.burn = (f, near) => { const M = FX.flames, q = M.get(f); if (!near) { if (q) 
   if (!q) M.set(f, [FXS.flame(f.x, f.y - 0.25, f.z, h), FXS.flame(f.x + 0.45 * f.s, f.y - 0.25, f.z + 0.3 * f.s, h * 0.66)].map(a => (a.p.c = [0.5, 0.27, 0.12], a))); else q.forEach((a, i) => { a.p.s0 = a.p.s1 = i ? h * 0.66 : h; a.move(f.x + (i ? 0.45 * f.s : 0), f.y - 0.25, f.z + (i ? 0.3 * f.s : 0)) }) };
 FX.keepFires = L => { for (const f of FX.flames.keys()) if (!L.includes(f)) FX.burn(f, false) };
 /* a round on brick, road or metal: a small kick of dust out from the face it hit */
-FX.chip = (x, y, z, dx, dy, dz) => FXS.burst(x, y, z, 0.8, { c: [2, 1.8, 1.6], n: { x: -dx, y: Math.max(0.25, -dy), z: -dz }, count: TOUCH ? 1 : 2 });
+FX.chip = (x, y, z, dx, dy, dz) => FXS.burst(x, y, z, 0.8, { c: [2.6, 2.35, 2.1], n: { x: -dx, y: Math.max(0.25, -dy), z: -dz }, count: TOUCH ? 1 : 2 });
 FX.gun = (x, y, z, d, heavy) => FXS.sheets.smoke.add({ x: x + d.x * 0.25, y: y + d.y * 0.25, z: z + d.z * 0.25, vx: d.x * 1.6, vy: 0.35, vz: d.z * 1.6, drag: 3, life: heavy ? 0.7 : 0.9, s0: 0.08, s1: heavy ? 0.6 : 0.42, c: [0.8 * FXK[0], 0.8 * FXK[1], 0.8 * FXK[2]], a0: heavy ? 0.16 : 0.24, a1: 0, fade: 0.1, gy: -1e6, near: 0 });
 export function initFX() {
   const sheet = (p, c, r, add, cap) => new Sheet(fxTex(p), c, r, add, cap);
