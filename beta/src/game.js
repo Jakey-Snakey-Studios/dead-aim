@@ -5,7 +5,7 @@ import { VMR, glowTex, THREE, $, S, R, cam, DESK, SHOWCASE, opt, rnd, clamp, CLO
 import { preloadMusic, loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, setSfxVol, setMusicOn, setMusicVol, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, sparks, dust, muzzleLight, impactHit, armourHit } from './fx.js';
 import { LEVELS } from './levels.js';
-import { joinStreet, LINTEL, W, LV, useLevel, lightAll, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, walkDist, clearWalk, flowDir, freeOfBld, resetBarrels, warmWrecks } from './world.js';
+import { screenFlash, joinStreet, LINTEL, W, LV, useLevel, lightAll, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, walkDist, clearWalk, flowDir, freeOfBld, resetBarrels, warmWrecks } from './world.js';
 import { stepStill } from './batch.js';
 import { shootFence, blastFence, resetFences, stepFences } from './fence.js';
 import { stepAlive, resetAlive, looseAt, shootLoose, blastLoose } from './alive.js';
@@ -112,7 +112,7 @@ const GUN = {
 };
 const GS = { buf: 0, w: 'rifle', mag: 8, ammo: 0, cd: 0, rel: 0 };
 function setGun(w) { GS.w = w; P.wpn = w; GS.cd = 0.2; GS.rel = 0; if (w === 'rifle') GS.mag = GUN.rifle.mag; else GS.ammo = GUN[w].ammo; for (const [k, v] of Object.entries(VMG)) v.g.visible = k === w; VM2.w = VM2.on && w === 'rifle'; vmSwap = 0.35; fitArms(); hudAmmo() }
-function giveHeavy(w) { if (!GUN[w]) return; setGun(w); snd('rack', { vol: 0.9 }); banner(GUN[w].name, GUN[w].ammo + ' Rounds') }
+function giveHeavy(w) { if (!GUN[w]) return; setGun(w); snd('rack', { vol: 0.9 }); banner(GUN[w].name, GUN[w].ammo + (w === 'shotgun' ? ' Shells' : ' Rounds')) }
 
 // ---------- input: the cursor IS the aim (mouse, lightgun or touch). Off-screen shots reload ----------
 const AIM = { x: innerWidth / 2, y: innerHeight * 0.55, down: false, out: false, fresh: false, md: false, mt: -1e9 };
@@ -572,8 +572,7 @@ function clearScreen(x, z) {
     damage(e, 9999, dx / d, dz / d, 2.2, true) }));
 }
 /* a white-hot flash over the whole screen for the smart bomb */
-function flashScreen() { const v = $('vig'); if (!v) return; v.style.transition = 'none'; v.style.background = 'rgba(255,210,150,.4)'; v.style.opacity = '1';
-  requestAnimationFrame(() => requestAnimationFrame(() => { v.style.transition = 'background .25s ease-out, opacity .25s ease-out'; v.style.background = ''; v.style.opacity = '' })) }
+function flashScreen() { screenFlash('255,210,150', 0.4, 250) }
 // one blast for everything: zombies, you (barely), cars and barrels (chain reactions)
 function blast(x, z, r, dmg, skip = null, carChain = false, enemyFire = false) {
   let killed = 0;
@@ -879,7 +878,7 @@ function tick(rdt, doDraw = true) {
   let dt = Math.min(0.05, rdt); if (CAM.stop > 0) { CAM.stop -= dt; dt *= 0.08 } const sdt = dt * timeScale();
   CLOCK.t += sdt; stepLater(); beginFX();
   if (G.state === 'play') {
-    stepDirector(sdt); stepBodies(sdt); stepShow(sdt);
+    VM.visible = !SET.lg && !P.dead; stepDirector(sdt); stepBodies(sdt); stepShow(sdt);
     if ((CLOCK.f & 7) === 0) flow(P.x, P.z);
     stepView(sdt, rdt); if (G.bot) stepBot(rdt); stepGun(sdt); stepNades(sdt);
     frontOnly(sdt); stepEnemies(dt, sdt); stepOut(sdt); stepClimb(); stepPickups(sdt); LVL.step?.(sdt);
@@ -913,7 +912,7 @@ function stepTitleCam() { const t = CLOCK.t * 0.05; VIEW.x = 2.8 + Math.sin(t) *
 /* 0.13.1 no frame cap: the game draws at the screen's refresh rate (0.8.0 held it at 60). Everything steps by real time, so speed is the same at any rate */
 function frame(now) { requestAnimationFrame(frame); if (G.manual) return; const raw = (now - last) / 1000; last = now; stepPad(raw); if (G.paused) return;
   const n = Math.min(4, Math.max(1, Math.ceil(raw / (1 / 30) - 0.01))), st = Math.min(raw, 4 / 30) / n; for (let i = 0; i < n; i++) tick(st, i === n - 1);
-  if (G.state === 'play') { VM.visible = !SET.lg && !P.dead; if (raw < 0.1) { perfT += raw; perfN++ } if (perfT > 3) { if (perfT / perfN > 1 / 50) lowerRes(); perfT = perfN = 0 } } }
+  if (G.state === 'play') { if (raw < 0.1) { perfT += raw; perfN++ } if (perfT > 3) { if (perfT / perfN > 1 / 50) lowerRes(); perfT = perfN = 0 } } }
 
 // ---------- title buttons and settings ----------
 /* 0.25.0 sound and music levels, in quarters */

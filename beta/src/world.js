@@ -539,8 +539,9 @@ function boomCar(c) { const hooks = c.hooks; c.fuse = 0; c.jolt = 0; c.dead = tr
   c.fire.s = 1.35; c.fire.emb = 1; c.fire.cool = 20; c.fire.x = c.x; c.fire.z = c.z; c.fire.y = 1.2;
 }
 /* a warm flash over the screen when a car goes up (the smart bomb's white flash, softer) */
-function vig() { const v = document.getElementById('vig'); if (!v) return; v.style.transition = 'none'; v.style.background = 'rgba(255,170,90,.38)'; v.style.opacity = '1';
-  requestAnimationFrame(() => requestAnimationFrame(() => { v.style.transition = 'background .45s ease-out, opacity .45s ease-out'; v.style.background = ''; v.style.opacity = '' })) }
+function vig() { screenFlash('255,170,90', 0.38, 450) }
+/* 0.25.0 it fades on its own clock: it used to wait for the next two frames, so a stalled page stayed orange */
+export function screenFlash(rgb, a, ms) { const v = document.getElementById('vig'); if (!v || !v.animate) return; const o = getComputedStyle(v).opacity; v.animate({ backgroundColor: [`rgba(${rgb},${a})`, `rgba(${rgb},0)`], opacity: [1, o] }, { duration: ms, easing: 'ease-out' }) }
 function stepCars(dt, px, pz) {
   for (const c of W.cars) {
     if (c.jolt > 0) { c.jolt = Math.max(0, c.jolt - dt * 0.5); c.o.rotation.z = Math.sin(CLOCK.t * 55) * c.jolt * (c.dead ? 0 : 1) + (c.rz || 0) }
