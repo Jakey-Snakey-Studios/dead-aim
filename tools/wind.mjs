@@ -1,4 +1,0 @@
-/* turns round every triangle that faces away from its own normals. A backward face on a two-sided material is lit from the inside */
-export function fixWinding(d) { for (const m of d.getRoot().listMeshes()) for (const p of m.listPrimitives()) { const P = p.getAttribute('POSITION').getArray(), N = p.getAttribute('NORMAL').getArray(), ix = p.getIndices(), I = ix.getArray().slice(); let n = 0;
-  for (let t = 0; t < I.length; t += 3) { const [a, b, c] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3], u = [0, 1, 2].map(i => P[b + i] - P[a + i]), v = [0, 1, 2].map(i => P[c + i] - P[a + i]), f = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; let s = 0; for (const q of [a, b, c]) for (let i = 0; i < 3; i++) s += f[i] * N[q + i]; if (s < 0) { const x = I[t + 1]; I[t + 1] = I[t + 2]; I[t + 2] = x; n++ } }
-  ix.setArray(I); console.log('turned round', m.getName(), n, 'of', I.length / 3) } }

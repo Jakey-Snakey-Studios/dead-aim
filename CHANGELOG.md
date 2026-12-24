@@ -8,6 +8,8 @@ Step 1 of Jacob's Horde Mode plan.
 - **The auto shotgun** is a Saiga-12: 20 shells (was 36) at 9 x 40 (was 9 x 24), each pellet goes through one body into the next, a harder kick, the bolt runs on every shell, and its own recorded blast.
 - **The .50 cal** is a new M2 Browning in one steel from end to end, with a brass belt and an ammo box; the belt jumps on every round. It has a recorded .50 calibre shot in place of a slowed rifle.
 - **Loading** shows a bar with real progress: files, then the street, then the guns. The card between levels has one too.
+- **Settings** has Sound and Music volume, in quarters down to Off.
+- **Small text** is set in Zilla Slab; Cinzel stays for titles and buttons.
 
 ## 0.24.1 (Dec 24, 2026) Clear Shots (Test Page, Working Name)
 Jacob's notes on 0.24.0.

@@ -109,6 +109,7 @@ Poly Haven (CC0, https://polyhaven.com): bar_chair_round_01 (stool.glb), modern_
 
 ## Fonts
 - Cinzel (SIL Open Font License, via Fontsource); licence in fonts/OFL-Cinzel.txt.
+- Zilla Slab (SIL Open Font License); licence in fonts/OFL-ZillaSlab.txt.
 - Title drips: "Leaking003" by ambientCG (CC0, https://ambientcg.com), cut to a mask (assets/ui/drip.webp).
 
 Dead Aim reuses Major Invasion's world, characters, effects and sounds; the credits above came with them.

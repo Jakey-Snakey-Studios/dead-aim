@@ -53,6 +53,8 @@
    a cold green for the small print, real drips (ambientCG Leaking003) under the title. Title Case, 13 px minimum. */
 @font-face{font-family:'Cinzel';src:url(fonts/cinzel-latin-900-normal.woff2) format('woff2');font-weight:900}
 @font-face{font-family:'Cinzel';src:url(fonts/cinzel-latin-700-normal.woff2) format('woff2');font-weight:700}
+@font-face{font-family:'Zilla Slab';src:url(fonts/zilla-600.woff2) format('woff2');font-weight:600}
+@font-face{font-family:'Zilla Slab';src:url(fonts/zilla-700.woff2) format('woff2');font-weight:700}
 :root{--ink:#070303;--bone:#e9e0cf;--dim:#a89c8a;--red:#b3140c;--red2:#e0301e;--brass:#d8c38e;--green:#9bbf6a;--edge:#4a1a14;--blood:linear-gradient(180deg,#d01d12 0%,#8a0808 55%,#420202 100%)}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{width:100%;height:100%;overflow:hidden;background:var(--ink);color:var(--bone);font-family:Cinzel,Georgia,serif;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -173,6 +175,8 @@ body.play #xh{display:block}html.lg.noxh #xh{display:none!important}html.padxh b
 #xh b{position:absolute;left:20px;top:20px;width:4px;height:4px;background:var(--red2);border-radius:50%}
 .lock{position:fixed;left:0;top:0;z-index:3;pointer-events:none;display:none;transform-origin:0 0;will-change:transform;border:calc(3.4px * var(--lk,1)) solid var(--red2);border-radius:50%;box-shadow:0 0 12px rgba(255,60,30,.7),inset 0 0 10px rgba(255,60,30,.5)}.lock.hot{border-color:#fff;box-shadow:0 0 18px rgba(255,40,20,1)}
 #xh.hit i{background:var(--red2)}#xh.kill{transform:rotate(45deg)}#xh.kill i{background:var(--red)}
+/* 0.25.0 (Jacob's pick): Zilla Slab for the small print. Cinzel has no real lower case, so long lines were hard to read */
+.lb,.tag,#ld,#wn,#rl small,#msgS,.lv small,#tC,#tN,#tT,#eT,#eS span,#tS span,#ver,.how span,.set span,.scroll p,.scroll li{font-family:'Zilla Slab',Georgia,serif!important;letter-spacing:.02em!important;font-variant-numeric:lining-nums tabular-nums}
 </style>
 </head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div><div id="low"></div>
@@ -205,6 +209,8 @@ body.play #xh{display:block}html.lg.noxh #xh{display:none!important}html.padxh b
 <div id="set" class="scr sheet"><div class="panel"><div class="logo">Settings</div><div class="scroll">
   <div class="set"><div><b>Light Gun</b><span>Hides the held gun and the crosshair, so your own sights do the aiming.</span></div><button class="btn" id="bLG" data-first>Off</button></div>
   <div class="set"><div><b>Crosshair</b><span>Shows where the shot will land.</span></div><button class="btn" id="bXH">On</button></div>
+  <div class="set"><div><b>Sound</b><span>Guns, zombies, rain and the street.</span></div><button class="btn" id="bSND">100%</button></div>
+  <div class="set"><div><b>Music</b><span>The orchestra in every fight.</span></div><button class="btn" id="bMUS">100%</button></div>
   <div class="set"><div><b>Graphics</b><span>Low loads smaller pictures. Changing it reloads the game.</span></div><button class="btn" id="bGFX">High</button></div>
 </div><button class="btn" data-back>Back</button></div></div>
 <div id="how" class="scr sheet"><div class="panel"><div class="logo">How To Play</div><div class="scroll"><div class="how">

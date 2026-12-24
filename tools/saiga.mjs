@@ -3,7 +3,6 @@ import path from 'node:path'; import { pathToFileURL } from 'node:url'; import {
 const GT = process.env.GT || 'C:/Users/jayda/Downloads/Claude/repos/mech-storm/tools/node_modules', rq = createRequire(GT + '/x.js'), im = n => import(pathToFileURL(rq.resolve(n)));
 const { NodeIO } = await im('@gltf-transform/core'), { ALL_EXTENSIONS } = await im('@gltf-transform/extensions'), F = await im('@gltf-transform/functions'), sharp = (await im('sharp')).default, MO = await im('meshoptimizer');
 await MO.MeshoptEncoder.ready;
-import { fixWinding } from './wind.mjs';
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MO.MeshoptEncoder }), OUT = path.resolve(import.meta.dirname, '../assets/fp/fp_saiga.glb');
 const d = await io.read('C:/Users/jayda/Downloads/Game Assets/Models/Guns/Sketchfab (CC BY)/saiga_12/saiga_12.glb'), sc = d.getRoot().listScenes()[0], old = [...sc.listChildren()], P = {};
 for (const n of d.getRoot().listNodes()) {
@@ -13,7 +12,8 @@ for (const n of d.getRoot().listNodes()) {
 for (const n of d.getRoot().listNodes()) if (!Object.values(P).includes(n)) n.dispose(); for (const k in P) sc.addChild(P[k]);
 /* it came as solid metal with no roughness map: black at rest, gold under the flash. Painted steel instead */
 for (const m of d.getRoot().listMaterials()) m.setMetallicFactor(0.45).setRoughnessFactor(0.5).setDoubleSided(false);
-fixWinding(d);
+/* its faces are wound outward but every normal points inward, so it was lit from the inside */
+for (const m of d.getRoot().listMeshes()) for (const p of m.listPrimitives()) { const N = p.getAttribute('NORMAL'); N.setArray(N.getArray().map(v => -v)) }
 await d.transform(F.prune(), F.dedup(), F.weld(), F.textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], quality: 90 }), F.meshopt({ encoder: MO.MeshoptEncoder, level: 'medium' }));
 await io.write(OUT, d);
 for (const n of d.getRoot().listNodes()) console.log(n.getName(), n.getTranslation().map(v => +v.toFixed(3)), n.getScale().map(v => +v.toFixed(3)));

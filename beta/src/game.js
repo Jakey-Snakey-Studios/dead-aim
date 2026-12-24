@@ -2,7 +2,7 @@
 // The camera rides a set route and stops for fights; you aim at the cursor (a lightgun is a mouse) and shoot.
 // Built on Major Invasion's world, zombies, horde, effects and sound; this file is the rail, the gun and the arcade layer.
 import { VMR, glowTex, THREE, $, S, R, cam, DESK, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, LOWGFX, warmGuns, buildShaders, HOLD, warmDraw, TOUCH } from './core.js';
-import { preloadMusic, loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
+import { preloadMusic, loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, setSfxVol, setMusicOn, setMusicVol, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, sparks, dust, muzzleLight, impactHit, armourHit } from './fx.js';
 import { LEVELS } from './levels.js';
 import { joinStreet, LINTEL, W, LV, useLevel, lightAll, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, walkDist, clearWalk, flowDir, freeOfBld, resetBarrels, warmWrecks } from './world.js';
@@ -19,7 +19,7 @@ import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
 export const VERSION = '0.25.0';
 export const CHANGES = [
-  ['0.25.0 Over The Top', 'Shoot above the screen to throw a grenade. It lands where they stand thickest', 'Shoot off the sides or the bottom to reload', 'The heavy guns turning over the street are the ones you will hold', 'The auto shotgun is a Saiga-12: fewer shells, much harder hits, and it punches through to the zombie behind', 'A new .50 cal with an ammo belt and box, and its own recorded shot', 'Loading shows real progress, on the title and between levels'],
+  ['0.25.0 Over The Top', 'Shoot above the screen to throw a grenade. It lands where they stand thickest', 'Shoot off the sides or the bottom to reload', 'The heavy guns turning over the street are the ones you will hold', 'The auto shotgun is a Saiga-12: fewer shells, much harder hits, and it punches through to the zombie behind', 'A new .50 cal with an ammo belt and box, and its own recorded shot', 'Small text is easier to read', 'Sound and Music volume in Settings', 'Loading shows real progress, on the title and between levels'],
   ['0.24.1 Clear Shots', 'Vehicles stop a shot only where you can see them: shoot over the hood, through the windows and under the bumper', 'The .44 Magnum sits lower and points at your cursor', 'In the station, zombies climbing off the tracks can be shot'],
   ['0.24.0 Heavier Hand', 'A new sidearm: the .44 Magnum. It hits harder, the slide and magazine move, and no hands in the way', 'The bus really burns now: inside, out of the windows and through the roof, under a column of black smoke',
     'The horde comes at you from half the distance, and there are twice as many', 'Every red ring sits on something you can hit, and hitting the Marauder\'s ring always breaks his attack', 'Crawling zombies can be shot anywhere on their bodies', 'Posts no longer stop your shots', 'Zombies crossing the bus crawl on its roof, not above it'],
@@ -80,8 +80,8 @@ export const CHANGES = [
 // ---------- the arcade state ----------
 export const G = { state: 'load', score: 0, chain: 0, chainT: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, conts: 0, stop: -1, beat: -1, phase: 'move',
   s: 0, q: [], spT: 0, beatT: 0, taken: 0, stopTaken: 0, contT: 0, boss: null, bot: SHOWCASE, manual: false, paused: false, t0: 0, speedK: 0, stopNode: null };
-const SET = { lg: false, xh: true, easy: false };
-try { SET.lg = localStorage.getItem('da_lg') === '1'; SET.xh = localStorage.getItem('da_xh') !== '0'; SET.easy = localStorage.getItem('da_easy') === '1' } catch (e) {}
+const SET = { lg: false, xh: true, easy: false, snd: 4, mus: 4 };
+try { SET.lg = localStorage.getItem('da_lg') === '1'; SET.xh = localStorage.getItem('da_xh') !== '0'; SET.easy = localStorage.getItem('da_easy') === '1'; for (const k of ['snd', 'mus']) { const v = localStorage.getItem('da_' + k); if (/^[0-4]$/.test(v)) SET[k] = +v } } catch (e) {}
 document.documentElement.classList.toggle('sc', SHOWCASE);
 if (SHOWCASE) document.documentElement.classList.add('sc-wait');
 
@@ -259,6 +259,8 @@ function fpGroup(scene, grip = 0.3, roll = 0, flat = false) {
 }
 function buildVM() {
   S.add(cam); VMR.rig.add(VM); VMR.root = VM; VM.add(VMH); VMH.rotation.order = 'YXZ'; VMH.rotation.y = Math.PI / 2;  // the guns are built barrel-along +X; this turns them to face -Z
+  /* 0.25.0 no relief from the picture on a held gun: that is for walls, and this close it turned scratches into grain */
+  if (FPG.shotgun) FPG.shotgun.traverse(o => { if (o.isMesh) { const m = o.material; m.defines = { ...m.defines, NO_RELIEF: '' }; m.color.setScalar(1.7); m.envMapIntensity = 2; m.needsUpdate = true } });
   const add = (k, o, len) => { if (!o) return; const g = o.g; g.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; m.renderOrder = 5 } });
     const b = new THREE.Box3().setFromObject(g), L = b.max.x - b.min.x; if (L > 0) g.scale.multiplyScalar(len / L); g.visible = k === 'rifle'; VMH.add(g);
     const bolt = g.getObjectByName('bolt'), belt = g.getObjectByName('belt'); VMG[k] = { belt, by: belt ? belt.position.y : 0, g, tip: o.tip, bolt, bx: bolt ? bolt.position.x : 0, bt: 0 } };
@@ -914,6 +916,9 @@ function frame(now) { requestAnimationFrame(frame); if (G.manual) return; const 
   if (G.state === 'play') { VM.visible = !SET.lg && !P.dead; if (raw < 0.1) { perfT += raw; perfN++ } if (perfT > 3) { if (perfT / perfN > 1 / 50) lowerRes(); perfT = perfN = 0 } } }
 
 // ---------- title buttons and settings ----------
+/* 0.25.0 sound and music levels, in quarters */
+const volApply = () => { const t = v => v ? v * 25 + '%' : 'Off'; $('bSND').textContent = t(SET.snd); $('bMUS').textContent = t(SET.mus); setSfxVol(SET.snd / 4); if (SET.mus) { setMusicOn(true); setMusicVol(0.2 * SET.mus / 4) } else setMusicOn(false); try { localStorage.setItem('da_snd', SET.snd); localStorage.setItem('da_mus', SET.mus) } catch (e) { } };
+for (const [b, k] of [['bSND', 'snd'], ['bMUS', 'mus']]) $(b).onclick = () => { SET[k] = (SET[k] + 4) % 5; volApply() };
 function applySet() { document.documentElement.classList.toggle('lg', SET.lg); document.documentElement.classList.toggle('noxh', !SET.xh);
   $('bLG').textContent = SET.lg ? 'On' : 'Off'; $('bXH').textContent = SET.xh ? 'On' : 'Off';
   if (/[?&]easy\b/.test(location.search)) SET.easy = true; else if (/[?&]normal\b/.test(location.search)) SET.easy = false;
@@ -940,13 +945,13 @@ const CREDITS = [['Zombies And Moves', 'Meshy; Adobe Mixamo; "Umbra Marauder Rig
   ['Cars', 'Daniel Zhabotinsky; "Mercedes Benz Sprinter 2006" by Max; "Generic Civil Service Vehicles Pack" by Comrade1280; "Dodge Charger Police NYPD" by David_Holiday'],
   ['Buildings And Street', '"Realistic Chicago Buildings" and "London, Kinnaird House" by 99.Miles; "Old Apartment Building" and "Modular Apartment Building" by jimbogies; "Buildings Front" by Zambur; "Concrete Barrier" by Myjato; "Abandoned Street Lights Pack" by sergeilihandristov; "Street Asset Pack" by vmatthew; "Dumpster" by TheMadraver; "Chain Link Fence" by Kain Hunter; "Red Brick Pile" by 3DWALKABOUT; "Debris Pack" by pranavy94'],
   ["Rosie's Diner", '"Bar Counter American Diner" by Skapeloff; "Diner Classic Leather Bench" by blinkee; "Rusty Old Diner Table" by cansuaydin; "Diner Door" by MickChambers; "Jukebox" by I_Live; "Commercial Refrigerator" by allenbranch; "Commercial Stove" by christiangadelha1; "Commercial Deep Fryer" by JaystGames; "Old Kitchen Cabinets" by GameDevNick; "Wooden Fence" by DmitriyGDS'],
-  ['Station', '"New York City Subway Car Type-R142" by yarankepang'], ['Surfaces And Effects', 'ambientCG; Poly Haven; Kenney; Quaternius (CC0)'], ['Sound And Music', 'Sonniss GDC Bundles; FunWithSound (CC0); Holst, "Mars", United States Air Force Heritage of America Band'], ['Lettering', 'Cinzel, SIL Open Font License']];
+  ['Station', '"New York City Subway Car Type-R142" by yarankepang'], ['Surfaces And Effects', 'ambientCG; Poly Haven; Kenney; Quaternius (CC0)'], ['Sound And Music', 'Sonniss GDC Bundles; FunWithSound (CC0); Holst, "Mars", United States Air Force Heritage of America Band'], ['Lettering', 'Cinzel; Zilla Slab (SIL Open Font License)']];
 const lst = (h, l) => `<h4>${h}</h4><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul>`;
 $('chgB').innerHTML = CHANGES.map(c => lst(c[0], c.slice(1))).join('');
 $('credB').innerHTML = CREDITS.map(c => lst(c[0], [c[1]])).join('') + '<p style="margin-top:1.4em">Sketchfab models by the named artists are used under CC BY 4.0 (creativecommons.org/licenses/by/4.0), resized and retextured for the game.</p>';
 $('pz').onclick = () => { if (G.state === 'play' && !G.paused) pause() };
 if (TOUCH) { $('bCont').textContent = 'Tap To Continue'; $('hRel').textContent = 'Tap the edge of the screen, or just run dry.'; $('hNad').textContent = 'Tap the grenade. They also go off on their own when you are swamped.'; $('hAim').textContent = 'Tap to shoot. One tap, one shot.'; $('rlH').textContent = 'Tap The Edge Of The Screen' }
-$('ver').textContent = 'v' + VERSION; applySet();
+$('ver').textContent = 'v' + VERSION; applySet(); volApply();
 
 // ---------- boot ----------
 (async () => {
