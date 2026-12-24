@@ -88,6 +88,7 @@ function bake(t, max, shadow) {
     if (geo.attributes.uv) g.setAttribute('uv', geo.attributes.uv); g.setAttribute('aAnim', anim); g.setAttribute('aFx', fx);
     tris += (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
     const src = sm.material, mat = src.clone(), base = src.onBeforeCompile;
+    if (mat.defines) mat.defines.JSS_RAW = '';  /* no surface wear (jss-look): a body posed from a texture would have it swim */
     mat.onBeforeCompile = (sh, r) => { if (base) base.call(src, sh, r); vat(sh, tPos, tNrm, true) };
     mat.customProgramCacheKey = () => 'horde-vat2' + (base ? base.toString().length : '');
     const im = new THREE.InstancedMesh(g, mat, max); im.frustumCulled = false; im.receiveShadow = false; im.count = 0;
