@@ -148,6 +148,9 @@ const LK = new THREE.Vector4(5.2, HIFX ? 0 : 1, 1, 0.3);
 { const u = { value: [LF.tex, LF.dir] }, uk = { value: [LK] }; // an array value, so every material's uniform copy still points at the one texture
   for (const k of ['standard', 'physical', 'lambert', 'phong', 'toon']) if (THREE.ShaderLib[k]) { THREE.ShaderLib[k].uniforms.lampTex = u; THREE.ShaderLib[k].uniforms.lampK = uk }
   const C = THREE.ShaderChunk;
+  /* 0.23.3 a lamp out of reach adds exactly nothing, so its share of the work is skipped, spot by spot */
+  { const w = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );', p = C.lights_fragment_begin.split('#pragma unroll_loop_start');
+    C.lights_fragment_begin = p.map(s => /getPointLightInfo|getSpotLightInfo/.test(s) ? s.replace(w, 'if ( directLight.visible ) { ' + w + ' }') : s).join('#pragma unroll_loop_start') }
   C.shadowmap_pars_vertex = '#define LAMP_FIELD\nvarying vec3 vLampW;\n' + C.shadowmap_pars_vertex;
   C.worldpos_vertex += '\n#ifdef LAMP_FIELD\n{vec4 lw=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nlw=instanceMatrix*lw;\n#endif\nvLampW=(modelMatrix*lw).xyz;}\n#endif\n';
   C.lights_pars_begin = 'varying vec3 vLampW;\nuniform sampler2D lampTex[2];uniform vec4 lampK[1];\n' + C.lights_pars_begin;
@@ -205,11 +208,12 @@ if (HIFX) { const u = { value: LSP.v }; for (const k of ['standard', 'physical']
 #ifdef STANDARD
 {vec3 lnS=inverseTransformDirection(normal,viewMatrix),Vw=normalize(cameraPosition-vLampW);
 float wao=mix(1.0,0.42+0.58*smoothstep(0.0,1.6,vLampW.y),(1.0-abs(lnS.y))*step(vLampW.y,1.6));reflectedLight.directDiffuse*=wao;reflectedLight.indirectDiffuse*=wao;float ra=max(roughnessFactor,0.03);ra*=ra;vec3 acc=vec3(0.0);
-for(int i=0;i<${LSP.N};i++){vec4 L=lampSp[i];if(L.w<=0.0)continue;vec3 Ld=L.xyz-vLampW;float d2=max(dot(Ld,Ld),0.25);vec3 l=Ld*inversesqrt(d2);vec3 h=normalize(l+Vw);
+vec3 lfo=texture2D(lampTex[0],(vLampW.xz+${(-LF.X0).toFixed(1)})/${LF.S.toFixed(1)}).rgb;float gk=smoothstep(0.02,0.16,dot(lfo,vec3(0.333)))*smoothstep(0.55,0.12,roughnessFactor);
+/* 0.23.3 rough or unlit ground takes no highlight: brick and concrete used to work out all 24 lamps and throw the answer away */
+if(gk>0.0)for(int i=0;i<${LSP.N};i++){vec4 L=lampSp[i];if(L.w<=0.0)continue;vec3 Ld=L.xyz-vLampW;float d2=max(dot(Ld,Ld),0.25);if(d2>=900.0)continue;vec3 l=Ld*inversesqrt(d2);vec3 h=normalize(l+Vw);
 float nl=max(dot(lnS,l),0.0),nh=max(dot(lnS,h),0.0),a2=min(1.0,ra+0.05*inversesqrt(d2));float en=ra/a2;a2*=a2;float dd=nh*nh*(a2-1.0)+1.0;
 float F=0.04+0.96*pow(1.0-max(dot(h,Vw),0.0),5.0);acc+=L.w*(a2/(3.14159*dd*dd))*en*en*F*nl/d2*smoothstep(900.0,100.0,d2);}
-vec3 lfo=texture2D(lampTex[0],(vLampW.xz+${(-LF.X0).toFixed(1)})/${LF.S.toFixed(1)}).rgb;
-reflectedLight.directSpecular+=acc*vec3(1.0,0.62,0.3)*smoothstep(0.02,0.16,dot(lfo,vec3(0.333)))*smoothstep(0.55,0.12,roughnessFactor);}
+reflectedLight.directSpecular+=acc*vec3(1.0,0.62,0.3)*gk;}
 #endif
 ` }
 const SODIUM = [1.0, 0.62, 0.3];
@@ -845,7 +849,9 @@ const LVK = ['boxes', 'cars', 'bars', 'fires', 'lamps', 'spawns', 'props', 'lamp
 const ARR = new Set(['boxes', 'cars', 'bars', 'fires', 'lamps', 'spawns', 'props', 'lampP', 'hydP', 'booms', 'fronts', 'climb']);
 export const LV = { cur: null, all: {}, warm: new Set(['block']), n: 0 };  /* warm: levels whose shaders are built; n: the latest start, so a second click while one loads wins */
 /* st null: take the live world state (the block registers itself that way) */
-export function regLevel(id, root, st, mood) { if (!st) { st = {}; for (const k of LVK) st[k] = W[k] } LV.all[id] = { root, st, mood, lfOn: [] } }
+export function regLevel(id, root, st, mood) { if (!st) { st = {}; for (const k of LVK) st[k] = W[k] } LV.all[id] = { root, st, mood, lfOn: [] };
+  /* 0.23.3 a level that is put away is left alone: its thousand and more parts were still checked for movement on every draw */
+  const up = root.updateMatrixWorld; root.updateMatrixWorld = function (f) { if (this.visible) return up.call(this, f) } }
 /* build another level into fresh world state, then put the live level's state back */
 export function levelBuild(fn) { const keep = {}; for (const k of LVK) { keep[k] = W[k]; W[k] = ARR.has(k) ? [] : undefined } const out = fn(); const st = {}; for (const k of LVK) { st[k] = W[k]; W[k] = keep[k] } W.dirty = true; return { out, st } }
 export function useLevel(id) { if (LV.cur === id) return; const cur = LV.all[LV.cur], L = LV.all[id]; if (!L) return;

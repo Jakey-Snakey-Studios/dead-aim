@@ -1,5 +1,12 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.23.3 (Dec 24, 2026) Lighter Nights (Test Page, Working Name)
+Speed only. Seeded frames against 0.23.2: identical in the diner and the station, 0.002% of pixels or less in Horde Night, up to 0.24% on Hollis Street (the edges of the lighter flood lamp).
+- **Lights:** a lamp out of reach or switched off is skipped, spot by spot. Rough or unlit surfaces no longer work out 24 street-lamp highlights and throw the answer away. One frozen frame drawn both ways in turn at 1080p: 1.7 ms saved in Horde Night, 0.7 ms beside the burning bus.
+- Levels that are put away no longer have their parts checked for movement on every draw (0.4 ms beside the bus, measured by switching all such checks off).
+- Lighter flood lamp (65,000 to 19,500 triangles) and generator (26,400 to 17,600).
+- **In play** at 1080p, median / worst 5%: Horde Night 9.6 to 11.3 / 14.4 to 16.9 ms, still over 10. No fresh 0.23.2 run to set beside it: both were stopped by heat. The bus 8.2 / 12.5 ms against 8.0 / 10.1 for 0.23.2 in one run each: the card's share fell (4.4 to 4.1), the processor's worst 5% rose (4.1 to 7.2), not traced.
+
 ## 0.23.2 (Dec 24, 2026) Smoother Fights (Test Page, Working Name)
 Speed, plus one picture fix. Until a car blows up, the same seeded moments drawn by 0.23.1 and 0.23.2: no difference in quiet scenes in all four modes, 0.04% of pixels or less in a Horde Night fight.
 - **Fixed:** on Hollis Street a car that blew up stayed whole, with its wreck laid over it, sunk in the road (vans) or 24 m away (wagons). It now burns out where it stood. The misplaced wrecks were in Horde Night too.

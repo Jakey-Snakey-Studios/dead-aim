@@ -16,8 +16,9 @@ import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { loadProbe, finishLook, bulletHole } from './look.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Reload } from './pistol.js';
 
-export const VERSION = '0.23.2';
+export const VERSION = '0.23.3';
 export const CHANGES = [
+  ['0.23.3 Lighter Nights', 'Less work for the graphics card on every street: lamps that light nothing are skipped. The picture is the same'],
   ['0.23.2 Smoother Fights', 'The game no longer stops for a moment when a car blows up, a street light goes out or your first shot hits the road', 'Cars that blow up burn out where they stood, instead of staying whole', 'Lighter work for the computer when a crowd is in pieces'],
   ['0.23.1 Eyes Front', 'The camera no longer swings round to look at a wall or the side of a van', 'The Marauder can no longer stop too close to be hit'],
   ['0.23.0 Round The Bus', 'Level 1 is a new place: a bus blocks Hollis Street, so you go through the garage, the yard and the alley to a fallen checkpoint', 'Every fight has its own camera shot and its own light', 'The dead come through set doorways, windows and corners in each fight, never from just anywhere', 'The minigun is gone, and the Marauder puts up a real fight', 'New hit sparks that light up what you hit', 'Less text over the action'],

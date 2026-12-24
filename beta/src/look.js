@@ -142,7 +142,7 @@ function underCars(root, list) { const c = document.createElement('canvas'); c.w
   const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), list.length);
   list.forEach(([x, y, z, ry, L, w], i) => im.setMatrixAt(i, _mm.compose(_p.set(x, y + 0.012, z), _q.setFromAxisAngle(_dn, -ry), _s.set(L + 0.35, 1, w + 0.3)))); im.frustumCulled = false; im.renderOrder = -2; root.add(im) }
 async function dressBlock(root) {
-  const [tyre, flood, gen, crate, pt] = await Promise.all(['old_tyre', 'flood_lights', 'portable_generator', 'wooden_crate_01', 'police_taxi'].map(n => load('assets/street/' + n + '.glb', true)));
+  const [tyre, flood, gen, crate, pt] = await Promise.all(['old_tyre', 'flood_lights_lo', 'portable_generator_lo', 'wooden_crate_01', 'police_taxi'].map(n => load('assets/street/' + n + '.glb', true)));
   const put = (g, x, z, ry = 0, s = 1, rx = 0, dy = 0) => { const o = g.scene.clone(true); o.traverse(m => { if (m.isMesh) { m.castShadow = !m.material.transparent; m.receiveShadow = true } });
     o.position.set(0, 0, 0); o.rotation.set(rx, ry, 0, 'YXZ'); o.scale.setScalar(s); o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o, true); o.position.set(x, groundY(root, x, z) - b.min.y + dy, z); o.userData.hgt = b.max.y - b.min.y; root.add(o); return o };  /* 0.14.1 stands on its lowest point */
   /* which way up lies flat: the tyre's thin side has to face the sky */

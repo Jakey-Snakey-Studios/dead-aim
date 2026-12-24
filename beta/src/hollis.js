@@ -13,7 +13,7 @@ import { LOOK } from './look.js';
 import { moreAlive } from './alive.js';
 
 const V3 = THREE.Vector3, X0 = 6.4;
-const FILES = { tyre: 'street/old_tyre', flood: 'street/flood_lights', gen: 'street/portable_generator', crate: 'street/wooden_crate_01', pt: 'street/police_taxi', fence: 'diner/fence', rack: 'diner/rack', cabinets: 'diner/cabinets', tube: 'diner/tube',
+const FILES = { tyre: 'street/old_tyre', flood: 'street/flood_lights_lo', gen: 'street/portable_generator_lo', crate: 'street/wooden_crate_01', pt: 'street/police_taxi', fence: 'diner/fence', rack: 'diner/rack', cabinets: 'diner/cabinets', tube: 'diner/tube',
   dumpster: 'ph/dumpster', trashbag: 'ph/trashbag', box: 'ph/cardboard_box_01', jerry: 'ph/metal_jerrycan', aircon: 'ph/exterior_aircon_unit', ammo: 'ph/wooden_military_crate', shutter: 'diner/shutter', seclight: 'diner/seclight', pallet: 'diner/pcrate' };
 let ROOT = null; const M = {};
 const FIRE = [1, 0.42, 0.12], COLD = [0.55, 0.78, 1], WARM = [1, 0.66, 0.34], WHITE = [0.86, 0.96, 1], RED = [1, 0.12, 0.08], GREEN = [0.2, 1, 0.5];
