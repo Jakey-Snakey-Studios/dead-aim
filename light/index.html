@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en"><head><base href="../"><!-- test page: code from beta/src, everything else from the live game folder --><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<script>
+(function () { /* JSS-FIT v3 (Jakey Snakey Studios, Dec 16 2026). Home Screen fit: iOS gives installed web apps a viewport
+     that stops short of the bottom of the screen (a black strip, bottom buttons cut off). When running from the Home Screen,
+     find the real screen height and stretch window.innerHeight, html/body and every full-screen layer to it.
+     v3: newer iOS reports 100lvh just as short, so fall back to the screen itself (Storm Talon fix, Dec 13, now in every game);
+     layers go back to normal when the gap goes away (turning the phone left them the old height, off the screen);
+     full-screen layers added inside the game (menus, overlays) are stretched too; re-checks after a turn settles. */
+  var sa = navigator.standalone === true || (window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches));
+  if (!sa) return;
+  /* (Dec 18) phones only: on the iPad the stretch pushed the bottom of the game off the screen and made the HUD jump (Crumple Zone 0.9.19 fix) */
+  if (Math.min(screen.width, screen.height) >= 600) return;
+  var de = document.documentElement, pr = document.createElement('div');
+  pr.style.cssText = 'position:absolute;left:-9px;top:0;width:1px;height:100vh;height:100lvh;visibility:hidden;pointer-events:none';
+  de.appendChild(pr);
+  var d = Object.getOwnPropertyDescriptor(window, 'innerHeight') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerHeight');
+  var raw = function () { return d && d.get ? d.get.call(window) : de.clientHeight };
+  var H = 0, st = document.createElement('style'); de.appendChild(st);
+  function measure() { // cheap; the page is only touched when the answer actually changes
+    var sw = Math.min(screen.width, screen.height), sh = Math.max(screen.width, screen.height);
+    var w = window.innerWidth, ih = raw(), p = pr.offsetHeight, cap = (w > ih ? sw : sh) + 2;
+    var h = (p > ih + 16 && p - ih < 160 && p <= cap) ? p : 0;
+    if (!h) { var s = cap - 2; if (s > ih + 16 && s - ih < 160) h = s } // 100lvh is short too: use the screen itself
+    if (h === H) return false; H = h; return true }
+  try { Object.defineProperty(window, 'innerHeight', { configurable: true, get: function () { return H || raw() } }) } catch (e) {}
+  function fit(el) { var c; if (el.dataset.jssFit) { el.style.height = H ? H + 'px' : ''; el.style.bottom = H ? 'auto' : ''; return }
+    if (!H) return; c = getComputedStyle(el); if (c.position !== 'fixed' || c.top !== '0px' || c.bottom !== '0px') return;
+    el.dataset.jssFit = 1; el.style.height = H + 'px'; el.style.bottom = 'auto' }
+  function all() { st.textContent = H ? 'html,body{height:' + H + 'px!important;min-height:' + H + 'px}' : '';
+    if (!document.body) return; var a = document.body.querySelectorAll(H ? '*' : '[data-jss-fit]'); for (var i = 0; i < a.length; i++) fit(a[i]) }
+  var pend = [], raf = 0;
+  function added(ms) { if (!H) return; for (var i = 0; i < ms.length; i++) for (var n = ms[i].addedNodes, k = 0; k < n.length; k++) if (n[k].nodeType === 1) pend.push(n[k]);
+    if (pend.length && !raf) raf = requestAnimationFrame(function () { raf = 0; var p = pend; pend = [];
+      for (var i = 0; i < p.length; i++) if (p[i].isConnected) { fit(p[i]); var q = p[i].children.length ? p[i].querySelectorAll('*') : []; if (q.length < 400) for (var j = 0; j < q.length; j++) fit(q[j]) } }) }
+  function check() { if (measure()) all() }
+  function soon() { check(); setTimeout(check, 300); setTimeout(check, 900) }
+  measure();
+  addEventListener('DOMContentLoaded', function () { all(); try { new MutationObserver(added).observe(document.body, { childList: true, subtree: true }) } catch (e) {} });
+  addEventListener('load', function () { check(); all(); setTimeout(check, 400); setTimeout(check, 1200) });
+  addEventListener('resize', check); addEventListener('orientationchange', soon); addEventListener('pageshow', soon);
+  if (window.visualViewport) visualViewport.addEventListener('resize', check);
+})();
+</script>
+<title>Nobody Leaves Hollis Street</title>
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-title" content="Hollis Street"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./light/src/actors.js":"./light/src/actors.js?v=0.26.1","./light/src/alive.js":"./light/src/alive.js?v=0.26.1","./light/src/audio.js":"./light/src/audio.js?v=0.26.1","./light/src/batch.js":"./light/src/batch.js?v=0.26.1","./light/src/cast.js":"./light/src/cast.js?v=0.26.1","./light/src/core.js":"./light/src/core.js?v=0.26.1","./light/src/detail.js":"./light/src/detail.js?v=0.26.1","./light/src/diner.js":"./light/src/diner.js?v=0.26.1","./light/src/fence.js":"./light/src/fence.js?v=0.26.1","./light/src/finish.js":"./light/src/finish.js?v=0.26.1","./light/src/fx.js":"./light/src/fx.js?v=0.26.1","./light/src/game.js":"./light/src/game.js?v=0.26.1","./light/src/gore.js":"./light/src/gore.js?v=0.26.1","./light/src/hollis.js":"./light/src/hollis.js?v=0.26.1","./light/src/horde.js":"./light/src/horde.js?v=0.26.1","./light/src/hordenight.js":"./light/src/hordenight.js?v=0.26.1","./light/src/levels.js":"./light/src/levels.js?v=0.26.1","./light/src/look.js":"./light/src/look.js?v=0.26.1","./light/src/pistol.js":"./light/src/pistol.js?v=0.26.1","./light/src/shape.js":"./light/src/shape.js?v=0.26.1","./light/src/subway.js":"./light/src/subway.js?v=0.26.1","./light/src/world.js":"./light/src/world.js?v=0.26.1"}}</script><link rel="modulepreload" href="lib/jsm/utils/BufferGeometryUtils.js"><link rel="modulepreload" href="lib/three/r187/jsm/utils/BufferGeometryUtils.js"><link rel="modulepreload" href="lib/three.module.min.js"><link rel="modulepreload" href="lib/three/r187/three.module.js"><link rel="modulepreload" href="lib/three/r187/three.core.js"><link rel="modulepreload" href="lib/jsm/utils/SkeletonUtils.js"><link rel="modulepreload" href="lib/three/r187/jsm/utils/SkeletonUtils.js"><link rel="modulepreload" href="lib/jsm/loaders/GLTFLoader.js"><link rel="modulepreload" href="lib/three/r187/jsm/loaders/GLTFLoader.js"><link rel="modulepreload" href="lib/jsm/libs/meshopt_decoder.module.js"><link rel="modulepreload" href="lib/three/r187/jsm/libs/meshopt_decoder.module.js"><link rel="modulepreload" href="lib/jsm/loaders/DRACOLoader.js"><link rel="modulepreload" href="lib/three/r187/jsm/loaders/DRACOLoader.js"><link rel="modulepreload" href="light/src/actors.js?v=0.26.1"><link rel="modulepreload" href="light/src/alive.js?v=0.26.1"><link rel="modulepreload" href="light/src/audio.js?v=0.26.1"><link rel="modulepreload" href="light/src/batch.js?v=0.26.1"><link rel="modulepreload" href="light/src/cast.js?v=0.26.1"><link rel="modulepreload" href="light/src/core.js?v=0.26.1"><link rel="modulepreload" href="light/src/detail.js?v=0.26.1"><link rel="modulepreload" href="light/src/diner.js?v=0.26.1"><link rel="modulepreload" href="light/src/fence.js?v=0.26.1"><link rel="modulepreload" href="light/src/finish.js?v=0.26.1"><link rel="modulepreload" href="light/src/fx.js?v=0.26.1"><link rel="modulepreload" href="light/src/game.js?v=0.26.1"><link rel="modulepreload" href="light/src/gore.js?v=0.26.1"><link rel="modulepreload" href="light/src/hollis.js?v=0.26.1"><link rel="modulepreload" href="light/src/horde.js?v=0.26.1"><link rel="modulepreload" href="light/src/hordenight.js?v=0.26.1"><link rel="modulepreload" href="light/src/levels.js?v=0.26.1"><link rel="modulepreload" href="light/src/look.js?v=0.26.1"><link rel="modulepreload" href="light/src/pistol.js?v=0.26.1"><link rel="modulepreload" href="light/src/shape.js?v=0.26.1"><link rel="modulepreload" href="light/src/subway.js?v=0.26.1"><link rel="modulepreload" href="light/src/world.js?v=0.26.1">
+<style>
+/* Nobody Leaves Hollis Street (was Dead Aim): arcade cabinet at night. Bone-white figures, blood red for danger and the combo, brass amber for ammo.
+   0.6.1 Blood Gothic (Jacob's pick of three): Cinzel, a carved Roman serif, for everything; blood red on black, bone-white figures,
+   a cold green for the small print, real drips (ambientCG Leaking003) under the title. Title Case, 13 px minimum. */
+@font-face{font-family:'Cinzel';src:url(fonts/cinzel-latin-900-normal.woff2) format('woff2');font-weight:900}
+@font-face{font-family:'Cinzel';src:url(fonts/cinzel-latin-700-normal.woff2) format('woff2');font-weight:700}
+@font-face{font-family:'Zilla Slab';src:url(fonts/zilla-600.woff2) format('woff2');font-weight:600}
+@font-face{font-family:'Zilla Slab';src:url(fonts/zilla-700.woff2) format('woff2');font-weight:700}
+:root{--ink:#070303;--bone:#e9e0cf;--dim:#a89c8a;--red:#b3140c;--red2:#e0301e;--brass:#d8c38e;--green:#9bbf6a;--edge:#4a1a14;--blood:linear-gradient(180deg,#d01d12 0%,#8a0808 55%,#420202 100%)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--ink);color:var(--bone);font-family:Cinzel,Georgia,serif;touch-action:none;user-select:none;-webkit-user-select:none}
+body.play{cursor:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;transition:filter .25s}
+html.shot #c{filter:saturate(.5) contrast(1.15)}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 62%,rgba(0,0,0,.5))}
+/* 0.14.0: no red damage screen; a hit cracks the glass at one edge (from Steel Badge) */
+#hurt{position:fixed;width:min(34vmin,320px);height:min(34vmin,320px);pointer-events:none;opacity:0;z-index:4;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cpath d='M100.0 100.0 L114.7 101.1 L127.8 98.8 L139.9 108.7 L152.3 109.0 L166.3 95.1 L180.0 109.3 M100.0 100.0 L107.1 104.3 L117.7 109.4 L131.0 116.5 L146.9 118.4 L159.9 124.8 L168.6 141.9 M100.0 100.0 L101.8 108.9 L103.0 124.6 L106.4 137.3 L106.9 149.4 L104.1 160.6 L96.5 173.3 M100.0 100.0 L99.2 115.4 L100.4 131.4 L97.8 140.6 L96.1 156.2 L99.9 168.9 L96.6 178.5 L113.9 190.1 M100.0 100.0 L96.5 114.4 L96.1 123.2 L102.3 134.7 L93.0 144.6 L106.3 159.8 L107.7 172.7 M100.0 100.0 L91.7 106.7 L81.8 119.3 L73.1 132.9 L63.7 136.0 L64.3 147.4 L49.7 149.5 L55.6 166.4 L39.9 173.3 M100.0 100.0 L85.2 96.5 L74.2 92.4 L61.9 87.7 L50.2 83.4 L34.6 81.2 L25.6 72.2 L12.5 81.7 L-0.9 70.4 M100.0 100.0 L93.4 95.3 L81.6 90.4 L74.3 78.3 L67.7 72.9 L59.4 64.6 L51.7 57.0 L30.3 63.6 L34.3 42.8 M100.0 100.0 L92.8 93.0 L83.0 84.9 L74.7 77.7 L69.7 67.2 L59.6 62.7 L43.7 59.8 L47.6 37.3 L28.9 41.3 L18.1 31.6 M100.0 100.0 L106.7 90.7 L109.5 82.0 L119.2 75.7 L126.6 66.9 L124.4 54.3 L141.3 49.8 L133.4 31.0 M100.0 100.0 L112.1 98.3 L126.6 102.5 L136.0 96.1 L150.6 101.2 L164.8 94.6 M113.1 101.1 L114.0 106.1 M112.2 105.3 L101.3 113.6 M101.3 113.6 L101.2 115.7 M100.9 111.9 L99.1 115.8 M84.7 95.6 L87.5 90.4 M88.1 90.9 L89.2 89.1 M106.8 88.8 L113.3 99.6 M112.2 99.7 L114.3 101.2 M132.7 102.7 L123.7 110.4 M75.4 93.0 L74.4 80.4 M77.6 82.9 L77.9 77.6 M79.4 79.2 L117.7 71.0 M127.8 99.2 L133.1 102.7 M156.2 104.7 L145.5 119.9 M148.1 121.0 L105.6 156.7 M105.6 156.3 L104.4 158.4 M63.0 139.4 L44.6 84.2 M53.4 86.7 L61.6 70.6 M59.7 69.1 L63.7 63.4 M123.5 61.6 L146.2 98.7 M145.3 98.8 L159.2 104.9' fill='none' stroke='rgba(10,20,30,.55)' stroke-width='2.6' stroke-linejoin='round'/%3E%3Cpath d='M100.0 100.0 L114.7 101.1 L127.8 98.8 L139.9 108.7 L152.3 109.0 L166.3 95.1 L180.0 109.3 M100.0 100.0 L107.1 104.3 L117.7 109.4 L131.0 116.5 L146.9 118.4 L159.9 124.8 L168.6 141.9 M100.0 100.0 L101.8 108.9 L103.0 124.6 L106.4 137.3 L106.9 149.4 L104.1 160.6 L96.5 173.3 M100.0 100.0 L99.2 115.4 L100.4 131.4 L97.8 140.6 L96.1 156.2 L99.9 168.9 L96.6 178.5 L113.9 190.1 M100.0 100.0 L96.5 114.4 L96.1 123.2 L102.3 134.7 L93.0 144.6 L106.3 159.8 L107.7 172.7 M100.0 100.0 L91.7 106.7 L81.8 119.3 L73.1 132.9 L63.7 136.0 L64.3 147.4 L49.7 149.5 L55.6 166.4 L39.9 173.3 M100.0 100.0 L85.2 96.5 L74.2 92.4 L61.9 87.7 L50.2 83.4 L34.6 81.2 L25.6 72.2 L12.5 81.7 L-0.9 70.4 M100.0 100.0 L93.4 95.3 L81.6 90.4 L74.3 78.3 L67.7 72.9 L59.4 64.6 L51.7 57.0 L30.3 63.6 L34.3 42.8 M100.0 100.0 L92.8 93.0 L83.0 84.9 L74.7 77.7 L69.7 67.2 L59.6 62.7 L43.7 59.8 L47.6 37.3 L28.9 41.3 L18.1 31.6 M100.0 100.0 L106.7 90.7 L109.5 82.0 L119.2 75.7 L126.6 66.9 L124.4 54.3 L141.3 49.8 L133.4 31.0 M100.0 100.0 L112.1 98.3 L126.6 102.5 L136.0 96.1 L150.6 101.2 L164.8 94.6 M113.1 101.1 L114.0 106.1 M112.2 105.3 L101.3 113.6 M101.3 113.6 L101.2 115.7 M100.9 111.9 L99.1 115.8 M84.7 95.6 L87.5 90.4 M88.1 90.9 L89.2 89.1 M106.8 88.8 L113.3 99.6 M112.2 99.7 L114.3 101.2 M132.7 102.7 L123.7 110.4 M75.4 93.0 L74.4 80.4 M77.6 82.9 L77.9 77.6 M79.4 79.2 L117.7 71.0 M127.8 99.2 L133.1 102.7 M156.2 104.7 L145.5 119.9 M148.1 121.0 L105.6 156.7 M105.6 156.3 L104.4 158.4 M63.0 139.4 L44.6 84.2 M53.4 86.7 L61.6 70.6 M59.7 69.1 L63.7 63.4 M123.5 61.6 L146.2 98.7 M145.3 98.8 L159.2 104.9' fill='none' stroke='rgba(240,250,255,.92)' stroke-width='1.1' stroke-linejoin='round'/%3E%3Ccircle cx='100' cy='100' r='5' fill='rgba(240,250,255,.85)'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 0 2px rgba(0,0,0,.5))}#hurt.on{animation:hurt .45s ease-out forwards}
+@keyframes hurt{0%{opacity:1}55%{opacity:.9}100%{opacity:0}}
+#low{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 140px rgba(8,4,4,.6);transition:opacity .3s}#low.on{opacity:1;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.45}}
+/* ---------- 0.17.0 HUD. One unit, --u, is 16 px at 1080p and grows with the screen, so nothing shrinks on a big monitor ---------- */
+:root{--drop-f:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 38 52'%3E%3Cpath d='M19 3C22 13 34 23 34 34a15 15 0 0 1-30 0C4 23 16 13 19 3Z' fill='%23c4170d' stroke='%23350403' stroke-width='2.5'/%3E%3Cpath d='M11 33a8 8 0 0 0 6 8' fill='none' stroke='%23ff9c8a' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");--drop-e:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 38 52'%3E%3Cpath d='M19 3C22 13 34 23 34 34a15 15 0 0 1-30 0C4 23 16 13 19 3Z' fill='%23150807' stroke='%23cdbfa9' stroke-width='2.5'/%3E%3C/svg%3E");--u:clamp(11px,1.481vh,40px);--tx:clamp(13px,1.12*var(--u),46px)}
+#hud{position:fixed;inset:0;pointer-events:none;display:none;z-index:2}#hud.on{display:block}
+.fig{font-family:Cinzel;font-weight:900;line-height:1;font-variant-numeric:tabular-nums lining-nums;text-shadow:0 2px 3px rgba(0,0,0,.9),0 0 14px rgba(0,0,0,.75)}
+.lb{font:700 var(--tx)/1.1 Cinzel;color:var(--bone);letter-spacing:.06em;text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.9)}
+#hpw{position:absolute;left:max(calc(1.6*var(--u)),env(safe-area-inset-left));top:max(calc(1.4*var(--u)),env(safe-area-inset-top))}
+/* lives are drops of blood: full, or an empty outline */
+#hpb{display:flex;gap:calc(.35*var(--u))}#hpb i{width:calc(1.9*var(--u));height:calc(2.6*var(--u));background:var(--drop-f) center/contain no-repeat;filter:drop-shadow(0 2px 3px rgba(0,0,0,.9));transition:opacity .2s}
+#hpb i.x{background-image:var(--drop-e);opacity:.7}
+#hpw.lowhp #hpb i:not(.x){animation:beat .8s ease-in-out infinite}@keyframes beat{50%{transform:scale(1.18)}}
+#hpw .lb{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#scw::before{content:'';position:absolute;z-index:-1;inset:calc(-2.2*var(--u)) calc(-5*var(--u)) calc(-1.4*var(--u));background:radial-gradient(closest-side,rgba(4,2,2,.62),transparent)}
+#scw{position:absolute;left:50%;top:max(calc(1.1*var(--u)),env(safe-area-inset-top));transform:translateX(-50%);text-align:center}
+#sc{font-size:calc(3.1*var(--u));color:var(--bone)}
+#cb{font:900 calc(1.65*var(--u))/1.2 Cinzel;letter-spacing:.04em;color:#ff5a45;margin-top:calc(.2*var(--u));opacity:0;transition:opacity .2s;text-shadow:0 2px 3px #000,0 0 12px rgba(0,0,0,.9)}#cb.on{opacity:1}
+#cbar{width:calc(9*var(--u));height:calc(.3*var(--u));margin:calc(.25*var(--u)) auto 0;background:rgba(0,0,0,.6);opacity:0;transition:opacity .2s}#cb.on+#cbar{opacity:1}#cbar i{display:block;height:100%;width:0;background:#ff5a45}
+#stw{position:absolute;right:max(calc(1.6*var(--u)),env(safe-area-inset-right));top:max(calc(1.4*var(--u)),env(safe-area-inset-top));text-align:right}
+#st{font-size:calc(1.55*var(--u));color:var(--bone);margin-top:calc(.35*var(--u))}#stL{color:#cdbfa9}
+#amw{position:absolute;right:max(calc(1.7*var(--u)),env(safe-area-inset-right));bottom:max(calc(1.4*var(--u)),env(safe-area-inset-bottom));display:grid;grid-template-columns:auto auto;align-items:end;justify-content:end;column-gap:calc(.9*var(--u));text-align:right}
+/* the magazine as brass rounds, the count beside them; heavy guns show the count alone */
+#rds{display:flex;gap:calc(.3*var(--u));align-items:flex-end;padding-bottom:calc(.35*var(--u))}
+#rds i{width:calc(.78*var(--u));height:calc(2.7*var(--u));background:linear-gradient(90deg,#6f4f1e,#e6c679 38%,#fff1c4 52%,#8a6526);clip-path:polygon(50% 0,78% 9%,100% 30%,100% 88%,88% 88%,88% 92%,100% 92%,100% 100%,0 100%,0 92%,12% 92%,12% 88%,0 88%,0 30%,22% 9%);transition:opacity .12s,transform .12s}
+#rds i.x{opacity:.2;transform:translateY(12%);filter:grayscale(1)}
+#am{font-size:calc(3.6*var(--u));color:var(--bone);min-width:1.15em}#amw.empty #am{color:#ff5a45}
+#wn{grid-column:1/-1;font:700 var(--tx)/1 Cinzel;color:#cdbfa9;letter-spacing:.06em;margin-top:calc(.4*var(--u));text-shadow:0 1px 3px #000,0 0 10px #000}
+#gw{position:absolute;left:max(calc(1.7*var(--u)),env(safe-area-inset-left));bottom:max(calc(1.4*var(--u)),env(safe-area-inset-bottom));display:grid;grid-template-columns:auto auto;align-items:center;justify-content:start;column-gap:calc(.6*var(--u))}
+#gw svg{width:calc(2.5*var(--u));height:calc(3*var(--u));filter:drop-shadow(0 2px 3px #000)}#gn{font-size:calc(2.7*var(--u));color:var(--bone)}#gw .lb{grid-column:1/-1;color:#cdbfa9;margin-top:calc(.4*var(--u))}
+#gw.none{opacity:.45}
+#rl{position:absolute;left:50%;top:63%;transform:translate(-50%,-50%);font:900 calc(3.4*var(--u))/1 Cinzel;color:#fff;letter-spacing:.06em;display:none;text-align:center;white-space:nowrap;text-shadow:0 0 calc(1.2*var(--u)) #d01d12,0 0 calc(.4*var(--u)) #8a0808,0 3px 4px #000}
+#rl small{display:block;font:700 calc(1.25*var(--u))/1.3 Cinzel;letter-spacing:.04em;margin-top:calc(.5*var(--u));color:var(--bone);text-shadow:0 1px 3px #000,0 0 10px #000}
+#rl.on{display:block}#rl.on b{display:block;animation:blink .6s ease-in-out infinite}@keyframes blink{50%{opacity:.35}}
+#msg{position:absolute;left:50%;top:24%;transform:translateX(-50%);text-align:center;opacity:0;white-space:nowrap}
+#msg.on{animation:msg 2.4s ease-out forwards}@keyframes msg{0%{opacity:0;transform:translate(-50%,10px) scale(1.08)}10%{opacity:1;transform:translate(-50%,0) scale(1)}75%{opacity:1}100%{opacity:0}}
+#msgT{display:block;font:900 clamp(34px,min(6vw,5.6*var(--u)),180px)/1.05 Cinzel;color:#d8190f;background:linear-gradient(180deg,#f0321f,#b50f0a 60%,#7c0705);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:.02em;filter:drop-shadow(0 2px 0 #1a0000) drop-shadow(0 4px 12px rgba(0,0,0,.95));padding:0 .1em}
+#msgS{font:700 calc(1.3*var(--u))/1.3 Cinzel;color:var(--bone);letter-spacing:.08em;text-shadow:0 2px 4px #000,0 0 12px #000}
+#boss{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(1.4*var(--u),env(safe-area-inset-bottom)));width:min(calc(38*var(--u)),44vw);display:none;text-align:center}
+#boss.on~#msg.gun{left:auto;right:max(calc(1.6*var(--u)),env(safe-area-inset-right));bottom:calc(9*var(--u));text-align:right;transform:none}#boss.on~#msg.gun.on{animation:msgr 2.4s ease-out forwards}@keyframes msgr{0%{opacity:0;transform:translateY(8px)}10%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}#boss.on~#msg.gun #msgT{font-size:clamp(18px,calc(2.3*var(--u)),66px)}
+#msg.low{top:auto;bottom:15%}#msg.low #msgT{font-size:clamp(20px,calc(3.4*var(--u)),96px)}
+#boss.on{display:block}#boss.on~#msg{top:auto;bottom:16%}#boss.on~#msg #msgT{font-size:clamp(22px,calc(3.2*var(--u)),90px)}#boss .lb{font-size:calc(1.35*var(--u))}#boss div{height:calc(.85*var(--u));background:rgba(10,4,4,.85);margin-top:calc(.4*var(--u));padding:2px;box-shadow:0 0 0 1px #7a4a3c,0 2px 8px #000}#boss i{display:block;height:100%;width:100%;background:linear-gradient(180deg,#e2281a,#8a0808)}
+/* ---------- screens ---------- */
+.scr{position:fixed;inset:0;display:none;place-items:center;z-index:6;background:radial-gradient(70% 70% at 50% 38%,rgba(10,2,2,.55),rgba(5,1,1,.93))}.scr.on{display:grid}
+#title{background:linear-gradient(180deg,rgba(5,1,1,.72) 0,rgba(5,1,1,.3) 34%,rgba(5,1,1,.35) 52%,rgba(5,1,1,.94) 82%)}
+.panel{text-align:center;padding:calc(1*var(--u));width:min(94vw,calc(84*var(--u)));position:relative}
+.logo{font:900 calc(5.4*var(--u))/1.05 Cinzel;letter-spacing:.02em;background:linear-gradient(180deg,#f0321f,#b50f0a 60%,#7c0705);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 0 #1a0000) drop-shadow(0 8px 18px rgba(0,0,0,.9));padding:0 .08em;text-wrap:balance}
+.lockup{margin:0;line-height:1}.lockup span{display:block;font:700 calc(2.35*var(--u))/1 Cinzel;letter-spacing:.3em;padding-left:.3em;color:var(--bone);text-shadow:0 2px 6px #000}
+.lockup img{display:block;width:min(86vw,calc(68*var(--u)));height:auto;margin:calc(.7*var(--u)) auto 0;filter:drop-shadow(0 6px 14px rgba(0,0,0,.85))}
+.tag{font:700 calc(1.3*var(--u))/1.3 Cinzel;color:#b9d48c;margin:calc(.3*var(--u)) 0 calc(1.5*var(--u));letter-spacing:.06em;text-shadow:0 1px 4px #000,0 0 12px #000}
+/* carved words, not boxes. Aimed at, they light and the blood rule runs out beneath */
+.btn{white-space:nowrap;position:relative;font:700 calc(1.5*var(--u))/1 Cinzel;letter-spacing:.06em;color:var(--bone);background:none;border:0;padding:calc(.9*var(--u)) calc(1.8*var(--u));min-height:max(46px,calc(3.2*var(--u)));cursor:pointer;text-shadow:0 2px 6px #000;transition-property:color,text-shadow,scale;transition-duration:.12s}
+.btn::after{content:'';position:absolute;left:18%;right:18%;bottom:calc(.45*var(--u));height:2px;background:linear-gradient(90deg,transparent,#e0301e 20% 80%,transparent);transform:scaleX(0);transition:transform .16s ease-out}
+.btn.r{font-size:calc(2.9*var(--u));font-weight:900;color:#fff;min-height:calc(5*var(--u));padding-inline:calc(4*var(--u));text-shadow:0 0 calc(1.4*var(--u)) rgba(224,40,24,.95),0 2px 5px #000}.btn.r::after{transform:scaleX(1);height:3px}
+.btn:hover,.btn.padf,.btn:focus-visible{color:#fff;text-shadow:0 0 calc(1.1*var(--u)) rgba(235,45,28,1),0 2px 5px #000;outline:0}.btn:hover::after,.btn.padf::after,.btn:focus-visible::after{transform:scaleX(1.25)}.btn:active{scale:.97}
+.row{display:flex;justify-content:center;flex-wrap:wrap;gap:0 calc(1*var(--u))}
+#ld{font:700 calc(1.5*var(--u))/1 Cinzel;color:var(--bone);height:calc(5*var(--u));display:grid;grid-template-columns:1fr auto;align-content:center;align-items:center;text-align:left;gap:calc(.8*var(--u)) 0;width:min(70vw,calc(40*var(--u)));margin:0 auto;font-variant-numeric:tabular-nums;text-shadow:0 2px 6px #000}
+.ldb{grid-column:1/-1;display:block;height:calc(.7*var(--u));min-height:6px;padding:2px;background:rgba(10,4,4,.85);box-shadow:0 0 0 1px #7a4a3c,0 2px 8px #000}.ldb i{display:block;height:100%;background:linear-gradient(180deg,#e2281a,#8a0808);transform:scaleX(0);transform-origin:0 50%;transition:transform .25s ease-out}
+/* Easy or Normal: both words always visible, the chosen one underlined in blood */
+.seg{display:inline-flex;gap:calc(.4*var(--u))}.seg button{font:700 calc(1.45*var(--u))/1 Cinzel;color:#b8aa96;background:none;border:0;cursor:pointer;min-height:max(46px,calc(3*var(--u)));padding:0 calc(1.5*var(--u));position:relative;letter-spacing:.04em;text-shadow:0 2px 5px #000;transition:color .12s}
+.seg button::after{content:'';position:absolute;left:22%;right:22%;bottom:calc(.4*var(--u));height:3px;background:#e0301e;opacity:0;transition:opacity .12s}.seg button.sel{color:#fff}.seg button.sel::after{opacity:1}.seg button:hover,.seg button.padf,.seg button:focus-visible{color:#fff;outline:0;text-shadow:0 0 12px rgba(235,45,28,1),0 2px 5px #000}
+/* the levels: real pictures of each place, cold until you aim at them */
+#lvRow{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(1.1*var(--u));margin:calc(1.4*var(--u)) auto 0;width:min(94vw,calc(82*var(--u)))}
+.lv{position:relative;display:block;padding:0;border:0;background:#0a0505;cursor:pointer;aspect-ratio:16/9;overflow:hidden;text-align:left;color:var(--bone);box-shadow:0 0 0 1px rgba(233,224,207,.28),0 8px 22px rgba(0,0,0,.7);transition:box-shadow .14s,scale .14s}
+.lv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:saturate(.45) brightness(.82);transition:filter .2s}
+.lv::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 38%,rgba(5,1,1,.92) 88%)}
+.lv span{position:absolute;z-index:1;left:calc(.9*var(--u));right:calc(.6*var(--u));bottom:calc(.75*var(--u));font:700 calc(1.35*var(--u))/1.15 Cinzel;text-shadow:0 1px 4px #000}.lv small{display:block;font:700 var(--tx)/1.2 Cinzel;color:#cdbfa9}
+.lv:hover,.lv.padf,.lv:focus-visible{outline:0;box-shadow:0 0 0 3px #e0301e,0 10px 30px rgba(160,10,0,.55)}.lv:hover img,.lv.padf img,.lv:focus-visible img{filter:saturate(1.1) brightness(1.25)}.lv:active{scale:.98}
+.nav{margin-top:calc(1*var(--u))}
+#ver{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));font:700 13px Cinzel;color:#a89c8a;z-index:7}body.play #ver{display:none}
+/* continue: the count is the picture */
+#cont{cursor:pointer}#cN{font:900 calc(13*var(--u))/1 Cinzel;color:var(--bone);font-variant-numeric:tabular-nums lining-nums;text-shadow:0 0 calc(3*var(--u)) rgba(208,20,10,.95),0 4px 8px #000;margin:calc(.6*var(--u)) 0}
+/* the night's ledger: rank on the left, figures ruled on the right */
+.led{display:grid;grid-template-columns:auto 1fr;gap:calc(3*var(--u));align-items:center;width:min(90vw,calc(56*var(--u)));margin:calc(1.4*var(--u)) auto calc(1.2*var(--u))}
+.rank{font:900 calc(11*var(--u))/.9 Cinzel;color:var(--bone);min-width:1.1em;text-shadow:0 0 calc(2.4*var(--u)) rgba(208,20,10,.9),0 4px 8px #000}.rank small{display:block;font:700 calc(1.3*var(--u))/1.3 Cinzel;letter-spacing:.06em;color:#cdbfa9;text-shadow:0 1px 4px #000;margin-bottom:calc(.5*var(--u))}
+#eS,#tS{display:grid;grid-template-columns:1fr 1fr;gap:0 calc(2.6*var(--u))}#eS div,#tS div{display:flex;justify-content:space-between;align-items:baseline;gap:1em;border-bottom:1px solid rgba(233,224,207,.26);padding:calc(.75*var(--u)) 0}
+#eS span,#tS span{font:700 calc(1.2*var(--u))/1.2 Cinzel;color:#cdbfa9;text-align:left}#eS b,#tS b{font:900 calc(1.9*var(--u))/1 Cinzel;color:var(--bone);font-variant-numeric:tabular-nums lining-nums}
+#eT,#tT{font:700 calc(1.6*var(--u))/1.3 Cinzel;color:var(--bone);margin-top:calc(.4*var(--u));font-variant-numeric:tabular-nums lining-nums}
+#tN{font:700 calc(1.35*var(--u))/1.3 Cinzel;color:var(--bone)}#tC{font:700 calc(1.15*var(--u))/1.3 Cinzel;color:#cdbfa9;font-variant-numeric:tabular-nums}
+#pause{z-index:8}#pause .panel{display:flex;flex-direction:column;align-items:center;gap:calc(.5*var(--u))}#pause .logo{margin-bottom:calc(1*var(--u))}#pause .btn{min-width:calc(22*var(--u))}
+/* sheets: Settings, How To Play, What's New, Credits. Same frame, same Back button, always at the foot */
+.sheet{z-index:9;background:radial-gradient(62% 90% at 50% 50%,rgba(5,1,1,.93) 45%,rgba(5,1,1,.55))}.sheet .panel{display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:min(92vw,calc(58*var(--u)));max-height:94vh;max-height:94dvh;gap:calc(1*var(--u))}.sheet .logo{font-size:calc(3.8*var(--u))}
+.scroll{overflow:auto;text-align:left;padding-right:calc(1*var(--u));scrollbar-color:#7a2a20 transparent;touch-action:pan-y;overscroll-behavior:contain}
+.scroll h4{font:700 calc(1.45*var(--u))/1.25 Cinzel;color:#ff6a55;margin:calc(1.3*var(--u)) 0 calc(.4*var(--u))}.scroll h4:first-child{margin-top:0}.scroll li,.scroll p{font:700 calc(1.12*var(--tx))/1.5 Cinzel;color:#e2d7c4;list-style:none;margin:0 0 calc(.35*var(--u));max-width:68ch;text-wrap:pretty}
+.set{display:flex;align-items:center;justify-content:space-between;gap:calc(2*var(--u));border-bottom:1px solid rgba(233,224,207,.24);padding:calc(.7*var(--u)) 0}.set b{display:block;font:700 calc(1.5*var(--u))/1.2 Cinzel}.set span{display:block;font:700 calc(1.05*var(--tx))/1.4 Cinzel;color:#cdbfa9;margin-top:.2em}.set .btn{flex:none;min-width:calc(9*var(--u));color:#fff}.set .btn::after{transform:scaleX(1)}
+.how{display:grid;grid-template-columns:auto 1fr;gap:calc(.9*var(--u)) calc(1.8*var(--u));align-items:center}.how svg{width:calc(4*var(--u));height:calc(4*var(--u))}.how b{display:block;font:700 calc(1.5*var(--u))/1.2 Cinzel;color:#fff}.how span{font:700 calc(1.08*var(--tx))/1.4 Cinzel;color:#e2d7c4}
+#fade{position:fixed;inset:0;z-index:7;background:#000;opacity:0;pointer-events:none;transition:opacity .7s;display:grid;place-items:center}#fade.on{opacity:1}#fade{align-content:center;gap:calc(1.6*var(--u))}#fade .ldb{display:none;width:min(70vw,calc(40*var(--u)));box-sizing:content-box}#fade.bar .ldb{display:block}
+#fadeT{font:900 clamp(26px,calc(3.6*var(--u)),110px)/1.2 Cinzel;background:linear-gradient(180deg,#f0321f,#b50f0a);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:.03em;text-align:center;padding:0 1em;text-wrap:balance}
+html.sc #stw,html.sc #gw{display:none}
+body:has(.scr.on) #hud{display:none}body:has(#fade.on) #jssBack{display:none!important}
+body:has(.sheet.on) .scr:not(.sheet),body:has(.sheet.on) .scr:not(.sheet) *{visibility:hidden!important}
+/* touch only: a way into the pause screen without a keyboard */
+#pz{display:none;position:fixed;z-index:5;right:max(12px,env(safe-area-inset-right));top:66px;width:48px;height:48px;border:0;padding:0;background:rgba(5,1,1,.55);align-items:center;justify-content:center;gap:6px;cursor:pointer}#pz i{width:5px;height:18px;background:#e9e0cf;pointer-events:none}.touch body.play #pz,body.touch.play #pz{display:flex}
+
+/* the title comes up once, in three beats, when loading ends */
+#title.in .lockup,#title.in .go,#title.in #lvRow,#title.in .nav{animation:rise .5s cubic-bezier(.2,.7,.2,1) backwards}#title.in .go{animation-delay:.1s}#title.in #lvRow{animation-delay:.2s}#title.in .nav{animation-delay:.3s}@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+/* phones on their side: logo and Start share the top, levels below */
+@media (max-height:520px){#title .panel{width:96vw;padding:0}.lockup span{font-size:15px}.lockup img{width:min(52vw,440px);margin-top:3px}.tag{display:none}.btn.r{font-size:26px;min-height:46px;padding:4px 40px}#ld{height:46px;font-size:17px}.seg button{font-size:16px;min-height:44px}.go{display:flex;align-items:center;justify-content:center;gap:10px}#lvRow{gap:8px;margin-top:4px;width:90vw}.lv{aspect-ratio:auto;height:84px}.lv span{font-size:14px;bottom:6px;left:9px}.nav{margin-top:2px}.nav .btn{font-size:15px;padding:4px 14px}
+#ver{display:none}.led{margin:6px auto;gap:24px}.rank{font-size:92px}#eS span,#tS span{font-size:14px}#eS b,#tS b{font-size:19px}#eS div,#tS div{padding:5px 0}.logo{font-size:38px}#cN{font-size:112px;margin:0}#pause .panel{gap:0}#pause .logo{margin:0}.sheet .logo{font-size:28px}.sheet .panel{gap:4px;padding:4px}.set{padding:3px 0}.btn{font-size:17px}.set b,.how b{font-size:16px}.how svg{width:40px;height:40px}}
+@media (min-aspect-ratio:1/1) and (max-width:1250px) and (min-height:521px){.lockup img{width:78vw}}
+@media (prefers-reduced-motion:reduce){#title.in *,#title.in .lockup{animation:none!important}#rl.on b,#hpw.lowhp #hpb i{animation:none!important}.btn,.lv,.lv img{transition:none}}
+/* popups, crosshair and rings: unchanged */
+.pop{position:fixed;left:0;top:0;pointer-events:none;z-index:3;font:900 22px/1 Cinzel;color:var(--bone);text-shadow:0 2px 8px rgba(0,0,0,.9);white-space:nowrap;animation:pop .8s ease-out forwards}
+.pop.hs{color:var(--red2);font-size:25px}.pop.big{color:var(--brass);font-size:29px}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(1.5)}12%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-130%)}}
+#xh{position:fixed;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;pointer-events:none;z-index:4;display:none}
+body.play #xh{display:block}html.lg.noxh #xh{display:none!important}html.padxh body.play #xh{display:block!important}
+#xh i{position:absolute;background:var(--bone);box-shadow:0 0 4px rgba(0,0,0,.9)}
+#xh i:nth-child(1){left:21px;top:0;width:2px;height:13px}#xh i:nth-child(2){left:21px;bottom:0;width:2px;height:13px}
+#xh i:nth-child(3){top:21px;left:0;height:2px;width:13px}#xh i:nth-child(4){top:21px;right:0;height:2px;width:13px}
+#xh b{position:absolute;left:20px;top:20px;width:4px;height:4px;background:var(--red2);border-radius:50%}
+.lock{position:fixed;left:0;top:0;z-index:3;pointer-events:none;display:none;transform-origin:0 0;will-change:transform;border:calc(3.4px * var(--lk,1)) solid var(--red2);border-radius:50%;box-shadow:0 0 12px rgba(255,60,30,.7),inset 0 0 10px rgba(255,60,30,.5)}.lock.hot{border-color:#fff;box-shadow:0 0 18px rgba(255,40,20,1)}
+#xh.hit i{background:var(--red2)}#xh.kill{transform:rotate(45deg)}#xh.kill i{background:var(--red)}
+/* 0.25.0 (Jacob's pick): Zilla Slab for the small print. Cinzel has no real lower case, so long lines were hard to read */
+.lb,.tag,#ld,#wn,#rl small,#msgS,.lv small,#tC,#tN,#tT,#eT,#eS span,#tS span,#ver,.how span,.set span,.scroll p,.scroll li{font-family:'Zilla Slab',Georgia,serif!important;letter-spacing:.02em!important;font-variant-numeric:lining-nums tabular-nums}
+</style>
+</head><body>
+<canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div><div id="low"></div>
+<div id="hud">
+  <div id="hpw"><div class="lb">Lives</div><div id="hpb"></div></div>
+  <div id="scw"><div id="sc" class="fig">0</div><div id="cb">X2 Combo</div><div id="cbar"><i></i></div></div>
+  <div id="stw"><div class="lb" id="stL">Stage 1</div><div id="st" class="fig">Hollis Street</div></div>
+  <div id="boss"><span class="lb">The Marauder</span><div><i id="bossI"></i></div></div>
+  <div id="msg"><span id="msgT"></span><span id="msgS"></span></div>
+  <div id="rl"><b>Reload</b><small id="rlH">Shoot Off The Side</small></div>
+  <div id="gw"><svg viewBox="0 0 40 48" aria-hidden="true"><path d="M15 9h9l9 5v13" fill="none" stroke="#e9e0cf" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 12h13v6H12z" fill="#cdbfa9"/><path d="M18.500 17C27 17 32 23 32 31s-6 14-13.500 14S5 39 5 31s5-14 13.500-14Z" fill="#5f6b45" stroke="#15100c" stroke-width="2"/><path d="M6 27h25M6 35h25M14 18v26M23 18v26" stroke="#2c331f" stroke-width="2.4"/></svg><div id="gn" class="fig">3</div><div class="lb">Grenades</div></div>
+  <div id="amw"><div id="rds"></div><div id="am" class="fig">8</div><div id="wn">.44 Magnum</div></div>
+</div>
+<button id="pz" aria-label="Pause" onpointerdown="event.stopPropagation()"><i></i><i></i></button>
+<div id="xh"><i></i><i></i><i></i><i></i><b></b></div>
+<div id="title" class="scr on"><div class="panel">
+  <h1 class="lockup" aria-label="Nobody Leaves Hollis Street"><span>Nobody Leaves</span><img src="beta/ui/hollis-street.webp?v=0.18.0" width="1600" height="290" alt="Hollis Street"></h1>
+  <div class="tag">One Night On Hollis &amp; 9th. Empty The Clip.</div>
+  <div class="go"><div id="ld" role="status"><span id="ldT">Loading</span><span id="ldN">0%</span><span class="ldb"><i id="ldB"></i></span></div><button class="btn r" id="bPlay" data-first style="display:none">Start</button><div><div class="seg" id="bEZ" role="group" aria-label="Difficulty"><button data-ez="1">Easy</button><button data-ez="0">Normal</button></div></div></div>
+  <div id="lvRow" style="visibility:hidden"></div>
+  <div class="row nav"><button class="btn" data-open="how">How To Play</button><button class="btn" data-open="set">Settings</button><button class="btn" data-open="changes" id="bNew">What's New</button><button class="btn" data-open="cred">Credits</button></div>
+</div></div>
+<div id="cont" class="scr"><div class="panel"><div class="logo">Continue?</div><div id="cN">9</div><button class="btn r" id="bCont">Shoot To Continue</button></div></div>
+<div id="end" class="scr"><div class="panel"><div class="logo" id="eH">Block Cleared</div><div id="eT">Final Score 0</div><div class="led"><div class="rank" id="eR"></div><div id="eS"></div></div>
+  <div class="row"><button class="btn r" id="bAgain" data-first>Play Again</button><button class="btn" id="bMenu">Title Screen</button></div></div></div>
+<div id="tally" class="scr"><div class="panel"><div class="logo" id="tH">Block Cleared</div><div id="tT">Level 1</div><div class="led"><div class="rank" id="tR"></div><div id="tS"></div></div>
+  <div id="tN">Next</div><div class="row"><button class="btn r" id="bNext" data-first>Continue</button></div><div id="tC"></div></div></div>
+<div id="fade"><span id="fadeT"></span><span class="ldb"><i id="fadeB"></i></span></div>
+<div id="pause" class="scr"><div class="panel"><div class="logo">Paused</div><button class="btn r" id="pResume" data-first>Resume</button><button class="btn" data-open="set">Settings</button><button class="btn" data-open="how">How To Play</button><button class="btn" id="pRestart">Restart Level</button><button class="btn" id="pQuit">Quit To Title</button></div></div>
+<div id="set" class="scr sheet"><div class="panel"><div class="logo">Settings</div><div class="scroll">
+  <div class="set"><div><b>Light Gun</b><span>Hides the held gun and the crosshair, so your own sights do the aiming.</span></div><button class="btn" id="bLG" data-first>Off</button></div>
+  <div class="set"><div><b>Crosshair</b><span>Shows where the shot will land.</span></div><button class="btn" id="bXH">On</button></div>
+  <div class="set"><div><b>Sound</b><span>Guns, zombies, rain and the street.</span></div><button class="btn" id="bSND">100%</button></div>
+  <div class="set"><div><b>Music</b><span>The orchestra in every fight.</span></div><button class="btn" id="bMUS">100%</button></div>
+  <div class="set"><div><b>Graphics</b><span>Low loads smaller pictures. Changing it reloads the game.</span></div><button class="btn" id="bGFX">High</button></div>
+</div><button class="btn" data-back>Back</button></div></div>
+<div id="how" class="scr sheet"><div class="panel"><div class="logo">How To Play</div><div class="scroll"><div class="how">
+  <svg viewBox="0 0 48 48" fill="none" stroke="#e9e0cf" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="24" r="13"/><path d="M24 4v12M24 32v12M4 24h12M32 24h12"/></svg><div><b>Aim And Shoot</b><span id="hAim">Mouse or light gun. One pull, one shot.</span></div>
+  <svg viewBox="0 0 48 48" fill="none" stroke="#e9e0cf" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="4" y="9" width="28" height="22" rx="1"/><path d="M12 39h12M44 18l-9 5 9 5"/><path d="M35 23h9"/></svg><div><b>Reload</b><span id="hRel">Shoot off the side or the bottom of the screen, or just run dry.</span></div>
+  <svg viewBox="0 0 48 48" fill="none" stroke="#e9e0cf" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M24 5c3 10 13 17 13 27a13 13 0 0 1-26 0C11 22 21 15 24 5Z"/><path d="M17 32a7 7 0 0 0 6 7"/></svg><div><b>Stop The Rings</b><span>A red ring closes on whoever is about to hit you. Shoot them before it shuts.</span></div>
+  <svg viewBox="0 0 48 48" fill="none" stroke="#e9e0cf" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 18h36v24H6zM6 18l6-9h24l6 9M24 9v33M6 30h36"/></svg><div><b>Shoot The Street</b><span>Crates hold heavy guns. Cars blow up.</span></div>
+  <svg viewBox="0 0 48 48" fill="none" stroke="#e9e0cf" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="22" cy="29" r="13"/><path d="M18 16v-6h8v6M26 11l9 4v8"/></svg><div><b>Grenades</b><span id="hNad">Shoot above the screen. It lands where they stand thickest.</span></div>
+  <svg viewBox="0 0 48 48" fill="none" stroke="#e9e0cf" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="6" y="14" width="36" height="21" rx="10"/><path d="M15 20v9M10.500 24.500h9"/><circle cx="33" cy="24.500" r="3"/></svg><div><b>Controller And Keyboard</b><span>Sticks aim, RT shoots, Start pauses. Grenades go off on their own when you are swamped. On a keyboard, Esc pauses.</span></div>
+</div></div><button class="btn" data-back data-first>Back</button></div></div>
+<div id="changes" class="scr sheet"><div class="panel"><div class="logo">What's New</div><div class="scroll" id="chgB"></div><button class="btn" data-back data-first>Back</button></div></div>
+<div id="cred" class="scr sheet"><div class="panel"><div class="logo">Credits</div><div class="scroll" id="credB"></div><button class="btn" data-back data-first>Back</button></div></div>
+<div id="ver"></div>
+<script>window.JSS_MENU={playing:function(){return window.JSS_PAD&&JSS_PAD.playing()},back:function(){return window.JSS_PAD&&JSS_PAD.sheet&&JSS_PAD.sheet()}}</script><script src="beta/jss-menu.js?v=0.18.0"></script>
+<script src="beta/jss-pad.js?v=0.26.1"></script>
+<script>
+/* If the host drops a game file (a brief 503), the module never runs and the screen sits on Loading. Retry by reloading, up to 3 times in 2 minutes, then offer a tap to retry. */
+(function(){var K='da-retry',busy=false;function fail(){if(busy||window.__ready)return;busy=true;var s={n:0,t:0};try{s=JSON.parse(sessionStorage.getItem(K))||s}catch(e){}if(Date.now()-s.t>120000)s={n:0,t:Date.now()};s.n++;try{sessionStorage.setItem(K,JSON.stringify(s))}catch(e){}var ld=document.getElementById('ld');if(s.n<=3){if(ld)ld.textContent='Connection Hiccup · Retrying';setTimeout(function(){location.reload()},1500*s.n)}else if(ld){ld.textContent="Couldn't Load · "+(document.documentElement.classList.contains('touch')?'Tap':'Click')+" To Retry";ld.style.cursor='pointer';ld.onclick=function(){try{sessionStorage.removeItem(K)}catch(e){}location.reload()}}}
+window.addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='SCRIPT'&&t.type==='module')fail()},true);
+window.addEventListener('unhandledrejection',function(e){var m=String(e.reason&&e.reason.message||e.reason);if(/dynamically imported module|Failed to fetch|import/i.test(m))fail()});})();
+</script>
+<script type="module" src="light/src/game.js?v=0.26.1"></script>
+<script>window.JSS_CFG={slug:'dead-aim',title:'#title.on',orient:'landscape',uiSfx:true}</script>
+<!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
+     1) Showcase chip: always top-right, title screen only, studio site only.
+     2) Turn card: shows the instant the phone is the wrong way round, stays up until the screen has finished
+        resizing (Safari's toolbars settle a moment after the turn), then fades. The game resizes under the card,
+        so the flicker from the bottom of the screen and the jumpy hand-off to the first menu are hidden.
+     3) Menu sounds (uiSfx games): a real recorded click on buttons inside menu screens.
+     (Dec 19) the turn card runs 160 px past the bottom and is left out of the Home Screen fit: a size read mid-turn
+     left it the old height on an iPhone Home Screen icon (cut off, the game showing under it). -->
+<script>
+(function () {
+  var C = window.JSS_CFG || {}, SC = /showcase/.test(location.hash), onSite = /github\.io$|^localhost$|^127\./.test(location.hostname);
+  var col = getComputedStyle(document.documentElement).getPropertyValue('--jss-c').trim() || '#3fd0ff';
+  var st = document.createElement('style');
+  st.textContent =
+    '#jssBack{position:fixed;z-index:2147483001;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:none;align-items:center;gap:6px;height:32px;box-sizing:border-box;padding:0 13px 0 10px;font:700 11px/1 system-ui,-apple-system,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#fff;background:rgba(5,6,10,.78);border:1px solid rgba(63,208,255,.65);border-radius:4px;box-shadow:0 0 14px rgba(63,208,255,.35);text-decoration:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}' +
+    '#jssBack:active{background:rgba(63,208,255,.25)}' +
+    '#jssRot{position:fixed;top:0;left:0;right:0;bottom:-160px;z-index:2147483002;display:none;place-items:center;background:radial-gradient(80% 60% at 50% 40%,#0c1830,#05060a 75%);text-align:center;padding:24px 24px 184px;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none;opacity:1;transition:opacity .4s ease}' +
+    '#jssRot.on{display:grid}#jssRot.fade{opacity:0;pointer-events:none}' +
+    '#jssRot .ph{width:70px;height:116px;border:4px solid #fff;border-radius:14px;margin:0 auto 26px;position:relative;box-shadow:0 0 24px ' + col + ';animation:jssTurnL 1.8s ease-in-out infinite}' +
+    '#jssRot.p .ph{animation-name:jssTurnP}' +
+    '#jssRot .ph::after{content:"";position:absolute;left:50%;bottom:7px;width:16px;height:4px;margin-left:-8px;border-radius:2px;background:#fff}' +
+    '@keyframes jssTurnL{0%,25%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}' +
+    '@keyframes jssTurnP{0%,25%{transform:rotate(-90deg)}55%,85%{transform:rotate(0)}100%{transform:rotate(-90deg)}}' +
+    '#jssRot h3{margin:0;font-size:22px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#fff;text-shadow:0 0 14px ' + col + '}' +
+    '#jssRot p{margin:8px 0 0;color:#aab6c8;font-size:14px}' +
+    '#jssRot .rb{display:inline-flex;align-items:center;gap:8px;margin-top:28px;height:44px;padding:0 20px 0 16px;box-sizing:border-box;font:700 13px/1 system-ui,-apple-system,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:rgba(5,6,10,.7);border:1px solid rgba(63,208,255,.65);border-radius:4px;box-shadow:0 0 14px rgba(63,208,255,.3);text-decoration:none;-webkit-tap-highlight-color:transparent}' +
+    '#jssRot .rb:active{background:rgba(63,208,255,.25)}' +
+    '@media (prefers-reduced-motion:reduce){#jssRot .ph{animation:none;transform:rotate(-90deg)}#jssRot.p .ph{transform:none}#jssRot{transition:none}}' +
+    (C.hideOwnTurn ? C.hideOwnTurn + '{display:none!important}' : '');
+  document.head.appendChild(st);
+  function boot() {
+    // ---- 1) Showcase chip ----
+    if (onSite && !SC && C.slug) {
+      var a = document.createElement('a'); a.id = 'jssBack'; a.href = '../showcase/#' + C.slug; a.setAttribute('aria-label', 'Back to the showcase');
+      a.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Showcase</span>';
+      a.addEventListener('click', function () { ui() });
+      document.body.appendChild(a);
+      setInterval(function () { var e = C.title && document.querySelector(C.title); var on = !!(e && e.getClientRects().length && !e.closest('.hide') && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).opacity !== '0'); if (on) { a.style.pointerEvents = 'none'; a.style.display = 'flex'; var rr = a.getBoundingClientRect(), hh = document.elementFromPoint(rr.left + rr.width / 2, rr.top + rr.height / 2); a.style.pointerEvents = ''; if (hh && hh !== a && !a.contains(hh) && !e.contains(hh) && !/^(CANVAS|BODY|HTML)$/.test(hh.tagName)) on = false } /* hide under panels (Settings, How To Play) opened over the title */ a.style.display = on && !rot.classList.contains('on') ? 'flex' : 'none' }, 300);
+    }
+    // ---- 2) Turn card ----
+    var DEV = Math.min(screen.width, screen.height) >= 600 ? 'iPad' : 'Phone';
+    var want = C.orient || 'landscape', rot = document.createElement('div'); rot.id = 'jssRot'; if (want === 'portrait') rot.className = 'p';
+    rot.innerHTML = want === 'portrait' ? '<div><div class="ph"></div><h3>Turn Your ' + DEV + ' Upright</h3><p>The game plays in portrait</p></div>' : '<div><div class="ph"></div><h3>Turn Your ' + DEV + ' Sideways</h3><p>The game plays in landscape</p></div>';
+    // a way out from the turn card: straight back to the showcase (studio site only)
+    if (onSite && C.slug) { var rb = document.createElement('a'); rb.className = 'rb'; rb.href = '../showcase/#' + C.slug; rb.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Back To Showcase</span>'; rb.addEventListener('click', function () { ui() }); rot.firstChild.appendChild(rb) }
+    if (SC || C.noTurn) { rot = document.createElement('div'); rot.id = 'jssRotOff' } else document.body.appendChild(rot);
+    var coarse = window.matchMedia && matchMedia('(pointer:coarse)'), lastW = 0, lastH = 0, stableT = 0, settleRaf = 0, fadeT = 0, settling = false;
+    function size() { var v = window.visualViewport; return [Math.round(v ? v.width : innerWidth), Math.round(v ? v.height : innerHeight)] }
+    function wrong() { if (!(coarse && coarse.matches)) return false; var s = size(); return want === 'portrait' ? s[0] > s[1] * .9 : s[1] > s[0] }
+    function settle() { // wait for the size to stop changing for 350 ms, then fade the card off
+      if (settling) return; settling = true; cancelAnimationFrame(settleRaf); stableT = performance.now(); // already waiting: don't restart the wait
+      (function tick() {
+        if (wrong()) { settling = false; return chk() }
+        var s = size(); if (s[0] !== lastW || s[1] !== lastH) { lastW = s[0]; lastH = s[1]; stableT = performance.now() }
+        if (performance.now() - stableT < 350) { settleRaf = requestAnimationFrame(tick); return }
+        try { dispatchEvent(new Event('resize')) } catch (e) {} // one last resize at the final size, under the card
+        requestAnimationFrame(function () { rot.classList.add('fade'); settling = false; clearTimeout(fadeT); fadeT = setTimeout(function () { if (!wrong()) { rot.classList.remove('on', 'fade'); document.documentElement.classList.remove('jss-turning') } }, 420) });
+      })();
+    }
+    function chk() {
+      if (!rot.parentNode) return;
+      if (wrong()) { cancelAnimationFrame(settleRaf); settling = false; clearTimeout(fadeT); rot.classList.remove('fade'); rot.classList.add('on'); document.documentElement.classList.add('jss-turning') }
+      else if (rot.classList.contains('on') && !rot.classList.contains('fade')) settle();
+    }
+    chk();
+    addEventListener('resize', chk);
+    if (window.visualViewport) visualViewport.addEventListener('resize', chk);
+    try { screen.orientation.addEventListener('change', chk) } catch (e) {}
+    addEventListener('orientationchange', function () { chk(); setTimeout(chk, 300); setTimeout(chk, 900) }); // iOS can report the old size at the turn: look again once it settles
+    addEventListener('pointerdown', function () { try { screen.orientation.lock(want).catch(function () {}) } catch (e) {} }, { once: true });
+    // ---- 3) Menu sounds ----
+    if (C.uiSfx) document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button,.btn,[role=button],a[href]'); if (!b || b.id === 'jssBack' || b.disabled) return;
+      var scr = b.closest(C.uiIn || '.scr'); if (!scr) return; ui();
+    }, true);
+  }
+  // a real recorded UI click (from the studio sound library), played through a small pool so quick taps overlap
+  var CLICK = 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//tgwAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAAHAAAIKgA/Pz8/Pz8/Pz8/Pz8/P2BgYGBgYGBgYGBgYGBggICAgICAgICAgICAgICfn5+fn5+fn5+fn5+fn5+/v7+/v7+/v7+/v7+/v+Dg4ODg4ODg4ODg4ODg//////////////////8AAAAATGF2YzYwLjMxAAAAAAAAAAAAAAAAJAQZAAAAAAAACCo8LTz2AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//tgxAAACMx/OPQTAAJgMy23MNACoMAAOWfMY3AoATGMbvf/8RF72iIjtERERBAmTu7u2IAMBk7uyadwQDEo7v5cP/BA5+cy4Pg+f+DgY//8uD4Pg+HwQ5cHw/qmlGYAwUQACDgcAAACqdDN/AVeSjt4fmF2KrGoTJ2Weoa0pb7KBhx7CDAAIDGAZxKDCD0CEIxTAoQxjzOTCgUCYOMFvj2GGHubqQeUwuY52KY9iOMLHqgmnNJTHoQB7kEpl4vF4Yxz+ugVvx7D6UB6yseqSRitq0Y9y1cnlMnuqdO///UnLUGdBv////9l37c9PHT878vTyoBkBJJECzKTZmQ7890dKhOZ//tixAiAD3FBTLmmgAHoJGx3GNAC2scguTXa70/+wUsCWDtMHgAyEKFwNzE143IgroAs6SXooj4RASZSSS/wpjw+BPjgc7S/4mqx2jMXS6XEtv/QGGEuEtLhsO00H1VX//SY2ScaUi6ik9Vf//5kWKiMCsWEv/+DKA0eArRcaVtFgjMgtFgrEYEAYDAAxwHx+weIFJYE80PdktuLim0SkSsngJig4VQAtBiAGIUSlvKBYE/C/ok8pFBn4BuAG4HAePjCDlDni8nr5cLxKRllwpsSZwljT+ymTL5fN0EzqaakP+XzpfLmXMwRTNEUzNTf/PH5fL589rPAOsQCAABqauwYkMiMAP/7YMQGAQ5stUqdh4AJw6BkYYSWiJj1V3RR/mwtNcF6nGn3BWsl9MmpfQjpE2wOYdWUN1muENJyTkV0NSZKysr1V4NULFeqGoa0f/JOTJrXWF0hy1utVyX1a9fa1rWqs1191XKyFeFBR3hQUFGwgp////0FcFHBQ3oKNxFEAhJyHo+5KVaE4CAEip9QhSTFQYCcXaopDEOwh+VHAIISBk7aPafcZmpNiCYr8itlQ2Nmz56YrBGU7kBipcuiIV2IwIEmDEO57sZSK/UlT5ulXOjnuztZKUS9bFoPYFpUokJitb4Gj6C1qdfc9NdmuqohAQAY/JXoOJKbgSofHaaIEgUl6Vgknv/7YMQLgA94zyENMNSB7Y8hxZeZkC04OIx4MJBAWRoCVesQRzNA7ImhgE4GavtJFpNXlJofQpVNSSVFZgFT7KgxkOSJdbFOrnb0SEovWlWCoaRyY2c3KzDt6PZ++bP3lXWwcBlBxgdHGg0vF+2p7s6bR/1hAd81dIeyAKtxeUjElTV4H1zqxByC3WbLBI/I9ILQyZKO798nl2qBNl2EKBh8tVjajZVWyNqEizDrzH+mlOoiOBQLkwWPAsDAOjXNC4da8GgMeQEhwiBUGQTcIWgqxy0mlhsVve0FUHQk9p4RKe13HP252rzteZ3aw1pWSuN1uWIk1UAAClQ3Qvf/DzYLG7ZBW//7YMQHgAqwUROgsGBKIDrcAaeJ+PkMtHKszfz24bEwoPAsl64SU75v/+5TfrwliIbpMaCq+KTBQSjG3GgoMGwiv1kpFzck0v/WadzjZs3/R//kd//z/67/8V/aZ4kkgS0NXeO+wURZ0Y0YCBqYqnr6uXypr96YARTyTH2dp4nYeMj3vv30j14dwsU/8hOv3z6SX/zPp5ycnj5ZpZnr18eXl80r3/vfNgIKCBxgQFBAWBAoMBBD/g/ggHgUGAgPwIeBQQIcH5oVvMZplZHWmFanQylYzo6pR6F7122lpRPwf//4NcZ/fqmW4oSYmWAhoRLOhoseLHQ7DTCwUBo9kSTTxY85Cv/7YsQQgAhgFv8ghEJxNJ1YSJCIuSruIu0q6IruWrdYezDTsJZ7rGFgMdLPrcy/EqrINaeihJYBLn5U4CR/h/J+T699W/0y/bgUEBRgX3v/SmAjcGC8eCHwKAgh4MBBDxgUYGD/6Qb/4FPxQud4o7X8Ku64CaG/81n9cb/Omm5DNghXHioUScmv+GQbz+YYjRfmhIXhJkI+FQo0LMPzs+N1ZVCiQwE4mGFbZj/YMalSDCgYNPEQ8hg0oFZV3vEpV0QiIkyIniKVGB3xEDQUPQ6WcaWVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+2DEQIPJlOqyIIRv4AcAQAGAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=', pool = [], pi = 0;
+  function ui() {
+    if (C.uiVol === 0) return;
+    try { if (!pool.length) for (var i = 0; i < 4; i++) { var au = new Audio(CLICK); au.preload = 'auto'; au.volume = C.uiVol || .55; pool.push(au) }
+      var s = pool[pi = (pi + 1) % pool.length]; s.currentTime = 0; var p = s.play(); if (p && p.catch) p.catch(function () {}) } catch (e) {}
+  }
+  window.jssUiClick = ui;
+  if (document.body) boot(); else addEventListener('DOMContentLoaded', boot);
+})();
+</script>
+<!-- /JSS-SHELL -->
+</body></html>
