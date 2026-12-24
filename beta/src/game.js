@@ -17,8 +17,9 @@ import { loadProbe, finishLook, bulletHole, LOOK } from './look.js';
 import { voxRay } from './shape.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
-export const VERSION = '0.26.0';
+export const VERSION = '0.26.1';
 export const CHANGES = [
+  ['0.26.1 Shared Look', 'The same finish as Steel Badge on a PC: contact shadows, uneven wear on surfaces and a sharper picture', 'The auto shotgun can be seen in the station'],
   ['0.26.0 Break Through', 'At The Fences they smash the boards down and come through the hole', 'Fences shake while somebody is pushing on the other side', 'The kitchen is finished in steel, with stock left out on the counters, and zombies climb in through the serving hatch', 'You can see who is outside the diner windows', 'The dead end starts closer to the horde', 'One headshot label that counts up', 'Smoke clears before the Marauder walks in, and gun names stay off him', 'Held guns are easier to see in the station'],
   ['0.25.0 Over The Top', 'Shoot above the screen to throw a grenade. It lands where they stand thickest', 'Shoot off the sides or the bottom to reload', 'The heavy guns turning over the street are the ones you will hold', 'The auto shotgun is a Saiga-12: fewer shells, much harder hits, and it punches through to the zombie behind', 'A new .50 cal with an ammo belt and box, and its own recorded shot', 'Small text is easier to read', 'Sound and Music volume in Settings', 'Loading shows real progress, on the title and between levels'],
   ['0.24.1 Clear Shots', 'Vehicles stop a shot only where you can see them: shoot over the hood, through the windows and under the bumper', 'The .44 Magnum sits lower and points at your cursor', 'In the station, zombies climbing off the tracks can be shot'],
@@ -886,7 +887,7 @@ function tick(rdt, doDraw = true) {
   let dt = Math.min(0.05, rdt); if (CAM.stop > 0) { CAM.stop -= dt; dt *= 0.08 } const sdt = dt * timeScale();
   CLOCK.t += sdt; stepLater(); beginFX();
   if (G.state === 'play') {
-    VM.visible = !SET.lg && !P.dead; if (VMR.fill) VMR.fill.intensity = LVL.id === 'subway' ? 8 : LVL.id === 'diner' ? 1.9 : 1.1;  /* 0.26.0 the station left a held gun black */ stepDirector(sdt); stepBodies(sdt); stepShow(sdt);
+    VM.visible = !SET.lg && !P.dead; if (VMR.fill) { const u = LVL.id === 'subway' ? 2 : LVL.id === 'diner' ? 1 : 0; VMR.fill.intensity = [1.1, 1.6, 2][u]; VMR.fill.color.setHex(u === 2 ? 0xe2e8f0 : 0xffd2a0); VMR.fill.position.x = u ? -0.3 : 0.25 }  /* 0.26.1 indoors the light sits on the side of the gun that faces you: from the right it only caught the top edge */ stepDirector(sdt); stepBodies(sdt); stepShow(sdt);
     if ((CLOCK.f & 7) === 0) flow(P.x, P.z);
     stepView(sdt, rdt); if (G.bot) stepBot(rdt); stepGun(sdt); stepNades(sdt);
     frontOnly(sdt); stepEnemies(dt, sdt); stepOut(sdt); stepClimb(); stepPickups(sdt); LVL.step?.(sdt);

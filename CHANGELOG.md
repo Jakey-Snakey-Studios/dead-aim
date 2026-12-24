@@ -1,5 +1,9 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.26.1 (Dec 24, 2026) Shared Look (Test Page, Working Name)
+- **The studio's shared finish** (lib/jss-look.js, as in Steel Badge), PC High only: contact shadows, uneven shine and grime, sharpening, a little grain. Colours, smoke and glows are unchanged. ?look=0 draws the old way.
+- **Held guns indoors** are lit from the side that faces you.
+
 ## 0.26.0 (Dec 24, 2026) Break Through (Test Page, Working Name)
 Claude's twelve marks on Hollis Street Review 7.
 - **The Fences:** the yard fence is three runs now. The boards shake, the middle run bursts and they come through the hole, with a barrel fire behind it.
