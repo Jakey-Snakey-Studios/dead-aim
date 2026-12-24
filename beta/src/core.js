@@ -16,6 +16,11 @@ export const SHOWCASE = /showcase/.test(location.hash);
 /* 0.7.0 PC first (Jacob, 20 Dec 2026): a desktop browser is the target. DESK gets the high tier (full draw resolution, 2048
    moon shadows, full anisotropic filtering, a longer haze); touch keeps the iPad budget it had so touch play still runs */
 export const DESK = !TOUCH;
+/* Low Graphics or the full look: why is told above shrink() */
+let GFXQ = Q.get('gfx'); try { GFXQ = GFXQ || localStorage.getItem('da_gfx') } catch (e) {}
+export const LOWGFX = GFXQ ? GFXQ === 'low' : TOUCH;
+/* 0.13.0 style frame: the street look (sky, wet-street reflections, lamp highlights and light cones) on PC High only; ?sf=0 turns it off to compare */
+export const HIFX = DESK && !LOWGFX && Q.get('sf') !== '0';
 document.documentElement.classList.toggle('touch', TOUCH);
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -26,7 +31,8 @@ export const ARENA = 40;
 export const FLOOR = { y: () => 0 };
 
 // ---------- renderer ----------
-export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH, powerPreference: 'high-performance' });
+/* with the shared look (finish.js) the picture is smoothed in its own buffer, so smoothing the canvas too would only cost time */
+export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH && !(HIFX && Q.get('look') !== '0'), powerPreference: 'high-performance' });
 export let PR = +Q.get('pr') || Math.min(devicePixelRatio, DESK ? 2 : 1.25); // desktop draws at the screen's full resolution (up to 2x); touch keeps 1.25
 const PR_MIN = TOUCH ? 0.85 : 0.75;  /* 0.15.2 a PC on a slow graphics chip may drop too (it was stuck at full size) */
 R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
@@ -41,8 +47,8 @@ export const cam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 1, 
    kerbs, road paint and walls flickered against each other from about 20 m out), then the held gun and arms (layer 1) over it with
    their own 2 cm near plane on a cleared depth buffer */
 export const VMR = { root: null, near: 0.02, S: new THREE.Scene(), rig: new THREE.Group() }; VMR.rig.matrixAutoUpdate = false; VMR.S.add(VMR.rig);
-/* the finishing pass (finish.js), PC High only; null means straight to the screen. The held gun goes in after the contact shadows, so it never shades the street */
-export let PIC = null;
+/* the finishing pass (finish.js), PC High only; null draws straight to the screen. The held gun goes in after the contact shadows, so it never shades the street */
+export const PIC = HIFX ? makeFinish(R, S, cam) : null;
 export const draw = () => { const v = VMR.root, gun = v && v.visible; cam.layers.set(0); if (PIC && PIC.on) return PIC.render(S, gun ? drawGun : null); R.render(S, cam); if (gun) drawGun() };
 function drawGun() {
   /* 0.15.0 the pistol and hands bring their own scene and camera (pistol.js) */
@@ -113,11 +119,6 @@ function dequant(g, keepN) { g.scene.traverse(o => { if (o.material) for (const 
    GPU memory at Level 1 (about 1.2 GB with geometry and the JS heap), past what iPhone Safari allows a tab. Low Graphics
    shrinks every model texture to 512 px on iPads and 256 px on phones before it reaches the GPU.
    On by default on touch devices; ?gfx=low|high or the title menu's Graphics button (saved as da_gfx) overrides. */
-let GFXQ = Q.get('gfx'); try { GFXQ = GFXQ || localStorage.getItem('da_gfx') } catch (e) {}
-export const LOWGFX = GFXQ ? GFXQ === 'low' : TOUCH;
-/* 0.13.0 style frame: the street look (sky, wet-street reflections, lamp highlights and light cones) on PC High only; ?sf=0 turns it off to compare */
-export const HIFX = DESK && !LOWGFX && Q.get('sf') !== '0';
-if (HIFX) PIC = makeFinish(R, S, cam);
 const TEXCAP = PHONE ? 256 : 384;  /* phones 256 px (no visible change at an iPhone's draw size), iPads 384 (0.13.3: 512 peaked at 316 MB, the budget is 250) */
 function shrink(g, big = 0) {  /* big: 0.21.0 what fills the screen (the dead, the train, the shopfronts) keeps a 512 px picture on phones; only its colour picture */
   if (!LOWGFX) return g; const done = new Map();
