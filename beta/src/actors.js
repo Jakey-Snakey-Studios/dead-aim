@@ -779,4 +779,4 @@ export function stepPickups(dt) {
     if (p.t > p.life) unpick(p, i) }
 }
 export function clearPickups() { DROPCD.t = 6; for (let i = PICK.length - 1; i >= 0; i--) unpick(PICK[i], i) }
-export { PK, GUNS, GJ, rifleGroup, prefitGroup };  /* Dead Aim: the first-person gun models */
+export { PK, PKG, fit, GUNS, GJ, rifleGroup, prefitGroup };  /* Dead Aim: the first-person gun models */

@@ -1,5 +1,11 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.25.0 (Dec 24, 2026) Over The Top (Test Page, Working Name)
+Step 1 of Jacob's Horde Mode plan.
+- **Grenades:** a shot above the screen throws one, where they stand thickest in view (it used to land 9 m straight ahead). With a mouse or a light gun they no longer go off by themselves. Touch: tap the grenade; touch and controller keep the automatic throw.
+- **Reload:** a shot off either side, a corner or the bottom.
+- **Heavy gun pickups** use the held guns' own models.
+
 ## 0.24.1 (Dec 24, 2026) Clear Shots (Test Page, Working Name)
 Jacob's notes on 0.24.0.
 - **Vehicles and props stop a round only where the model is.** Each one used to be a solid block as tall as its highest point, so the air over a hood, the windows and half a metre over the bus stopped rounds. Now they are measured from their own models (beta/src/shape.js, 5 cm steps): rounds go over hoods, under the chassis and through glass. Zombies still walk round the plain box.

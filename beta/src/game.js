@@ -10,15 +10,16 @@ import { stepStill } from './batch.js';
 import { shootFence, blastFence, resetFences, stepFences } from './fence.js';
 import { stepAlive, resetAlive, looseAt, shootLoose, blastLoose } from './alive.js';
 import { warmGore, initGore, stepGore, clearGore } from './gore.js';
-import { comeIn, strike, react, loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, rewarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS, DIFF, tellOf, hitBones, hitZone, hitReact, joltBody, CWIND } from './actors.js';
+import { comeIn, strike, react, loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, rewarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS, PKG, fit, DIFF, tellOf, hitBones, hitZone, hitReact, joltBody, CWIND } from './actors.js';
 import { unifyWorld, HITLIGHT, BACK } from './cast.js';
 import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { loadProbe, finishLook, bulletHole, LOOK } from './look.js';
 import { voxRay } from './shape.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
-export const VERSION = '0.24.1';
+export const VERSION = '0.25.0';
 export const CHANGES = [
+  ['0.25.0 Over The Top', 'Shoot above the screen to throw a grenade. It lands where they stand thickest', 'Shoot off the sides or the bottom to reload', 'The heavy guns turning over the street are the ones you will hold'],
   ['0.24.1 Clear Shots', 'Vehicles stop a shot only where you can see them: shoot over the hood, through the windows and under the bumper', 'The .44 Magnum sits lower and points at your cursor', 'In the station, zombies climbing off the tracks can be shot'],
   ['0.24.0 Heavier Hand', 'A new sidearm: the .44 Magnum. It hits harder, the slide and magazine move, and no hands in the way', 'The bus really burns now: inside, out of the windows and through the roof, under a column of black smoke',
     'The horde comes at you from half the distance, and there are twice as many', 'Every red ring sits on something you can hit, and hitting the Marauder\'s ring always breaks his attack', 'Crawling zombies can be shot anywhere on their bodies', 'Posts no longer stop your shots', 'Zombies crossing the bus crawl on its roof, not above it'],
@@ -114,7 +115,9 @@ function giveHeavy(w) { if (!GUN[w]) return; setGun(w); snd('rack', { vol: 0.9 }
 
 // ---------- input: the cursor IS the aim (mouse, lightgun or touch). Off-screen shots reload ----------
 const AIM = { x: innerWidth / 2, y: innerHeight * 0.55, down: false, out: false, fresh: false, md: false, mt: -1e9 };
-const edge = (x, y) => x <= 1 || y <= 1 || x >= innerWidth - 2 || y >= innerHeight - 2;
+/* 0.25.0 (Jacob: "can shots off the top and bottom of the screen fire the grenade, and off the sides reload?"): over the top throws a grenade, the sides and the bottom reload. The bottom reloads because the
+   ones at your feet stand low on the screen, and a near miss there would waste a grenade. A corner counts as a side. In a window the band is wider, since a mouse leaves the page there */
+const edge = (x, y) => { const m = document.fullscreenElement ? 2 : 8; return x <= m || x >= innerWidth - 1 - m || y >= innerHeight - 1 - m ? 'side' : y <= m ? 'top' : '' };
 /* 0.15.2 one hand on the crosshair at a time (Jacob: "broken controls"). Steam's desktop layout sends the same controller out twice, as a
    controller and as a mouse and keyboard: one pull fired twice, the crosshair jumped between two places, and Start paused and unpaused.
    While a stick is tilted the mouse is its echo and is ignored; a press seen both ways counts once; a mouse that really moves takes over */
@@ -136,12 +139,14 @@ addEventListener('pointerdown', e => {
   if (G.state !== 'play' || G.paused) return;
   /* 0.14.0 one trigger (Jacob, 21 Dec): the trigger is the only button. A shot off the screen still tops the rifle up */
   if (e.button !== 0) { e.preventDefault(); return }
+  if (e.pointerType === 'touch') { const r = $('gw').getBoundingClientRect(); if (e.clientX > r.left - 14 && e.clientX < r.right + 14 && e.clientY > r.top - 14 && e.clientY < r.bottom + 14) { throwNade(); return } }  /* a finger has no off-screen: tap the grenade */
+  if (AIM.out === 'top') { throwNade(); return }
   if (AIM.out) { startReload(); return }
   AIM.md = AIM.down = true; AIM.fresh = true; AIM.mt = performance.now()
 });
 addEventListener('pointerup', e => { if (e.button === 0) { AIM.md = false; AIM.down = PADS.fire } });
 addEventListener('pointercancel', () => { AIM.md = false; AIM.down = PADS.fire });
-document.addEventListener('mouseleave', () => { if (!PADS.on) AIM.out = true });
+document.addEventListener('mouseleave', () => { if (!PADS.on) AIM.out = AIM.out || 'side' });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('auxclick', e => e.preventDefault());
 let escT = -1e9;
@@ -260,6 +265,8 @@ function buildVM() {
   /* real first-person shotgun (SPAS-12) and .50 cal (M2 Browning) from Sketchfab, CC BY (see CREDITS.md): [hold point, roll, length, slide back] */
   const FPK = { shotgun: [0.42, 0, 0.6, 0.17], hmg: [0.22, 0, 0.75, 0.1] };
   for (const k of ['shotgun', 'hmg']) if (FPG[k]) { const f = FPK[k]; add(k, fpGroup(FPG[k], f[0], f[1]), f[2]); VMG[k].g.position.x = f[3] } else if (GUNS[k]) add(k, prefitGroup(k), 0.6);
+  /* 0.25.0 (Jacob: "make sure pickup weapon models match the FPS ones"): the gun turning over the street is the one you will hold */
+  for (const k of ['shotgun', 'hmg']) if (FPG[k]) PKG[k] = fit(fpGroup(FPG[k], FPK[k][0], FPK[k][1]).g, 1.6);
   // a warm fill that only reaches the gun (2 m): the night street leaves a held gun black
   const fill = new THREE.PointLight(0xffd2a0, 1.1, 2.2, 2); fill.position.set(0.25, 0.35, 0.25); VM.add(fill);
   /* 0.14.0 Steel Badge's muzzle flash: a small star just ahead of the bore, a white-hot core, a forward flame cone, a warm glow and a real
@@ -531,8 +538,11 @@ const NADES = [];
    It is tossed mid-street 9 m ahead of the camera (wherever you aim), and when it lands the blast rolls outward and drops every
    zombie on screen, nearest first; the Marauder loses a fifth of his health instead */
 function throwNade() {
-  if (P.frags <= 0 || P.dead || NADES.length) return; const fx = -cam.matrixWorld.elements[8], fz = -cam.matrixWorld.elements[10], fl = Math.hypot(fx, fz) || 1, t = 9;
-  _dir.set(fx / fl, 0, fz / fl); const tx = cam.position.x + _dir.x * t, tz = cam.position.z + _dir.z * t; P.frags--; hudAmmo(); snd('pin', { vol: 0.7 }); snd('swish', { vol: 0.6, delay: 0.1 });
+  if (P.dead || NADES.length) return; if (P.frags <= 0) { snd('click', { vol: 0.6, gap: 0.2 }); banner('No Grenades', ''); return } G.nadeHint = true;
+  const fx = -cam.matrixWorld.elements[8], fz = -cam.matrixWorld.elements[10], fl = Math.hypot(fx, fz) || 1; let tx = cam.position.x + fx / fl * 9, tz = cam.position.z + fz / fl * 9, bn = 0;
+  /* 0.25.0 it lands where they stand thickest: the one in view with the most others round it */
+  { const L = EN.filter(e => { if (!e.alive || !inView(e.x, e.z, 1)) return false; const d = Math.hypot(e.x - cam.position.x, e.z - cam.position.z); return d > 3.5 && d < 22 }), st = Math.max(1, L.length / 40 | 0); for (let i = 0; i < L.length; i += st) { const a = L[i]; let n = a.type === 'boss' ? 4 : 0; for (const b of L) if (Math.hypot(a.x - b.x, a.z - b.z) < 3.5) n++; if (n > bn) { bn = n; tx = a.x; tz = a.z } } }
+  { const dx = tx - cam.position.x, dz = tz - cam.position.z, q = Math.hypot(dx, dz) || 1; _dir.set(dx / q, 0, dz / q) } P.frags--; hudAmmo(); snd('pin', { vol: 0.7 }); snd('swish', { vol: 0.6, delay: 0.1 });
   const m = PK.frag ? PK.frag.clone(true) : new THREE.Mesh(new THREE.SphereGeometry(0.08), new THREE.MeshStandardMaterial({ color: 0x334033 })); S.add(m);
   NADES.push({ m, ax: cam.position.x + _dir.x * 0.6, ay: EYE - 0.25, az: cam.position.z + _dir.z * 0.6, tx, tz, t: 0, T: 0.6 });
 }
@@ -541,7 +551,9 @@ let autoT = 0;
 function autoNade(dt) { if ((autoT -= dt) > 0 || P.frags <= 0 || P.dead || NADES.length || G.bot) return; autoT = 0.25;
   let n = 0; for (const e of EN) if (e.alive && e.state !== 'rise' && e.type !== 'boss' && Math.hypot(e.x - VIEW.x, e.z - VIEW.z) < 6 && inView(e.x, e.z, 1)) n++;
   /* 0.15.0 only against a horde, or on your last life: in a normal fight it took the group away from you */
-  const hb = G.phase === 'stop' && G.stopNode && G.stopNode.stop.beats[G.beat]; if ((hb && hb.horde && n >= 4) || (P.hp <= 1 && n >= 3)) { throwNade(); banner('Grenade', ''); autoT = 12 } }
+  const hb = G.phase === 'stop' && G.stopNode && G.stopNode.stop.beats[G.beat]; if ((hb && hb.horde && n >= 4) || (P.hp <= 1 && n >= 3)) {
+    /* 0.25.0 a mouse or a light gun throws its own; a finger or a controller can't leave the screen, so theirs still go off by themselves */
+    if (TOUCH || PADS.on) { throwNade(); banner('Grenade', ''); autoT = 12 } else if (!G.nadeHint) { G.nadeHint = true; banner('Grenade', 'Shoot Above The Screen') } } }
 function stepNades(dt) { autoNade(dt); for (let i = NADES.length - 1; i >= 0; i--) { const n = NADES[i]; n.t += dt; const k = Math.min(1, n.t / n.T);
   n.m.position.set(n.ax + (n.tx - n.ax) * k, n.ay * (1 - k) + Math.sin(k * Math.PI) * 1.2, n.az + (n.tz - n.az) * k); n.m.rotation.x += dt * 12;
   if (k >= 1) { S.remove(n.m); NADES.splice(i, 1); clearScreen(n.tx, n.tz) } } }
@@ -927,7 +939,7 @@ const lst = (h, l) => `<h4>${h}</h4><ul>${l.map(x => `<li>${x}</li>`).join('')}<
 $('chgB').innerHTML = CHANGES.map(c => lst(c[0], c.slice(1))).join('');
 $('credB').innerHTML = CREDITS.map(c => lst(c[0], [c[1]])).join('') + '<p style="margin-top:1.4em">Sketchfab models by the named artists are used under CC BY 4.0 (creativecommons.org/licenses/by/4.0), resized and retextured for the game.</p>';
 $('pz').onclick = () => { if (G.state === 'play' && !G.paused) pause() };
-if (TOUCH) { $('bCont').textContent = 'Tap To Continue'; $('hRel').textContent = 'Tap the edge of the screen, or just run dry.'; $('hAim').textContent = 'Tap to shoot. One tap, one shot.'; $('rlH').textContent = 'Tap The Edge Of The Screen' }
+if (TOUCH) { $('bCont').textContent = 'Tap To Continue'; $('hRel').textContent = 'Tap the edge of the screen, or just run dry.'; $('hNad').textContent = 'Tap the grenade. They also go off on their own when you are swamped.'; $('hAim').textContent = 'Tap to shoot. One tap, one shot.'; $('rlH').textContent = 'Tap The Edge Of The Screen' }
 $('ver').textContent = 'v' + VERSION; applySet();
 
 // ---------- boot ----------
@@ -946,7 +958,7 @@ $('ver').textContent = 'v' + VERSION; applySet();
   R.shadowMap.autoUpdate = false;  // the moon's shadows redraw every other frame (half the shadow cost; nothing moves far in 33 ms)
   makePlayer(); W.P = P; W.EN = EN; P.c.root.visible = false; buildVM();
   warmPools({ worker: 33, officer: 33, cop: 9, runner: 34, boss: 1 });  /* 0.9.2: +22 each for horde zombies swapped to full rigs up close */
-  dropGun(0, -60); explosion(0, -60, 0.1, { loud: false });
+  dropGun(0, -60, 'shotgun'); dropGun(4, -60, 'hmg'); explosion(0, -60, 0.1, { loud: false });
   for (const v of Object.values(VMG)) v.g.visible = true; vmFlash.visible = true;
   cam.position.set(2.8, EYE, 30); cam.lookAt(0, 1.4, 0); cam.updateMatrixWorld();
   warmGuns(); warmWrecks(); warmGore(); await Promise.all([buildShaders(cam), warmHud()]);  /* 0.15.1 every shader builds side by side while the page stays alive */
@@ -962,5 +974,5 @@ $('ver').textContent = 'v' + VERSION; applySet();
 
 // ---------- test hook ----------
 setHeadQuery(() => G.lastHS);
-window.__da = { stopAt, unseen: (x, z) => unseen(x, z), entrance: b => entrance(b), HSTAT, G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, bodyHit, headBone, tick: (dt, d = true) => tick(dt, d), draw, fire, DIFF, SET, weakPos, hitBones, popFlash, spawn, setGun, giveHeavy, throwNade, startReload,
+window.__da = { stopAt, dropGun, unseen: (x, z) => unseen(x, z), entrance: b => entrance(b), HSTAT, G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, bodyHit, headBone, tick: (dt, d = true) => tick(dt, d), draw, fire, DIFF, SET, weakPos, hitBones, popFlash, spawn, setGun, giveHeavy, throwNade, startReload,
   manual(on) { G.manual = on }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight } };
