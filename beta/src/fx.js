@@ -159,7 +159,8 @@ export function initFX() {
   FX.puff = sheet('assets/fx/puff.png', 3, 3, false, TOUCH ? 160 : 260);
   FX.flashS = sheet('assets/fx/flash.png', 3, 3, true, 60);
   FX.glow = new Sheet(glowTex, 1, 1, true, 200);
-  FX.impact = new Sheet(impactTex(), 2, 2, true, 32); FX.impact.mesh.material.depthTest = false; FX.impact.mesh.renderOrder = 4;   /* 0.14.0: Steel Badge's arcade hit spark, over the body it strikes, under the held gun */
+  FX.arm = new Sheet(armTex(), 2, 2, false, 6); FX.arm.mesh.material.depthTest = false; FX.arm.mesh.renderOrder = 4; FX.needles = new Needles(2, TOUCH ? 8 : 12);  /* 0.23.0 rounds on the boss (Steel Badge's armour hit) */
+  FX.impact = new Sheet(impactTex(), 2, 2, false, 32); FX.impact.mesh.material.depthTest = false; FX.impact.mesh.renderOrder = 4;   /* 0.14.0: Steel Badge's arcade hit spark, over the body it strikes, under the held gun */
   FX.lines = new Lines(TOUCH ? 160 : 260);
   FX.lasers = new Lines(24);
   FX.scorch = new Decals(fxTex('assets/fx2/scorch_01.webp'), 40, 0x0b0a09, 0.92);
@@ -171,37 +172,76 @@ export function initFX() {
   FX.blobs = new Blobs(TOUCH ? 280 : 420);  // 0.29.0: room for the horde (was 64)
 }
 export function stepFX(dt) {
-  for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'impact']) FX[k].step(dt);
+  FX.needles.step(dt); for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'impact', 'arm']) FX[k].step(dt);
   FX.lines.step(dt); FX.lasers.step(dt); FX.chunks.step(dt); stepWaves(dt);
   for (const l of LIGHTS) { const u = l.userData; if (l.intensity > 0) { u.t += dt; const k = Math.max(0, 1 - u.t / u.d); l.intensity = u.i0 * k * k; if (k <= 0) l.intensity = 0 } }
   { const u = MZ.userData; u.hot -= dt; u.lvl = u.hot > 0 ? Math.min(1, u.lvl + dt * 40) : Math.max(0, u.lvl - dt / 0.08); MZ.intensity = u.lvl * MZ_CAP * (0.88 + Math.random() * 0.12) }
 }
 export const beginFX = () => FX.rings.clear();
-export function clearFX() { for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'impact', 'lines', 'lasers', 'chunks', 'scorch', 'blood', 'splat', 'pool', 'ichor']) FX[k].clear() }
+export function clearFX() { for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'impact', 'arm', 'needles', 'lines', 'lasers', 'chunks', 'scorch', 'blood', 'splat', 'pool', 'ichor']) FX[k].clear() }
 
-/* 0.14.0 (from Steel Badge 0.7.0): the arcade hit spark. A 2x2 sheet of jagged starbursts: a white-hot core, long uneven yellow spikes and short
-   orange ones between them, like the hit sparks of 90s light-gun cabinets. Drawn once into a canvas. */
+/* 0.14.0 (from Steel Badge, redrawn in 0.23.0 to match its 0.8.7): the arcade hit star, a hard white star that melts through yellow to uneven orange points,
+   about half as wide as a man is tall. Painted solid, not added as light. 2x2 variants */
 function impactTex() { const N = 256, C = 512, c = document.createElement('canvas'); c.width = c.height = C; const g = c.getContext('2d');
-  let sd = 7; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  const spikes = (h, k, n, L0, L1, w, col) => { g.fillStyle = col; const a0 = R() * 6.28;
-    for (let i = 0; i < n; i++) { const a = a0 + i * 6.2832 / n + (R() - 0.5) * 0.35, L = h * (L0 + (L1 - L0) * R()), ww = w * (0.7 + R() * 0.6);
-      g.beginPath(); g.moveTo(k[0] + Math.cos(a - ww) * h * 0.1, k[1] + Math.sin(a - ww) * h * 0.1); g.lineTo(k[0] + Math.cos(a) * L, k[1] + Math.sin(a) * L); g.lineTo(k[0] + Math.cos(a + ww) * h * 0.1, k[1] + Math.sin(a + ww) * h * 0.1); g.closePath(); g.fill() } };
-  for (let v = 0; v < 4; v++) { const h = N / 2, k = [(v % 2) * N + h, ((v / 2) | 0) * N + h];
-    const r = g.createRadialGradient(k[0], k[1], 0, k[0], k[1], h * 0.62); r.addColorStop(0, 'rgba(255,170,60,0.55)'); r.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = r; g.beginPath(); g.arc(k[0], k[1], h * 0.62, 0, 6.29); g.fill();
-    spikes(h, k, 9 + v, 0.45, 0.7, 0.2, 'rgba(255,110,30,0.9)');
-    spikes(h, k, 6 + (v & 1), 0.62, 0.97, 0.13, 'rgba(255,215,80,1)');
-    spikes(h, k, 6 + (v & 1), 0.3, 0.5, 0.11, 'rgba(255,250,215,1)');
-    const w = g.createRadialGradient(k[0], k[1], 0, k[0], k[1], h * 0.26); w.addColorStop(0, 'rgba(255,255,255,1)'); w.addColorStop(0.55, 'rgba(255,245,200,0.95)'); w.addColorStop(1, 'rgba(255,200,90,0)'); g.fillStyle = w; g.beginPath(); g.arc(k[0], k[1], h * 0.26, 0, 6.29); g.fill() }
+  let sd = 11; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let v = 0; v < 4; v++) { const h = N / 2 - 3, x = (v % 2) * N + N / 2, y = ((v / 2) | 0) * N + N / 2, rad = (r, st) => { const q = g.createRadialGradient(x, y, 0, x, y, h * r); for (const [k, col] of st) q.addColorStop(k, col); return q };
+    const star = (n, r0, L0, L1, fill) => { const a0 = R() * 6.28; g.fillStyle = fill; g.beginPath(); for (let i = 0; i < n; i++) { const a = a0 + (i + (R() - 0.5) * 0.5) * 6.2832 / n, L = h * (L0 + (L1 - L0) * R() ** 1.4), b = a0 + (i + 0.5) * 6.2832 / n;
+      g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.lineTo(x + Math.cos(b) * h * r0, y + Math.sin(b) * h * r0) } g.closePath(); g.fill() };
+    star(17 + v, 0.4, 0.62, 1, rad(1, [[0, '#ffd23a'], [0.5, '#ffc428'], [0.75, 'rgba(255,170,34,0.95)'], [1, 'rgba(255,140,24,0.7)']]));
+    star(15 + v, 0.4, 0.5, 0.86, rad(0.86, [[0, '#fffbe0'], [0.5, '#fff08a'], [0.8, '#ffd83c'], [1, 'rgba(255,190,40,0.8)']]));
+    g.fillStyle = rad(0.6, [[0, '#ffffff'], [0.38, '#ffffff'], [0.65, 'rgba(255,248,180,0.8)'], [1, 'rgba(255,230,90,0)']]); g.beginPath(); g.arc(x, y, h * 0.6, 0, 6.29); g.fill() }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t }
-/* the hit itself, sized from its distance so it reads the same anywhere on screen; k makes it smaller in a crowd */
+/* the hit: full size at once (the hit-stop holds it two frames), then it snaps shut in three; long white-hot sparks shoot out and fall
+   (Crisis Zone), with a few red flecks. No smoke and no halo: those made it read as an explosion. */
 export function impactHit(x, y, z, dist, head = false, dx = 0, dz = 0, k = 1) {
-  const s = Math.max(0.3, dist * (head ? 0.18 : 0.16)) * k;
-  FX.impact.add({ x, y, z, life: 0.11, s0: s * 0.55, s1: s * 1.15, c: [1, 1, 1], a0: 1, a1: 0, f0: (Math.random() * 4) | 0, vr: rnd(-3, 3) });
-  FX.impact.add({ x, y, z, life: 0.06, s0: s * 0.35, s1: s * 0.5, c: [1, 1, 1], a0: 1, a1: 0.4, f0: (Math.random() * 4) | 0 });
-  FX.glow.add({ x, y, z, life: 0.14, s0: s * 1.1, s1: s * 1.5, c: [1, 0.6, 0.25], a0: 0.2, a1: 0 });
-  sparks(x, y, z, head ? 6 : 4, [1, 0.85, 0.45], 8);
-  for (let i = 0; i < (head ? 4 : 3); i++) FX.puff.add({ x, y, z, vx: -dx * rnd(0.5, 2) + rnd(-0.8, 0.8), vy: rnd(0.2, 1.5), vz: -dz * rnd(0.5, 2) + rnd(-0.8, 0.8), life: rnd(0.22, 0.4), s0: s * 0.25, s1: s * 0.6, c: [0.5, 0.05, 0.04], a0: 0.85, a1: 0, grav: 4, drag: 3 });
+  const s = Math.min(1.6, Math.max(1.0, dist * 0.15)) * (head ? 1.12 : 1) * k, r = rnd(0, 6.28), f0 = (Math.random() * 4) | 0;
+  FX.impact.add({ x, y, z, life: 0.06, s0: s, s1: s * 0.4, a0: 1, a1: 1, r, f0, vr: 6 });
+  const fleck = (n, col, sp, life, w, len, up) => { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), u = rnd(0.5, 1) * sp; FX.lines.add({ p: [x - dx * 0.2, y, z - dz * 0.2], v: [Math.cos(a) * u - dx * u * 0.4, rnd(-1, up) * sp * 0.8, Math.sin(a) * u - dz * u * 0.4], len: len * rnd(0.6, 1), grav: 14, life: rnd(0.6, 1) * life, w, c: col }) } };
+  fleck(head ? 12 : 8, [1, 0.1, 0.06], 4.6, 0.32, 0.03, 0.1, 1.2); fleck(head ? 11 : 9, [1, 0.95, 0.78], 8.5, 0.2, 0.024, 0.62, 0.7);
 }
+
+/* 0.8.8: rounds on armour (SWAT and the boss), measured frame by frame from Crisis Zone (PS2): a soft white ball in an orange glow, and long tapered
+   white needles that start at full length, stay fixed to the hit and are redrawn about 50 times a second, so they crackle. Each round adds heat: the ball
+   and the needles grow while the rounds keep coming, then thin out in about 170 ms. */
+function armTex() { const N = 256, c = document.createElement('canvas'); c.width = c.height = N * 2; const g = c.getContext('2d');
+  let sd = 29; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const blob = (x, y, r, st) => { const q = g.createRadialGradient(x, y, 0, x, y, r); for (const [k, col] of st) q.addColorStop(k, col); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2) };
+  for (let v = 0; v < 4; v++) { const x = (v % 2) * N + N / 2, y = ((v / 2) | 0) * N + N / 2, h = N / 2 - 3, ring = (n, d, r, st) => { for (let i = 0; i < n; i++) { const a = R() * 6.28, u = h * d * (0.6 + R() * 0.4); blob(x + Math.cos(a) * u, y + Math.sin(a) * u, h * r, st) } };
+    blob(x, y, h, [[0, 'rgba(255,170,70,0.7)'], [0.5, 'rgba(255,150,54,0.38)'], [1, 'rgba(255,130,40,0)']]);
+    ring(9, 0.46, 0.42, [[0, 'rgba(255,190,90,0.6)'], [1, 'rgba(255,160,60,0)']]);
+    ring(8, 0.34, 0.42, [[0, 'rgba(255,232,150,0.95)'], [0.5, 'rgba(255,222,130,0.6)'], [1, 'rgba(255,200,90,0)']]);
+    ring(7, 0.24, 0.4, [[0, '#ffffff'], [0.55, 'rgba(255,253,236,0.95)'], [1, 'rgba(255,240,180,0)']]);
+    blob(x, y, h * 0.52, [[0, '#ffffff'], [0.6, '#ffffff'], [1, 'rgba(255,250,220,0)']]) }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace;   /* the shader writes straight to the screen: decoded, the orange went red */
+  return t }
+class Needles {
+  constructor(slots, per) { const n = slots * per * 3, g = new THREE.BufferGeometry(), A = k => new THREE.BufferAttribute(new Float32Array(n * k), k).setUsage(THREE.DynamicDrawUsage);
+    this.p = A(3); this.q = A(3); g.setAttribute('position', this.p); g.setAttribute('q', this.q); g.setDrawRange(0, 0); this.g = g; this.per = per;
+    this.H = Array.from({ length: slots }, () => ({ key: null, t: 9, heat: 0, tick: 0, N: [] }));
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
+      vertexShader: 'attribute vec3 q;varying vec3 vQ;void main(){vQ=q;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.0);}',
+      fragmentShader: 'varying vec3 vQ;void main(){float e=1.0-abs(vQ.x)/max(1.0-vQ.y,0.001);float a=smoothstep(0.0,0.35,e)*(1.0-0.45*vQ.y)*vQ.z;gl_FragColor=vec4(mix(vec3(1.0,0.78,0.36),vec3(1.0),smoothstep(0.05,0.5,e)),a);}' }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; S.add(this.mesh) }
+  hit(key, x, y, z, s, head) { let h = this.H.find(o => o.key === key && o.t < 1.2); if (!h) { h = this.H.reduce((a, b) => a.t > b.t ? a : b); this.drop(h); h.key = key; h.heat = 0; h.N.length = 0 }
+    h.heat = Math.min(1, h.heat + 0.24); h.x = x; h.y = y; h.z = z; h.s = s * (head ? 1.1 : 1); h.t = 0; h.tick = 0; h.fresh = true; return h.heat }
+  drop(h) { if (h.b) { h.b.life = 0; h.b = null } }
+  needle(h) { return { a: rnd(0, 6.2832), L: rnd(0.45, 1) ** 1.3, w: rnd(0.035, 0.085), n: 2 + ((Math.random() * 3) | 0) } }
+  step(dt) { let n = 0; const e = cam.matrixWorld.elements, P = this.p.array, Q = this.q.array, LIFE = 0.17;
+    const put = (x, y, z, a, b, c) => { P[n * 3] = x; P[n * 3 + 1] = y; P[n * 3 + 2] = z; Q[n * 3] = a; Q[n * 3 + 1] = b; Q[n * 3 + 2] = c; n++ };
+    for (const h of this.H) { if (h.t > 2) continue; if (h.fresh) h.fresh = false; else h.t += dt; h.heat *= Math.exp(-dt / 0.55); const k = h.t / LIFE; if (k >= 1) { this.drop(h); h.N.length = 0; continue }
+      const f = k < 0.3 ? 1 : 1 - (k - 0.3) / 0.7, size = h.s * (0.62 + 0.75 * h.heat);   /* one round: about a third of his height with the glow; rapid fire: twice that */
+      h.tick -= dt; const redraw = h.tick <= 0; if (redraw) h.tick = 0.02;
+      if (redraw) { const want = Math.round((5 + 6 * h.heat) * (0.35 + 0.65 * f)); h.N = h.N.filter(o => --o.n > 0); while (h.N.length > want) h.N.pop(); while (h.N.length < Math.min(want, this.per)) h.N.push(this.needle(h)) }
+      if (!h.b || h.b.t >= h.b.life) h.b = FX.arm.add({ x: h.x, y: h.y, z: h.z, life: 99, s0: 1, f0: 0, f1: 0 });
+      const b = h.b; b.t = 0; b.x = h.x; b.y = h.y; b.z = h.z; b.s0 = b.s1 = size * (0.55 + 0.45 * f); b.a0 = b.a1 = Math.min(1, f * 1.5); if (redraw) { b.r = rnd(0, 6.28); b.f0 = b.f1 = (Math.random() * 4) | 0 }
+      for (const o of h.N) { const c = Math.cos(o.a), s = Math.sin(o.a), r0 = size * 0.12, L = r0 + h.s * o.L * (1.05 + 0.5 * h.heat), w = o.w * h.s * (0.8 + 0.5 * h.heat) * (0.3 + 0.7 * f) * 0.5;
+        const dx = e[0] * c + e[4] * s, dy = e[1] * c + e[5] * s, dz = e[2] * c + e[6] * s, ox = e[4] * c - e[0] * s, oy = e[5] * c - e[1] * s, oz = e[6] * c - e[2] * s;
+        put(h.x + dx * r0 - ox * w, h.y + dy * r0 - oy * w, h.z + dz * r0 - oz * w, -1, 0, 1); put(h.x + dx * r0 + ox * w, h.y + dy * r0 + oy * w, h.z + dz * r0 + oz * w, 1, 0, 1); put(h.x + dx * L, h.y + dy * L, h.z + dz * L, 0, 1, 1) } }
+    this.g.setDrawRange(0, n); if (n) this.p.needsUpdate = this.q.needsUpdate = true }
+  clear() { for (const h of this.H) { h.b = null; h.key = null; h.t = 9; h.heat = 0; h.N.length = 0 } this.g.setDrawRange(0, 0) }
+}
+/* returns the heat (0 to 1), for the light on his body */
+export function armourHit(key, x, y, z, dist, head = false) { return FX.needles.hit(key, x, y, z, Math.min(1.6, Math.max(1, dist * 0.15)), head) }
 
 // ---------- recipes ----------
 const WHITE = [1, 1, 1];

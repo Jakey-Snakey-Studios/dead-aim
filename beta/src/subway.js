@@ -49,7 +49,7 @@ export async function buildSubway() {
     const seen = new Set();
     gl.scene.traverse(m => { if (!m.isMesh) return; m.receiveShadow = true; m.castShadow = false;
       for (const mt of [].concat(m.material)) { if (seen.has(mt)) continue; seen.add(mt); const n = mt.name || '';
-        if (/^tile/.test(n)) grime(mt, { key: 's_tile', dirt: 0.55 });
+        if (/^tile/.test(n)) { mt.roughnessMap = null; mt.roughness = 0.82; mt.metalness = 0; grime(mt, { key: 's_tile', dirt: 0.55 }) }  /* 0.23.0 your own torch came back off the glazed wall as a ball of light with no lamp */
         else if (/^pfloor|^cfloor/.test(n)) grime(mt, { key: 's_floor', dirt: 0.5, wet: true });
         else if (/^ceil|^tunnel/.test(n)) grime(mt, { key: 's_ceil', dirt: 0.65 });
         else if (/^gravel|^sleeper/.test(n)) grime(mt, { key: 's_track', dirt: 0.4 });
@@ -65,7 +65,7 @@ export async function buildSubway() {
   unifyWorld(out); bake(out); out.visible = false; S.add(out);
   if (tr) buildTrain(tr, tj, out);
   /* underground: no sky, cold fluorescent pools that reach a little further than the diner's bulbs, and black tunnels */
-  regLevel('subway', out, st, { hemi: 0.22, moon: 0.12, fog: 0x05070a, lamp: { I: 15, R: 9.5, col: [0.86, 0.94, 1.0], fill: 0.36 } });
+  regLevel('subway', out, st, { hemi: 0.22, moon: 0.12, spec: 0.4, fog: 0x05070a, lamp: { I: 15, R: 9.5, col: [0.86, 0.94, 1.0], fill: 0.36 } });
   return out;
 }
 

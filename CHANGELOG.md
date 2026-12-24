@@ -1,5 +1,20 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.23.0 (Dec 23, 2026) Round The Bus (Test Page, Working Name)
+Jacob: "the boss died in 2 seconds, maybe we remove the minigun", "replace the postal model with one like we use in steel badge", "we also made changes to the steel badge impacts, lets add that here", and "there is something off about how we are making our stages. I can't put my finger on it".
+- **What was off.** Every fight was seen by one camera: same height, same tilt, same lens, standing still. The first street was a 96 m open crossroads built for a top-down game, average brightness 42 of 255 with 45% of the screen near black (the station is about 90, a Virtua Cop 2 frame 85).
+- **Shots.** Every beat in all three levels now has its own shot: eye height, tilt, lens, a slow push in, and a coloured light behind the dead (levels.js cam and back).
+- **Level 1 is a new set** (src/hollis.js): a city bus across the street, the garage, the yard, a tight alley, the checkpoint that did not hold, and side streets that pour from both corners. Lamps on the light map can have their own colour. The old street stays as Horde Night's ground.
+- **Set ways in** ("zombies spawn everywhere"). The game used to pick random hidden spots around you for each zombie. Every story fight now names its doorways, windows, corners, fence tops or track edge; they come in groups of 2 to 4, one way at a time, with a moan from that side first, and nobody gets up out of the road in the middle of a fight.
+- **Minigun gone.** Its crates hold the .50 cal or the shotgun.
+- **The Marauder.** 4,600 health (was 2,800). The .50 cal killed him as fast as the minigun did, and one grenade took a fifth of him: heavy guns and grenades now do far less to him, no hit can skip one of his three phases, and he shrugs off most damage while he roars.
+- **Impacts.** Steel Badge's hit star, white-hot sparks and red flecks, the light a hit throws on the body, and its needle burst on the boss.
+- **Post van.** Steel Badge's Sprinter.
+- **Light.** The diner's back alley, the yards and Horde Night's crossroads are brighter, with two more wall lamps in the alley. The station's glazed tiles no longer throw your torch back as a ball of light.
+- **Horde Night** is seen from higher up through a longer lens, so the crowd fills the picture.
+- **Checked** (RTX 4060, 1080p, whole levels, step + draw + GPU finish): Level 1 6.3 ms median / 9.1 ms 90th percentile, the diner 4.7 / 6.0, the station 6.1 / 8.2. Phone tier peaks at 206 MB of graphics memory. The Marauder lasts 35 to 46 s against a steady hand with the .50 cal, 20 s against a perfect one.
+- **Screen.** Kill points no longer pop up over the action, "Headshot" shows at most every 0.7 s, and a stop's name sits low and small.
+
 ## 0.22.0 (Dec 23, 2026) Meltdown (Test Page, Working Name)
 Jacob: "speed next", and the notes on Review 4.
 - **Speed.** Still pieces that share a surface are joined into shared draws; anything shot, moved or burnt steps out of the join and back. 1080p on the RTX 4060, measured with nothing else on the card: Hollis Street 8.6 ms at the first stop and 9.2 ms median over a whole run (90th percentile 12.9), the diner 6.3 ms, the station 5.2 ms. The first stop was about 15.6 ms before, but another game's test may have shared the card for that older figure.

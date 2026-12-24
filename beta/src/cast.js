@@ -37,6 +37,10 @@ vec2 m=vec2(vFl.x*1.15,vFl.y-.80);float jaw=smoothstep(.095,.02,length(m))*step(
 float run=(1.-smoothstep(.03,.17+.1*n1,abs(vFl.x)))*smoothstep(.22,.5,vFl.y)*(1.-smoothstep(.74,.82,vFl.y))*step(.0,vFl.z);
 float b=max(max(jaw*.95,run*.8),max(hn*.85,smoothstep(.6,.8,bn(vFl*4.5+3.))*.62));
 b=smoothstep(.56,.74,b*(.4+.8*n2*(.55+.9*n1)));wetB=b*.8;c=mix(c,vec3(.135,.012,.008)*(.55+.9*n2),b*.9);}`;
+/* 0.23.0 (Steel Badge) the flash of a hit lights the body round it: x, y, z, strength */
+export const HITLIGHT = { value: new THREE.Vector4(0, 0, 0, 0) };
+/* 0.23.0 the light behind them, set for each fight: a lit edge that lifts a body off a dark background. dir: from the body toward the light (world) */
+export const BACK = { dir: { value: new THREE.Vector3(0, 0.4, -1) }, col: { value: new THREE.Color(0, 0, 0) } };
 function look(root, rim, boost, hi = false, skin = false, flesh = false) {
   const rc = new THREE.Color(...rim), seen = new Set(); // 0.25.0: neutral and faint (see RIM in actors.js)
   root.traverse(o => { if (!o.isMesh || !o.material || seen.has(o.material)) return; const m = o.material; seen.add(m); if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox, bs = new THREE.Vector4((bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2, 2 / Math.max(0.01, bb.max.y - bb.min.y));
@@ -45,16 +49,16 @@ function look(root, rim, boost, hi = false, skin = false, flesh = false) {
     if (m.roughness !== undefined && !hi) { m.roughnessMap = null; m.metalnessMap = null; m.metalness = 0; m.roughness = skin ? 0.6 : 0.84 }
     if (hi) { m.metalnessMap = null; m.metalness = 0; m.roughnessMap = null; m.roughness = 0.74; if (m.normalMap) m.normalScale.setScalar(1.25) } else m.normalMap = null;  /* 0.16.0 PC: the street zombies keep their surface detail */
     m.transparent = false; m.depthWrite = true; m.side = THREE.FrontSide;
-    m.onBeforeCompile = sh => { sh.uniforms.rimC = { value: rc }; sh.uniforms.gradeC = { value: GRADE };
+    m.onBeforeCompile = sh => { sh.uniforms.rimC = { value: rc }; sh.uniforms.gradeC = { value: GRADE }; sh.uniforms.uHit = HITLIGHT; sh.uniforms.uBkD = BACK.dir; sh.uniforms.uBkC = BACK.col;
       if (flesh) { sh.uniforms.uBs = { value: bs }; sh.vertexShader = sh.vertexShader.replace('void main() {', 'uniform vec4 uBs;varying vec3 vFl;\nvoid main() {\nvFl=(position-uBs.xyz)*uBs.w;') }
-      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 rimC;uniform vec3 gradeC;float wetB;' + (flesh ? 'varying vec3 vFl;' + BLOOD : '') + '\nvoid main() {')
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 rimC;uniform vec3 gradeC;uniform vec4 uHit;uniform vec3 uBkD,uBkC;float wetB;' + (flesh ? 'varying vec3 vFl;' + BLOOD : '') + '\nvoid main() {')
         .replace('#include <map_fragment>', '#include <map_fragment>\nwetB=0.;{float gl=dot(diffuseColor.rgb,vec3(0.299,0.587,0.114));diffuseColor.rgb=max(vec3(0.),mix(vec3(gl),diffuseColor.rgb,1.2));' + (skin ? 'diffuseColor.rgb*=mix(1.,.72,smoothstep(.12,.45,gl));' : '') + (flesh ? 'fleshen(diffuseColor.rgb,gl);' : '') + '}')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.34,wetB);')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rf=1.0-abs(dot(normalize(vViewPosition),normal));totalEmissiveRadiance+=rimC*rf*rf*rf*rf*0.07;}')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rf=1.0-abs(dot(normalize(vViewPosition),normal));totalEmissiveRadiance+=rimC*rf*rf*rf*rf*0.16;}')
         /* 0.20.0 out past the torch a body is a dark shape; its face comes up as it reaches the light */
-        .replace('#include <opaque_fragment>', 'outgoingLight*=1.-.72*smoothstep(11.,25.,length(vViewPosition));\n#include <opaque_fragment>') };
+        .replace('#include <opaque_fragment>', 'outgoingLight*=1.-.4*smoothstep(14.,30.,length(vViewPosition));{float be=1.-max(dot(normalize(vViewPosition),normal),0.),bl=smoothstep(-.15,.75,dot(normal,normalize((viewMatrix*vec4(uBkD,0.)).xyz)));outgoingLight+=uBkC*be*be*bl*(.12+diffuseColor.rgb*1.6);}if(uHit.w>0.){vec3 hd=(viewMatrix*vec4(uHit.xyz,1.)).xyz+vViewPosition;outgoingLight+=(outgoingLight+.02)*vec3(1.7,1.15,.45)*uHit.w*exp(-4.5*dot(hd,hd));}\n#include <opaque_fragment>') };
     Object.assign(m.defines ||= {}, { NO_RELIEF: 1, CAST: 1 });  /* 0.21.0 the relief worked out from the picture turned cloth into brushed steel */
-    m.customProgramCacheKey = () => 'cast7' + (flesh ? 'f' : '') + (hi ? 'h' : '') + (skin ? 's' : ''); m.needsUpdate = true });
+    m.customProgramCacheKey = () => 'cast9' + (flesh ? 'f' : '') + (hi ? 'h' : '') + (skin ? 's' : ''); m.needsUpdate = true });
 }
 // load a model, measure it in its first pose and remember the scale for height h
 // which local axis of a bone's parent points up in the world (0 x, 1 y, 2 z)

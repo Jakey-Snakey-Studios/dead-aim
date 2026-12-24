@@ -450,7 +450,9 @@ export function react(e, dx, dz, w) { const c = e.c, zn = e.zn; if (e.cl) return
   const L = /arm|fore/.test(zn) ? ['stag' + SIDE(zn)] : REACT[/leg|thigh/.test(zn) ? 'leg' : zn] || REACT.chest; let k = L[Math.random() * L.length | 0]; if (k === e.lr && zn === 'chest') k = Math.random() < 0.5 ? 'stagL' : 'stagR'; e.lr = k; if (!c.acts[k]) return;
   play(c, k, { once: true, fade: 0.05, ts: k === 'stumble' ? 2.2 : 1.7 }); const d = w === 'shotgun' || w === 'hmg' ? 0.85 : 0.68; e.hold = e.flinch = d; e.vx = dx * 2.6; e.vz = dz * 2.6; if (e.state !== 'move') e.state = 'move'; e.cool = Math.max(e.cool, 0.9) }
 export function damage(e, dmg, dx, dz, kb = 1, blast = false) {
-  if (!e.alive) return; e.hp -= dmg; const y = e.fly ? e.fly : e.type === 'boss' ? 2 : 1.1;
+  if (!e.alive) return;
+  /* 0.23.0 (Jacob: "the boss died in 2 seconds"): every part of his fight gets played. Nothing takes him past the next change of phase until he has roared, and he shrugs off most of what lands while he roars */
+  if (e.type === 'boss') { if (e.state === 'roar') dmg *= 0.15; const stop = e.phase < 2 ? e.max * (0.66 - e.phase * 0.33) - 1 : 0; if (e.hp - dmg < stop && e.phase < 2) dmg = Math.max(0, e.hp - stop) } e.hp -= dmg; const y = e.fly ? e.fly : e.type === 'boss' ? 2 : 1.1;
   if (blast) hitFX(e.x, y, e.z, dx, dz, e.D.alien, true); else if (Math.random() < 0.35) (e.D.alien ? FX.ichor : FX.blood).add(e.x + dx * rnd(0.6, 1.6), e.z + dz * rnd(0.6, 1.6), rnd(0.6, 1.1));  /* 0.14.0 a round's own spark is thrown where it lands (game.js scan) */
   /* 0.8.0 every hit reads: a jolt back through the whole body (Dead Man's Hand flinch), plus a short stagger */
   if (e.type !== 'boss') { e.jolt = Math.min(0.9, (e.jolt || 0) + (G_HS() ? 0.55 : 0.35) * Math.min(1.5, kb)); e.flinch = Math.max(e.flinch, 0.12) }

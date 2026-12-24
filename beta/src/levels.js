@@ -5,6 +5,7 @@
 // horde: the set piece; boss: the level's boss.
 // 0.8.1: from: the beat's entrances ([[x, z], ...] or a function), most of its zombies come from there (fromK, 0.75 by default);
 // wait: seconds before the first spawn; train: the train pulls in when the beat starts. A level may add beat(b), step(dt), reset()
+import { buildHollis } from './hollis.js';
 import { buildDiner } from './diner.js';
 import { buildSubway, TRAIN } from './subway.js';
 import { HN, hnCap, hnBeat, hnStep, hnReset } from './hordenight.js';
@@ -12,27 +13,30 @@ import { HN, hnCap, hnBeat, hnStep, hnReset } from './hordenight.js';
 /* 0.22.0 top: another way in for the full bodies of a beat (topK: how many take it). Here, up from the track at the tunnel's mouth, clear of the train */
 const PIT = [[-24.7, 1, 'ledge'], [-23.7, 1, 'ledge'], [-25.1, 1, 'ledge']];
 export const LEVELS = [
-  { id: 'block', name: 'The Block', place: 'Hollis & 9th', time: 'Night', clear: 'Block Cleared',
+  /* 0.23.0 Level 1 is its own set now (hollis.js). Each beat is a shot: cam h eye height, p tilt, f lens, d slow push in; back: the light behind them */
+  { id: 'hollis', name: 'The Block', full: 'Hollis Street', place: 'Hollis & 9th', time: 'Night', clear: 'Block Cleared', build: buildHollis, back: [[0.2, 0.5, -1], [0.5, 0.62, 0.8]],
     route: [
-      { p: [2.8, 37.5] },
-      { p: [2.8, 31], stop: { name: 'Hollis Street', beats: [
-        { look: [-3, 4], waves: [['walker', 6]], d: [11, 22] },
-        { look: [-3, 4], waves: [['walker', 7], ['runner', 3]], d: [10, 22] }] } },
-      { p: [2.8, 19.5], stop: { name: 'The Laundromat', beats: [
-        { look: [12, 14], waves: [['walker', 6], ['runner', 2]], d: [9, 20], crate: 'shotgun' },
-        { look: [-14, 10], waves: [['walker', 8], ['runner', 3]], d: [10, 22] }] } },
-      { p: [-1.2, 12] }, { p: [-1.2, 6] },
-      { p: [0, 1.8], stop: { name: 'The Crossroads', beats: [
-        { look: [30, 1.8], waves: [['walker', 8], ['runner', 3]], d: [9, 22] },
-        { look: [-30, 1.8], waves: [['walker', 8], ['runner', 4]], d: [9, 22] },
-        { look: [0, -30], waves: [['walker', 10], ['runner', 5]], d: [9, 22], crate: 'hmg' }] } },
-      { p: [12, 2.8], stop: { name: 'The Diner', beats: [
-        { look: [36, 4], waves: [['walker', 10], ['runner', 6]], d: [10, 22] }] } },
-      { p: [5, 2.8] }, { p: [2.6, -3] },
-      { p: [2.6, -11], stop: { name: 'The Horde', beats: [
-        { look: [2.5, -40], waves: [['horde', 60]], d: [18, 34], horde: true, crate: 'mini' }] } },
-      { p: [2.6, -22], stop: { name: 'The Marauder', beats: [
-        { look: [1, -40], waves: [['walker', 6]], d: [12, 18], boss: true }] } }
+      { p: [1.6, 38] },
+      { p: [1.6, 30], stop: { name: 'Hollis Street', beats: [
+        { look: [-0.6, 14], waves: [['walker', 7], ['runner', 1]], d: [8, 16], from: [[-9.6, 19.7], [-10.6, 19.2], [8.4, 23.6], [9.2, 23.4]], fromK: 0.8, cam: { h: 1.2, p: 0.055, d: 0.7 }, back: [[0, 0.35, -1], [1.5, 0.62, 0.2]] },
+        { look: [-1.6, 14], waves: [['walker', 7], ['runner', 3]], d: [8, 16], from: [[-9.6, 19.7], [-10.6, 19.2], [8.4, 23.6]], fromK: 0.9, top: [[-2.6, 14.5, 'roof', 2.9], [0.3, 14.6, 'roof', 2.9], [2.8, 14.9, 'roof', 2.9]], topK: 0.45, cam: { h: 1.2, p: 0.075, d: 1.2, f: 0.94 }, back: [[0, 0.35, -1], [1.5, 0.62, 0.2]] }] } },
+      { p: [2.4, 23.5] }, { p: [5, 20.2] },
+      { p: [9, 20.2], stop: { name: 'The Garage', beats: [
+        { look: [20.4, 21.3], waves: [['walker', 7], ['runner', 2]], d: [5, 12], from: [[21.8, 18.6], [22.6, 18.9], [21.7, 24], [22.3, 23.6]], fromK: 0.8, crate: 'shotgun', cam: { h: 1.45, p: 0.0, d: 0.6 }, back: [[1, 0.25, 0.05], [0.8, 1.1, 1.4]] },
+        { look: [16.8, 14.6], waves: [['walker', 7], ['runner', 3]], d: [5, 13], from: [[22.4, 14.6], [22.8, 15.4], [14.8, 9.8], [15.2, 9]], fromK: 0.9, cam: { h: 1.3, p: 0.03, d: 0.8, f: 0.92 }, back: [[0.4, 0.3, -1], [0.6, 0.9, 1.4]] }] } },
+      { p: [15.8, 18.9] }, { p: [16.5, 12.4] },
+      { p: [17.6, 7.2], stop: { name: 'The Yard', beats: [
+        { look: [19.2, -0.6], waves: [['walker', 7], ['runner', 3]], d: [4, 11], from: [[15.6, -2.6], [16.2, -3.3], [19.4, -3.9], [19, -4.6]], fromK: 0.9, cam: { h: 2.05, p: -0.05, d: 0.5 }, back: [[0, 0.5, -1], [0.7, 1.05, 1.6]] },
+        { look: [4, 6.7], waves: [['walker', 8], ['runner', 4]], d: [8, 16], from: [[4.6, 10], [4.4, 3.2], [3.4, 10.4], [3.6, 2.6]], fromK: 0.95, crate: 'hmg', cam: { h: 1.25, p: 0.03, d: 1.4, f: 0.86 }, back: [[-1, 0.3, 0.1], [1.7, 0.72, 0.22]] }] } },
+      { p: [14, 6.7] }, { p: [4.4, 6.7] },
+      { p: [0.6, 3.6], stop: { name: 'The Checkpoint', beats: [
+        { look: [-0.4, -14], waves: [['walker', 9], ['runner', 3]], d: [8, 18], from: [[-9, -13.6], [-9.8, -14.6], [9, -18.4], [9.8, -19.6]], fromK: 0.6, cam: { h: 1.5, p: 0.03, d: 0.9 }, back: [[0, 0.3, -1], [0.95, 1.15, 1.4]] },
+        { look: [-0.6, 13], waves: [['walker', 8], ['runner', 4]], d: [6, 12], from: [[-9.2, 9], [-10, 9.6], [9.6, 7.6], [10.4, 7]], fromK: 0.95, cam: { h: 1.15, p: 0.06, d: 0.5 }, back: [[0, 0.3, 1], [1.8, 0.7, 0.2]] }] } },
+      { p: [0.4, -2] },
+      { p: [0.2, -7.6], stop: { name: 'The Horde', beats: [
+        { look: [0, -36], waves: [['horde', 60]], d: [18, 30], horde: true, crate: 'hmg', from: [[-10, -31.6], [-12, -35.2], [-11, -34.6], [10, -31.6], [12, -33], [11, -34.6]], fromK: 1, cam: { h: 2.6, p: -0.07, f: 0.9, d: 0.8 }, back: [[0, 0.4, -1], [1.3, 0.85, 0.6]] }] } },
+      { p: [0, -14.6], stop: { name: 'The Marauder', beats: [
+        { look: [0, -36], waves: [['walker', 6]], d: [10, 16], boss: true, cam: { h: 1.1, p: 0.07 }, back: [[0, 0.4, -1], [1.4, 0.8, 0.5]] }] } }
     ] },
   /* Level 2: in through Rosie's front door, a fight in the dining room, through the kitchen and out the back into the alley.
      Tight rooms: zombies climb in over window sills and the serving hatch, come through the doors, and over the yard fences
@@ -41,21 +45,21 @@ export const LEVELS = [
     route: [
       { p: [3, 33] }, { p: [3, 24.5] },
       { p: [3, 18.6], stop: { name: 'The Dining Room', beats: [
-        { look: [-9, 17], waves: [['walker', 6], ['runner', 1]], d: [5, 13] },
-        { look: [9, 20], waves: [['walker', 6], ['runner', 2]], d: [5, 13] },
-        { look: [-3.5, 9], waves: [['walker', 6], ['runner', 2]], d: [5, 12], crate: 'shotgun' }] } },
+        { cam: { h: 1.3, p: 0.02, d: 0.6 }, back: [[-1, 0.3, 0], [0.6, 0.95, 1.4]], look: [-9, 17], waves: [['walker', 6], ['runner', 1]], d: [5, 13], from: [[-12, 10.2], [-12.8, 9.4], [-11.4, 21.6], [-12, 21.9]] },
+        { cam: { h: 1.3, p: 0.02, d: 0.5 }, back: [[1, 0.3, 0.2], [0.6, 0.95, 1.4]], look: [9, 20], waves: [['walker', 6], ['runner', 2]], d: [5, 13], from: [[11.8, 21.4], [12.6, 22], [12, 12], [12.8, 11.2]] },
+        { cam: { h: 1.55, p: 0.01, d: 0.8, f: 0.92 }, back: [[-0.3, 0.3, -1], [1.3, 0.8, 0.45]], look: [-2.4, 9], waves: [['walker', 6], ['runner', 2]], d: [5, 12], from: [[-0.6, 8.7], [0.2, 8.8], [-7.8, 8.7], [-8.4, 8.6]], crate: 'shotgun' }] } },
       { p: [6, 13] },
       { p: [6, 6.4], stop: { name: 'The Kitchen', beats: [
-        { look: [-10, 5.8], waves: [['walker', 6], ['runner', 2]], d: [6, 14] },
-        { look: [6, -4], waves: [['walker', 7], ['runner', 3]], d: [6, 13] }] } },
+        { cam: { h: 1.75, p: -0.03, d: 0.7 }, back: [[-1, 0.4, 0], [1.5, 0.45, 0.2]], look: [-10, 5.8], waves: [['walker', 6], ['runner', 2]], d: [6, 14], from: [[-11.8, 3.6], [-12.4, 3.8], [-11.8, 8.4], [-12.4, 9]] },
+        { cam: { h: 1.3, p: 0.03, d: 0.6, f: 0.9 }, back: [[0, 0.3, -1], [0.6, 0.95, 1.4]], look: [6, -4], waves: [['walker', 7], ['runner', 3]], d: [6, 13], from: [[2.4, 0.3], [1.6, -0.3], [9.7, 0.3], [10.5, -0.3]] }] } },
       { p: [6, -0.5], stop: { name: 'The Back Door', beats: [
-        { look: [6, -10], waves: [['walker', 6], ['runner', 2]], d: [5, 12], from: [[3.4, -11.6], [5.2, -12.4], [7.2, -11.8], [9.4, -12.2]], fromK: 0.85 },
-        { look: [-24, -0.5], waves: [['walker', 7], ['runner', 3]], d: [8, 18], crate: 'hmg' }] } },
+        { cam: { h: 1.2, p: 0.05, d: 0.5 }, back: [[0, 0.5, -1], [1.3, 0.8, 0.45]], look: [6, -10], waves: [['walker', 6], ['runner', 2]], d: [5, 12], from: [[3.2, -11.6], [4, -12.4], [7.8, -11.8], [8.2, -12.4]], fromK: 0.85 },
+        { cam: { h: 1.45, p: 0.01, d: 1, f: 0.9 }, back: [[-1, 0.3, 0], [1.5, 0.45, 0.2]], look: [-24, -0.5], waves: [['walker', 7], ['runner', 3]], d: [8, 18], from: [[-14.6, 3.7], [-15, 4.5], [-6.2, -5], [-7.2, -5.8]], crate: 'hmg' }] } },
       { p: [-9, -0.5], stop: { name: 'The Fences', beats: [
-        { look: [-9, -10], waves: [['walker', 7], ['runner', 3]], d: [5, 12], from: [[-12.4, -11.8], [-10.4, -12.4], [-8, -11.8], [-5.8, -12.4]], fromK: 0.85 },
-        { look: [-30, -0.5], waves: [['walker', 8], ['runner', 4]], d: [8, 18] }] } },
+        { cam: { h: 2.0, p: -0.05, d: 0.5 }, back: [[0, 0.5, -1], [0.6, 0.95, 1.4]], look: [-9, -10], waves: [['walker', 7], ['runner', 3]], d: [5, 12], from: [[-12.4, -11.8], [-11.6, -12.4], [-6.8, -11.8], [-5.8, -12.4]], fromK: 0.85 },
+        { cam: { h: 1.25, p: 0.03, d: 1, f: 0.88 }, back: [[-1, 0.3, 0], [1.3, 0.8, 0.45]], look: [-30, -0.5], waves: [['walker', 8], ['runner', 4]], d: [8, 18], from: [[-14.8, 3.9], [-15.2, 4.7], [-33.2, -0.9], [-33.8, -0.3]] }] } },
       { p: [-21, -0.5], stop: { name: 'Dead End', beats: [
-        { look: [-40, -0.5], waves: [['horde', 40]], d: [10, 18], horde: true, crate: 'mini', from: [[-37.5, -4.8], [-37, -6.2], [-38.5, -6], [-37.5, -8.5], [-36.5, -10.5], [-38.6, -10.5]], fromK: 1 }] } }
+        { cam: { h: 1.9, p: -0.03, d: 0.6, f: 0.9 }, back: [[-1, 0.4, -0.3], [1.5, 0.45, 0.2]], look: [-40, -0.5], waves: [['horde', 40]], d: [10, 18], horde: true, crate: 'hmg', from: [[-37.5, -4.8], [-37, -6.2], [-38.5, -6], [-37.5, -8.5], [-36.5, -10.5], [-38.6, -10.5]], fromK: 1 }] } }
     ] },
   /* Level 3: down the stairs into the ticket hall, through the turnstiles to the platform, a train pulls in full of them, then west
      along the platform to the service passage. Zombies come down the street stairs, climb the turnstiles and benches, pour out of the
@@ -65,19 +69,19 @@ export const LEVELS = [
     route: [
       { p: [22, 24.2] },
       { p: [22, 19.6], stop: { name: 'The Turnstiles', beats: [
-        { look: [8, 19], waves: [['walker', 6], ['runner', 1]], d: [5, 12], from: [[6.1, 18.2], [6.1, 19], [6.1, 19.8]], fromK: 0.9 },
-        { look: [36, 19], waves: [['walker', 6], ['runner', 2]], d: [5, 12], from: [[37.9, 18.2], [37.9, 19], [37.9, 19.8]], fromK: 0.9 },
-        { look: [21, 6], waves: [['walker', 7], ['runner', 2]], d: [6, 14], crate: 'shotgun' }] } },
+        { cam: { h: 1.15, p: 0.09, d: 0.6 }, back: [[-1, 0.7, 0], [0.6, 0.95, 1.4]], look: [8, 19], waves: [['walker', 6], ['runner', 1]], d: [5, 12], from: [[6.1, 18.2], [6.1, 19], [6.1, 19.8]], fromK: 0.9 },
+        { cam: { h: 1.15, p: 0.09, d: 0.6 }, back: [[1, 0.7, 0], [0.6, 0.95, 1.4]], look: [36, 19], waves: [['walker', 6], ['runner', 2]], d: [5, 12], from: [[37.9, 18.2], [37.9, 19], [37.9, 19.8]], fromK: 0.9 },
+        { cam: { h: 1.7, p: -0.02, d: 0.8, f: 0.92 }, back: [[0, 0.3, -1], [0.85, 1.05, 1.15]], look: [21, 6], waves: [['walker', 7], ['runner', 2]], d: [6, 14], from: [[10.6, 9.2], [9.8, 8.4], [29.2, 10.5], [28.9, 9.8]], crate: 'shotgun' }] } },
       { p: [22, 12.6] },
       { p: [20, 6.6], stop: { name: 'The Platform', beats: [
-        { look: [-8, 7], waves: [['walker', 7], ['runner', 2]], d: [8, 16], call: 3.5 },
-        { look: [13, -1.5], waves: [['walker', 9], ['runner', 3]], d: [4, 12], train: true, wait: 1, from: () => TRAIN.doorPts(13, 8.5), fromK: 1 }] } },
+        { cam: { h: 1.3, p: 0.03, d: 0.9, f: 0.9 }, back: [[-1, 0.3, 0], [0.85, 1.05, 1.15]], look: [-8, 7], waves: [['walker', 7], ['runner', 2]], d: [8, 16], from: [[10.4, 1, 'ledge'], [9.2, 1, 'ledge'], [8, 1, 'ledge'], [2.6, 1, 'ledge'], [1.4, 1, 'ledge'], [0.2, 1, 'ledge']], call: 3.5 },
+        { cam: { h: 1.45, p: 0.02, d: 0.4 }, back: [[0, 0.3, -1], [0.85, 1.05, 1.15]], look: [13, -1.5], waves: [['walker', 9], ['runner', 3]], d: [4, 12], train: true, wait: 1, from: () => TRAIN.doorPts(13, 8.5), fromK: 1 }] } },
       { p: [8, 7.8] },
       { p: [-6, 7.8], stop: { name: 'The Open Doors', beats: [
-        /* 0.21.0 (Jacob: "This could be a good horde spot. they flood out of the train") */ { look: [-4, -1.5], waves: [['horde', 38], ['walker', 6]], d: [4, 12], from: () => TRAIN.doorPts(-4.5, 7.5), fromK: 1, top: () => TRAIN.roofPts(-6, 7), crate: 'hmg', horde: true, cap: () => 16 },
-        { look: [-24, 7], waves: [['walker', 7], ['runner', 3]], d: [8, 16], top: PIT, topK: 0.45 }] } },
+        /* 0.21.0 (Jacob: "This could be a good horde spot. they flood out of the train") */ { cam: { h: 1.6, p: 0.02, d: 0.3 }, back: [[0, 0.4, -1], [0.85, 1.05, 1.15]], look: [-4, -1.5], waves: [['horde', 38], ['walker', 6]], d: [4, 12], from: () => TRAIN.doorPts(-4.5, 7.5), fromK: 1, top: () => TRAIN.roofPts(-6, 7), crate: 'hmg', horde: true, cap: () => 16 },
+        { cam: { h: 1.2, p: 0.04, d: 0.8, f: 0.9 }, back: [[-1, 0.3, 0], [1.5, 0.45, 0.2]], look: [-24, 7], waves: [['walker', 7], ['runner', 3]], d: [8, 16], from: [[-32, 7.6], [-32.4, 6.6]], top: PIT, topK: 0.45 }] } },
       { p: [-14, 7.6], stop: { name: 'The Service Passage', beats: [
-        { look: [-34, 7], waves: [['horde', 34], ['walker', 7]], d: [10, 18], horde: true, crate: 'mini', top: PIT,
+        { cam: { h: 1.95, p: -0.03, d: 0.6, f: 0.92 }, back: [[-1, 0.3, 0], [1.5, 0.45, 0.2]], look: [-34, 7], waves: [['horde', 34], ['walker', 7]], d: [10, 18], horde: true, crate: 'hmg', top: PIT,
           from: [[-35, 10.5], [-35, 13], [-35, 15.5], [-35, 18], [-34.4, 11.8], [-35.6, 14.2]], fromK: 1 }] } }
     ] },
   /* 0.9.0 Horde Night (a mode, not a story level): on the Block's street. Ride in to Hollis & 9th, 10 s to get ready with a shotgun
@@ -91,11 +95,11 @@ export const LEVELS = [
       { p: [-1.2, 12] }, { p: [-1.2, 6] },
       { p: [0, 1.8], stop: { name: 'Hollis & 9th', beats: [
         { look: [0, -30], waves: [], d: [12, 22], wait: 10, prep: true, crate: 'shotgun' },
-        { look: [0, -30], waves: [['horde', 60]], d: [9, 22], horde: true, cap: hnCap, wave: 1, wait: 1.4 },
-        { look: [30, 1.8], waves: [['horde', 90]], d: [9, 22], horde: true, cap: hnCap, wave: 2, wait: 6, crate: 'hmg' },
-        { look: [-30, 1.8], waves: [['horde', 120], ['runner', 4]], d: [9, 22], horde: true, cap: hnCap, wave: 3, wait: 6 },
-        { look: [0, 30], waves: [['horde', 150], ['runner', 6]], d: [9, 22], horde: true, cap: hnCap, wave: 4, wait: 6, crate: 'mini' },
-        { look: [0, -30], waves: [['horde', 190], ['runner', 8]], d: [9, 22], horde: true, cap: hnCap, wave: 5, wait: 6, crate: 'hmg' },
-        { look: [30, 1.8], waves: [['horde', 240], ['runner', 10]], d: [9, 22], horde: true, cap: hnCap, wave: 6, wait: 6, crate: 'mini' }] } }
+        { cam: { h: 2.35, p: -0.05, f: 0.84, d: 0.6 }, back: [[0, 0.4, -1], [1.3, 0.85, 0.6]], look: [0, -30], waves: [['horde', 60]], d: [9, 22], horde: true, cap: hnCap, wave: 1, wait: 1.4 },
+        { cam: { h: 2.35, p: -0.05, f: 0.84, d: 0.6 }, back: [[1, 0.4, 0], [0.7, 1.0, 1.5]], look: [30, 1.8], waves: [['horde', 90]], d: [9, 22], horde: true, cap: hnCap, wave: 2, wait: 6, crate: 'hmg' },
+        { cam: { h: 2.35, p: -0.05, f: 0.84, d: 0.6 }, back: [[-1, 0.4, 0], [1.4, 0.75, 0.4]], look: [-30, 1.8], waves: [['horde', 120], ['runner', 4]], d: [9, 22], horde: true, cap: hnCap, wave: 3, wait: 6 },
+        { cam: { h: 2.35, p: -0.05, f: 0.84, d: 0.6 }, back: [[0, 0.4, 1], [0.8, 1.05, 1.3]], look: [0, 30], waves: [['horde', 150], ['runner', 6]], d: [9, 22], horde: true, cap: hnCap, wave: 4, wait: 6, crate: 'hmg' },
+        { cam: { h: 2.35, p: -0.05, f: 0.84, d: 0.6 }, back: [[0, 0.4, -1], [1.3, 0.85, 0.6]], look: [0, -30], waves: [['horde', 190], ['runner', 8]], d: [9, 22], horde: true, cap: hnCap, wave: 5, wait: 6, crate: 'hmg' },
+        { cam: { h: 2.35, p: -0.05, f: 0.84, d: 0.6 }, back: [[1, 0.4, 0], [0.7, 1.0, 1.5]], look: [30, 1.8], waves: [['horde', 240], ['runner', 10]], d: [9, 22], horde: true, cap: hnCap, wave: 6, wait: 6, crate: 'hmg' }] } }
     ] }
 ];

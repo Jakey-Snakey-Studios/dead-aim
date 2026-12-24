@@ -200,7 +200,7 @@ export async function buildDiner() {
     put('fireescape', -1, -3.45, Math.PI, { h: 6, y: 2.6, box: false, cast: true }); put('fireescape', 18, -3.45, Math.PI, { h: 6, y: 2.6, box: false, cast: true });
     /* 0.14.1: the two drainpipes are gone. The model is a whole sheet of gutter parts in one mesh, so at 8 m tall it hung giant pipes across the alley and through the camera */
     for (const [x, z, r] of [[-20, -3.25, 0], [16, -3.25, 0], [-8, 2.3, Math.PI]]) put('aircon', x, z, r, { len: 1, y: 1.9, box: false });
-    for (const [x, z, r] of [[6, 2.25, Math.PI], [-22, 2.25, Math.PI], [16, 2.25, Math.PI]]) { const s = put('seclight', x, z, r, { len: 0.4, y: 2.9, box: false }); lamp(x, 2.9, z + (z > 0 ? -0.24 : 0.24)) }
+    for (const [x, z, r] of [[6, 2.25, Math.PI], [-22, 2.25, Math.PI], [16, 2.25, Math.PI], [-12.4, 2, Math.PI], [-30.5, -3, 0]]) { const s = put('seclight', x, z, r, { len: 0.4, y: 2.9, box: false }); lamp(x, 2.9, z + (z > 0 ? -0.24 : 0.24)) }
     lamp(-38, 3.4, -8.5); lamp(-36.8, 3.6, -4.2);
     // dumpsters, bins and junk along both walls (cover the zombies use)
     put('dumpster', 14.6, 1.1, Math.PI, { len: 1.9, box: true }); put('dumpster', -2.8, -2.2, 0, { len: 1.9, box: true }); put('dumpster', -19, -2.2, 0, { len: 1.9, box: true });
@@ -219,6 +219,6 @@ export async function buildDiner() {
   });
   unifyWorld(out); bake(out); out.visible = false; S.add(out);
   /* moody: a dimmer sky than the street, warm tungsten pools under the lamps, short reach so the corners stay dark */
-  regLevel('diner', out, st, { hemi: 0.3, moon: 0.45, fog: 0x070a10, lamp: { I: 15, R: 9.5, col: [1, 0.8, 0.56], fill: 0.42 } });
+  regLevel('diner', out, st, { hemi: 0.55, moon: 1.0, moonC: 0xa8c4f0, fog: 0x101722, lamp: { I: 23, R: 11.5, col: [1, 0.82, 0.6], fill: 0.42 } });
   return out;
 }

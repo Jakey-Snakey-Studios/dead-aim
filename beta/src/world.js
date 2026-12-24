@@ -1,12 +1,12 @@
 // The level: Hollis & 9th, a night crossroads. Static props are merged per material at load (bake);
 // collision is a list of rotated boxes plus a 1 m nav grid with a flow field toward the player.
-import { initAlive } from './alive.js';
+import { initAlive, aliveOn } from './alive.js';
 import { FLOOR, THREE, S, TOUCH, DESK, HIFX, ARENA, rnd, clamp, PBR, tex, glowTex, load, opt, _v, _m4, CLOCK, shake, later } from './core.js';
 import { batchStill, shadowOnly, prune } from './batch.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FX, explosion, flash, carBlast } from './fx.js';
 import { snd } from './audio.js';
-import { streetLook, stepLook } from './look.js';
+import { streetLook, stepLook, lookOn } from './look.js';
 
 export const W = { parts: [], boxes: [], cars: [], bars: [], fires: [], lamps: [], spawns: [], props: [], lampP: [], hydP: [], booms: [], dirty: true };
 const STATIC = new THREE.Group(); S.add(STATIC);
@@ -90,10 +90,10 @@ export function clearWalk(ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, n 
 // The pack's bright showroom paint is pulled toward grey and darkened a touch so the cars sit in the night street.
 /* 0.20.0 (Jacob: "vehicles, lamp posts, explosives ... to match the overall graphics quality"): the plain car pack with solid beige windows is gone. Six cars and trucks by Daniel
    Zhabotinsky and a post van by Comrade1280, each with its own paint, grime, clear glass, lights and cabin (assets/cars, built by tools/models/vehicles.mjs) */
-const PAINT = { illinois: 0x16181a, negotiator: 0x16382a, wagon: 0x24505a, town: 0x9a9a96, pickup: 0x9a6418, van: 0x7a1420, postvan: 0x1a2e6a };
+const PAINT = { illinois: 0x16181a, negotiator: 0x16382a, wagon: 0x24505a, town: 0x9a9a96, pickup: 0x9a6418, van: 0x7a1420, postvan: 0xb8b4aa };
 const WHEEL = /^Wheel_[A-D](_\d+)?$/;
 function carKitsOf(...files) { const out = {}; for (const g of files) if (g) { g.scene.updateMatrixWorld(true); for (const c of [...g.scene.children, ...g.scene.children.flatMap(q => q.children)]) { const k = (/^car_([a-z]+)/.exec(c.name) || [])[1]; if (!k || out[k]) continue;
-    c.traverse(m => { if (!m.isMesh) return; m.material = m.material.clone(); if (/bodymat|postvan$|citybus$/i.test(m.material.name)) {
+    c.traverse(m => { if (!m.isMesh) return; m.material = m.material.clone(); if (/bodymat|postvan$|citybus$|^Carrosserie|^Porte/i.test(m.material.name)) {
       m.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{float l=dot(diffuseColor.rgb,vec3(0.3,0.59,0.11));diffuseColor.rgb=mix(vec3(l),diffuseColor.rgb,0.9)*0.42+0.006;}') };  /* wet night: a little less colour, no pure black */
       m.material.customProgramCacheKey = () => 'cargrade2' } m.material.userData.wet = m.material.userData.metal = true });  /* keeps its shine: wet paint and chrome */
     out[k] = { scene: c, key: k } } } return out }
@@ -206,8 +206,8 @@ const SODIUM = [1.0, 0.62, 0.3];
 // the bake: a heightfield of every solid box, then each texel adds the lamps it can see (a short march toward each head).
 // 0.33.1: given a spot (a lamp that just fell), only the texels its light reached are rebaked: the whole map cost 50-70 ms on
 // a desktop, a visible hitch on an iPad. The window carries a margin so the spread and blur at its edge match the full bake
-export function bakeLamps(at = null) { if (!W.lampHeads) return; const { N, X0, S: SZ, K } = LF, cs = SZ / N, hf = new Float32Array(N * N), D = new Float32Array(N * N * 3), V = new Float32Array(N * N * 3), heads = W.lampHeads;
-  const C = LF.cfg || {}, R = C.R ?? 11.5, I = C.I ?? 80, COL = C.col || SODIUM, M = 7, full = !at, wi = v => Math.floor((v - X0) / cs);
+export function bakeLamps(at = null) { if (!W.lampHeads) return; const { N, X0, S: SZ, K } = LF, cs = SZ / N, hf = new Float32Array(N * N), D = new Float32Array(N * N * 3), LC = W.lampCol, sum = c => c[0] + c[1] + c[2], V = new Float32Array(N * N * 3), heads = W.lampHeads;
+  const C = LF.cfg || {}, R = C.R ?? 11.5, I = C.I ?? 80, COL0 = C.col || SODIUM, S0 = sum(COL0), M = 7, full = !at, wi = v => Math.floor((v - X0) / cs);
   const o0 = full ? 0 : Math.max(0, wi(at[0] - R) - 1), o1 = full ? N - 1 : Math.min(N - 1, wi(at[0] + R) + 1), p0 = full ? 0 : Math.max(0, wi(at[1] - R) - 1), p1 = full ? N - 1 : Math.min(N - 1, wi(at[1] + R) + 1); // texels written
   const a0 = Math.max(0, o0 - M), a1 = Math.min(N - 1, o1 + M), b0 = Math.max(0, p0 - M), b1 = Math.min(N - 1, p1 + M);                                       // texels computed
   const RT = Math.ceil(R / cs) + 1, h0 = Math.max(0, a0 - RT), h1 = Math.min(N - 1, a1 + RT), g0 = Math.max(0, b0 - RT), g1 = Math.min(N - 1, b1 + RT); // heightfield the marches read
@@ -216,10 +216,12 @@ export function bakeLamps(at = null) { if (!W.lampHeads) return; const { N, X0, 
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const dx = X0 + (i + 0.5) * cs - b.cx, dz = X0 + (j + 0.5) * cs - b.cz, lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
       if (Math.abs(lx) <= b.hx && Math.abs(lz) <= b.hz && b.h > hf[j * N + i]) hf[j * N + i] = b.h } }
   for (let l = 0; l < heads.length / 3; l++) { if (LF.on[l] === false) continue; const hx = heads[l * 3], hy = heads[l * 3 + 1], hz = heads[l * 3 + 2];
+    /* 0.23.0 a lamp may have its own colour and strength: [r, g, b, times the level's strength] */
+    const lc = LC && LC[l], COL = lc ? lc.slice(0, 3).map(v => v * S0 / sum(lc.slice(0, 3))) : COL0, IK = I * (lc ? lc[3] ?? 1 : 1);
     const i0 = Math.max(a0, Math.floor((hx - R - X0) / cs)), i1 = Math.min(a1, Math.ceil((hx + R - X0) / cs)), j0 = Math.max(b0, Math.floor((hz - R - X0) / cs)), j1 = Math.min(b1, Math.ceil((hz + R - X0) / cs)); if (i0 > i1 || j0 > j1) continue;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * N + i; if (hf[q] > 0) continue;
       const x = X0 + (i + 0.5) * cs, z = X0 + (j + 0.5) * cs, dx = hx - x, dz = hz - z, h2 = dx * dx + dz * dz; if (h2 > R * R) continue;
-      const dy = hy - 0.3, d2 = h2 + dy * dy, w = 1 - (h2 / (R * R)) ** 2, cos = dy / Math.sqrt(d2); let e = I * cos * cos * cos * w * w / d2;
+      const dy = hy - 0.3, d2 = h2 + dy * dy, w = 1 - (h2 / (R * R)) ** 2, cos = dy / Math.sqrt(d2); let e = IK * cos * cos * cos * w * w / d2;
       const n = Math.ceil(Math.sqrt(h2) / (cs * 1.2)); for (let k = 1; k < n; k++) { const t = k / n, y = 0.3 + dy * t, ii = Math.floor((x + dx * t - X0) / cs), jj = Math.floor((z + dz * t - X0) / cs);
         if (hf[jj * N + ii] > y) { e = 0; break } }
       if (e > 0) { D[q * 3] += e * COL[0]; D[q * 3 + 1] += e * COL[1]; D[q * 3 + 2] += e * COL[2]; const l1 = e / Math.sqrt(d2); V[q * 3] += dx * l1; V[q * 3 + 1] += dy * l1; V[q * 3 + 2] += dz * l1 } } }
@@ -231,7 +233,7 @@ export function bakeLamps(at = null) { if (!W.lampHeads) return; const { N, X0, 
   for (let pass = 0; pass < 2; pass++) { const src = D.slice(); for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) for (let c = 0; c < 3; c++) { let s = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) s += src[((j + v) * N + i + u) * 3 + c]; D[(j * N + i) * 3 + c] = s / 9 } const sv = V.slice(); for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) for (let c = 0; c < 3; c++) { let s = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) s += sv[((j + v) * N + i + u) * 3 + c]; V[(j * N + i) * 3 + c] = s / 9 } }
   const px = LF.tex.image.data; for (let j = p0; j <= p1; j++) for (let i = o0; i <= o1; i++) { const q = j * N + i; for (let c = 0; c < 3; c++) px[q * 4 + c] = Math.round(Math.sqrt(Math.min(1, D[q * 3 + c] / K)) * 255); px[q * 4 + 3] = 255 }
   { const pd = LF.dir.image.data, kn = []; for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) { const r = Math.hypot(u, v); if (r <= 3.2) kn.push([v * N + u, Math.exp(-r * r / 4.5)]) } let kw = 0; for (const k of kn) kw += k[1];
-    for (let j = p0; j <= p1; j++) for (let i = o0; i <= o1; i++) { const q = j * N + i, L = Math.hypot(V[q * 3], V[q * 3 + 1], V[q * 3 + 2]), E = (D[q * 3] / COL[0]) || 0; const k = E > 1e-5 ? Math.min(1, L / E) / (L || 1) : 0;
+    for (let j = p0; j <= p1; j++) for (let i = o0; i <= o1; i++) { const q = j * N + i, L = Math.hypot(V[q * 3], V[q * 3 + 1], V[q * 3 + 2]), E = (D[q * 3] + D[q * 3 + 1] + D[q * 3 + 2]) / S0 || 0; const k = E > 1e-5 ? Math.min(1, L / E) / (L || 1) : 0;
       for (let c = 0; c < 3; c++) pd[q * 4 + c] = Math.round((k ? V[q * 3 + c] * k : c === 1 ? 0.6 : 0) * 127.5 + 127.5);
       let s = 0; if (i > 2 && j > 2 && i < N - 3 && j < N - 3) for (const [o, w] of kn) if (hf[q + o] > 0.6) s += w * Math.min(1, hf[q + o] / 1.4); pd[q * 4 + 3] = Math.round(255 * (1 - 0.72 * Math.min(1, s / kw * 1.5))) }
     LF.dir.needsUpdate = true; let hy = 0; for (let l = 0; l < heads.length / 3; l++) hy += heads[l * 3 + 1]; if (heads.length) LK.x = clamp(hy / (heads.length / 3), 2, 8) }
@@ -291,14 +293,14 @@ function kitPiece(g, name, x, y, z, ry, gp, litM, sx = 1, sy = 1) { const o = pi
   const s0 = g.scene.getObjectByName(name); o.position.add(_kv.copy(s0.position).multiply(_ko.set(sx, sy, 1)).applyAxisAngle(_ky, ry)); if (sx !== 1 || sy !== 1) o.scale.set(o.scale.x * sx, o.scale.y * sy, o.scale.z);
   const drop = []; o.traverse(m => { if (!m.isMesh) return; const n = m.material.name; if (n === 'MI_Glass') drop.push(m); else if (litM && n === 'MI_FakeInterior') m.material = litM });
   for (const m of drop) m.parent.remove(m); return o }
-function kitFace(g, gp, sx, sz, ux, uz, ry, nx, nz, len, floors, k0, red) { const F = kitFaceMats(g), n = Math.floor(len / 2), off = (len - n * 2) / 2, fz = kitFront(g);
+function kitFace(g, gp, sx, sz, ux, uz, ry, nx, nz, len, floors, k0, red, solid = false, open = null) { const F = kitFaceMats(g), n = Math.floor(len / 2), off = (len - n * 2) / 2, fz = kitFront(g);
   const S1 = red ? { shop: 'Metal_FirstFloor_Window', wall: 'Metal_FirstFloor_Wall', win: ['Brick_Window_Trim_Single', 'Brick_Window_Trim_Single', 'Brick_Window_Square_Single'], top: 'Cornice_Trim_Center' }
     : { shop: 'Trim_FirstFloor_Window001', wall: 'Trim_FirstFloor_Wall', win: ['Brick_Window_Square_Single', 'Brick_Window_Trim_Single', 'Brick_Window_Square_Single'], top: 'Cornice_Brick_Center' };
   for (let i = 0; i < n; i++) { const a = off + i * 2 + 1, x = sx + ux * a, z = sz + uz * a, h = (i * 7 + k0 * 13) % 11;
-    const door = i % 6 === 3, breakable = !door && i % 3 === 1, g0 = breakable ? new THREE.Group() : gp; if (breakable) { S.add(g0); W.fronts.push(g0) }
-    if (door) { kitPiece(g, 'DoorFrame_Trim', x, 0, z, ry, gp); kitPiece(g, 'Door_2', x + ux * 0.5, 0, z + uz * 0.5, ry, gp) }
+    const door = i % 6 === 3, breakable = !solid && !door && i % 3 === 1; const gap = open && open(x, z);  /* open: leave the street floor out here (a gateway) */ const g0 = breakable ? new THREE.Group() : gp; if (breakable) { S.add(g0); W.fronts.push(g0) }
+    if (gap) { } else if (door) { kitPiece(g, 'DoorFrame_Trim', x, 0, z, ry, gp); kitPiece(g, 'Door_2', x + ux * 0.5, 0, z + uz * 0.5, ry, gp) }
     else kitPiece(g, h === 5 || h === 8 ? S1.wall : !breakable && h % 3 === 0 ? 'Brick_Plain_3' : S1.shop, x, 0, z, ry, g0, h % 3 === 1 || h === 6 ? F.lit[0] : null);  /* 0.21.0 a street of dark glass bays read as a building with no ground floor: brick, lit shops and pulled shutters in turn */
-    if (!door && !breakable && (h === 5 || h === 8)) shutter(gp, x + nx * fz, z + nz * fz, ry, (i + k0) % 2);
+    if (!gap && !door && !breakable && (h === 5 || h === 8)) shutter(gp, x + nx * fz, z + nz * fz, ry, (i + k0) % 2);
     if (breakable) storefront(g0, x - nx * 0.4, z - nz * 0.4, ry, nx, nz);
     kitPiece(g, 'Brick_Ornament_Horizontal', x, 3, z, ry, gp);
     for (let f = 1; f <= floors; f++) { const k = (i + f * 2 + k0) % 3, lit = (i * 5 + f * 3 + k0 * 7) % 5 === 0;
@@ -416,7 +418,7 @@ export function lights() {
 export function aimTorch(px, pz, ax, az, on) { const t = W.torch; if (!t) return; const l = Math.hypot(ax, az) || 1;
   t.intensity = on ? 44 : 0; if (W.heroL) W.heroL.position.set(px, 3.2, pz); t.position.set(px + ax / l * 0.5, 2.1, pz + az / l * 0.5); t.target.position.set(px + ax / l * 7, 0, pz + az / l * 7) }
 export function stepWorld(dt, px, pz) { stepLook(dt);
-  if (W.moon) { W.moon.position.set(px - 14, 30, pz + 10); W.moon.target.position.set(px, 0, pz) }
+  if (W.moon) { const d = W.moonDir; if (d) W.moon.position.set(px + d[0], d[1], pz + d[2]); else W.moon.position.set(px - 14, 30, pz + 10); W.moon.target.position.set(px, 0, pz) }
   if (W.mistT) W.mistT.value += dt;
   // fires: flames and smoke rising, flicker, nearest ones lit
   for (const f of W.fires) { f.t += dt; f.acc += dt;
@@ -444,6 +446,7 @@ function boomBarrel(b, dmg, hooks) { if (b.dead) return; b.hp -= dmg; if (b.hp >
 export function resetBarrels() { for (const b of W.booms) { b.dead = false; b.lit = false; b.hp = b.max; b.o.visible = true; b.box.on = true; unfire(b) } W.dirty = true }
 function unfire(b) { if (!b.fire) return; const i = W.fires.indexOf(b.fire); if (i >= 0) W.fires.splice(i, 1); b.fire = null }
 /* 0.20.0 real explosive drums (Poly Haven Barrel_01, the red one with the blast sign); they were traffic drums tinted red */
+function fuelAt(x, z, root) { const K = KIT.K; if (!K || !K.v_fuel_barrel) return; const o = place(K.v_fuel_barrel, x, 0, z, rnd(0, 6), 1.08, root); prep(o, true); o.traverse(m => { m.userData.dyn = true }); const b = { x, z, o, hp: 70, max: 70, boom: true, state: 0 }; b.box = boxOf(o, 0.02, 1.2, b); W.booms.push(b); W.props.push(b) }
 function fuel(K, ok) { if (!K.v_fuel_barrel) return;
   // clusters of three, so one going up sets off the other two (and any car beside them)
   const spots = []; let groups = 0;
@@ -620,7 +623,7 @@ export async function buildLevel() {
     ...['trashbag', 'cardboard_box_01', 'metal_jerrycan', 'utility_box_02', 'planter_box_02', 'exterior_aircon_unit', 'wooden_military_crate', 'dumpster', 'chainlink_fence', 'brick_pile', 'debris_pack'].map(n => opt('assets/ph/' + n + '.glb').then(g => K['ph_' + n] = g)),
     // 0.34.0 (Jacob: "some cars look not great"): the Meshy cars are gone; "Generic passenger car pack" by comrade1280
     // (Sketchfab, CC BY 4.0): nine real low-poly cars in one file, split into cars below
-    ...['cars', 'big', 'fuel_barrel'].map(n => load('assets/cars/' + n + '.glb', DESK).then(g => K['v_' + n] = g))]);
+    ...['cars', 'big', 'sprinter', 'fuel_barrel'].map(n => load('assets/cars/' + n + '.glb', DESK).then(g => K['v_' + n] = g))]);
   const pre = new Set(S.children);  /* 0.6.0: everything added from here on belongs to the block (level 1) */
   K.lamp = K.streetlight; steelLamp(K.lamp);
 
@@ -720,7 +723,8 @@ export async function buildLevel() {
   // the rooms behind storefronts (shown when one is blown open): one instanced draw
   { const rm = PBR('PaintedPlaster013', [2, 1], { col: 0x5a4a3c, rough: 0.95 }); rm.side = THREE.BackSide; W.rooms = { im: new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), rm, 12), n: 0 }; W.rooms.im.count = 0; S.add(W.rooms.im) }
   // cars: the ones in the streets can be blown up, the parking lot rows are scenery
-  const CK = carKitsOf(K.v_cars, K.v_big); K.bus = CK.citybus; K.ambulance = CK.town; const farKits = ['negotiator', 'wagon', 'illinois', 'van', 'postvan', 'pickup'].map(k => CK[k]); let paintN = 0;
+  if (K.v_sprinter) { const q = { scene: new THREE.Group() }; K.v_sprinter.scene.name = 'car_postvan'; q.scene.add(K.v_sprinter.scene); K.v_van = q }
+  const CK = KIT.CK = carKitsOf(K.v_cars, K.v_van, K.v_big);  /* 0.23.0 (Jacob): the post van is Steel Badge's van, a Sprinter */ K.bus = CK.citybus; K.ambulance = CK.town; const farKits = ['negotiator', 'wagon', 'illinois', 'van', 'postvan', 'pickup'].map(k => CK[k]); let paintN = 0;
   const carAt = (g, x, z, ry, live, burnt = false) => { const o = prep(g.scene.clone(true), true); paintN++; squareUp(o); let b = new THREE.Box3().setFromObject(o, true);
     if (b.max.z - b.min.z > b.max.x - b.min.x) { o.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2)); o.updateMatrixWorld(true) }
     b = new THREE.Box3().setFromObject(o, true); /* real size, vertex by vertex (the pack is in metres). 0.14.1: this note was a // that switched off the centring after it, so every car stood off its mark */ o.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
@@ -811,13 +815,14 @@ export async function buildLevel() {
     ['cone', 18.4, 4.6], ['cone', 19.2, 1.2], ['trashbin', 20.4, 5.2], ['cone', 0.6, -16.2], ['cone', 5.0, -17.1], ['barrel', -1.2, -18.4],
     /* 0.19.0 light things on your own line, to kick aside as you walk */
     ['cone', 2.3, 22.6], ['ph_cardboard_box_01', 3.0, 24.6, 0.7], ['ph_trashbag', 0.9, 15.2, 1], ['cone', -1.0, 8.4], ['cone', 3.6, 2.5], ['ph_cardboard_box_01', 7.9, 2.4, 1.9], ['cone', 2.9, -5.6], ['ph_cardboard_box_01', 2.5, -15.6, 0.4]], gy);
+  Object.assign(KIT, { K, carAt, landmark, kitFace, fireEscape, shutter, downpipe });
   if (HIFX) await streetLook(W, L1);
-  regLevel('block', L1, null, { hemi: W.hemi ? W.hemi.intensity : 0.56, moon: W.moon ? W.moon.intensity : 0.8, fog: S.fog.color.getHex(), lamp: null }); LV.cur = 'block';
+  regLevel('block', L1, null, { hemi: (W.hemi ? W.hemi.intensity : 0.56) * 1.7, moon: (W.moon ? W.moon.intensity : 0.8) * 1.6, fog: 0x121a26, lamp: null }); LV.cur = 'block';
   return K;
 }
 
 // ---------- 0.6.0 levels: each level is a root group plus its own world state (boxes, cars, fires, lamps...). One shows at a time ----------
-const LVK = ['boxes', 'cars', 'bars', 'fires', 'lamps', 'spawns', 'props', 'lampP', 'hydP', 'booms', 'lampHeads', 'blds', 'beacons', 'sand', 'fronts', 'climb', 'rail'];
+const LVK = ['boxes', 'cars', 'bars', 'fires', 'lamps', 'spawns', 'props', 'lampP', 'hydP', 'booms', 'lampHeads', 'blds', 'beacons', 'sand', 'fronts', 'climb', 'rail', 'lampCol'];
 const ARR = new Set(['boxes', 'cars', 'bars', 'fires', 'lamps', 'spawns', 'props', 'lampP', 'hydP', 'booms', 'fronts', 'climb']);
 export const LV = { cur: null, all: {}, warm: new Set(['block']), n: 0 };  /* warm: levels whose shaders are built; n: the latest start, so a second click while one loads wins */
 /* st null: take the live world state (the block registers itself that way) */
@@ -826,14 +831,16 @@ export function regLevel(id, root, st, mood) { if (!st) { st = {}; for (const k 
 export function levelBuild(fn) { const keep = {}; for (const k of LVK) { keep[k] = W[k]; W[k] = ARR.has(k) ? [] : undefined } const out = fn(); const st = {}; for (const k of LVK) { st[k] = W[k]; W[k] = keep[k] } W.dirty = true; return { out, st } }
 export function useLevel(id) { if (LV.cur === id) return; const cur = LV.all[LV.cur], L = LV.all[id]; if (!L) return;
   if (cur) { for (const k of LVK) cur.st[k] = W[k]; cur.lfOn = LF.on; cur.root.visible = false }
-  for (const k of LVK) W[k] = L.st[k] ?? (ARR.has(k) ? [] : undefined); LF.on = L.lfOn; L.root.visible = true; LV.cur = id;
-  const m = L.mood; if (W.hemi) W.hemi.intensity = m.hemi; if (W.moon) W.moon.intensity = m.moon; if (S.fog) S.fog.color.setHex(m.fog); if (S.background && S.background.isColor) S.background.setHex(m.fog); LF.cfg = m.lamp; LK.w = m.lamp && m.lamp.fill || 0.3; LK.y = HIFX && id === 'block' ? 0 : 1;
+  for (const k of LVK) W[k] = L.st[k] ?? (ARR.has(k) ? [] : undefined); LF.on = L.lfOn; L.root.visible = true; LV.cur = id; aliveOn(L.root, L.mood.dry); lookOn(L.root, id);
+  const m = L.mood; if (W.hemi) W.hemi.intensity = m.hemi; if (W.moon) W.moon.intensity = m.moon; if (S.fog) S.fog.color.setHex(m.fog); if (S.background && S.background.isColor) S.background.setHex(m.fog); LF.cfg = m.lamp; LK.w = m.lamp && m.lamp.fill || 0.3; LK.y = HIFX && id === 'block' ? 0 : m.spec ?? 1; W.moonDir = m.dir; if (W.moon) W.moon.color.setHex(m.moonC ?? PAL.key); if (W.hemi) W.hemi.color.setHex(m.sky ?? PAL.fill); if (S.fog && S.fog.isFog) { S.fog.near = m.near ?? 16; S.fog.far = m.far ?? (DESK ? 74 : 62) }
   W.dirty = true; bakeLamps(); if (TOUCH && cur) offCard(cur.root) }
 /* 0.20.0 phones: the level you left gives its models and pictures back to the graphics memory (they stay in the page and load again if you go back). All three levels used to pile up there */
 function offCard(root) { root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh || o.isBatchedMesh) o.dispatchEvent({ type: 'dispose' }); if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.isRenderTargetTexture && t.image) t.dispose() } }) }
 /* 0.22.0 the street's still pieces, joined into shared draws once their materials are final (batch.js) */
 export function joinStreet() { if (/[?&]nojoin\b/.test(location.search)) return; const L = LV.all.block.root, own = []; for (const o of L.children) if (o === STATIC) own.push(...STATIC.children); else if (!o.isLight && !o.isSprite && !o.isPoints && !o.isInstancedMesh && o.visible) own.push(o); const n = batchStill(L, own); shadowOnly(S, W.moon); console.log('still pieces joined', n) }
-export { bake, prep, boxUV, grime, boxOf, NOISE, GN, bx };
+/* 0.23.0 the street's loaded models and builders, for the other sets */
+export const KIT = {};
+export { bake, prep, fuelAt, boxUV, grime, boxOf, NOISE, GN, bx };
 
 
 // ---------- street clutter (0.18.0): Poly Haven props (CC0) where people left things ----------

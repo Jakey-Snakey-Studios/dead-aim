@@ -135,3 +135,4 @@ Dead Aim reuses Major Invasion's world, characters, effects and sounds; the cred
 - City bus and post van: "Generic civil service vehicles pack" by Comrade1280 (Sketchfab, CC BY 4.0), link above (assets/cars/big.glb).
 - Fuel drum: Poly Haven explosive barrel, "Barrel 01" (CC0), https://polyhaven.com (assets/cars/fuel_barrel.glb, built by tools/models/barrel.mjs).
 - Fence climb and landing (0.21.0, test page): Universal Animation Library 2 by Quaternius, CC0, put on the street zombies' own skeletons (tools/retarget/zombies.mjs). Room pictures behind the shop windows: Downtown City MegaKit by Quaternius, CC0, reduced to 256 px.
+- Post van (0.23.0, test page; replaces the one above): "Mercedes Benz Sprinter 2006" by Max (@Max-5532), Sketchfab, CC BY 4.0: https://sketchfab.com/3d-models/mercedes-benz-sprinter-2006-f69de1315bb049c8946d57f6006acd73 (assets/cars/sprinter.glb, Steel Badge's reduced copy).

@@ -64,11 +64,14 @@ gl_FragColor=vec4(vec3(1.0,0.66,0.34)*a,1.0);
   const q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), zero = new THREE.Vector3(0, 0, 0), p = new THREE.Vector3(), mtx = new THREE.Matrix4();
   for (let i = 0; i < n; i++) cones.setMatrixAt(i, mtx.compose(p.set(H[i * 3], H[i * 3 + 1] - 0.1, H[i * 3 + 2]), q, one));
   cones.count = n; root.add(cones); LOOK.cones = cones;
-  LOOK.step = (dt) => { cm.uniforms.t.value += dt; const B = LOOK.bar; if (B) { B.t += dt; const ph = B.t * 2.2 % 1, on = a => a < 0.12 ? 1 : 0, r = on(ph) || on((ph + 0.82) % 1), bl = on((ph + 0.5) % 1) || on((ph + 0.32) % 1); B.red.intensity = r * 9; B.blue.intensity = bl * 11; B.sr.material.opacity = 0.15 + r * 0.85; B.sb.material.opacity = 0.15 + bl * 0.85 } const hp = W.heads && W.heads.geometry.attributes.position; if (!hp) return; let ch = false;
+  LOOK.step = (dt) => { cm.uniforms.t.value += dt; if (!root.visible) return; const B = LOOK.bar; if (B) { B.t += dt; const ph = B.t * 2.2 % 1, on = a => a < 0.12 ? 1 : 0, r = on(ph) || on((ph + 0.82) % 1), bl = on((ph + 0.5) % 1) || on((ph + 0.32) % 1); B.red.intensity = r * 9; B.blue.intensity = bl * 11; B.sr.material.opacity = 0.15 + r * 0.85; B.sb.material.opacity = 0.15 + bl * 0.85 } const hp = W.heads && W.heads.geometry.attributes.position; if (!hp) return; let ch = false;
     for (let i = 0; i < n; i++) { const off = hp.getY(i) < 0, was = LSP.v[i].w <= 0; if (off === was) continue; ch = true; LSP.v[i].w = off ? 0 : LOOK.lw;
       cones.setMatrixAt(i, mtx.compose(p.set(H[i * 3], H[i * 3 + 1] - 0.1, H[i * 3 + 2]), q, off ? zero : one)) }
     if (ch) cones.instanceMatrix.needsUpdate = true };
 }
+/* 0.23.0 the look goes with the level: the street's lamp highlights off when another set is up, bullet holes moved into it */
+export function lookOn(root, id) { LOOK.flat = id !== 'block'; if (!LOOK.on) return; for (let i = 0; i < LSP.N; i++) { if (LOOK.flat) { if (LSP.v[i].w > 0) LSP.v[i].k = LSP.v[i].w; LSP.v[i].w = 0 } else if (LSP.v[i].k) LSP.v[i].w = LSP.v[i].k }
+  if (BH.mesh) { root.add(BH.mesh); _mm.makeScale(0, 0, 0); for (let i = 0; i < BH.n; i++) BH.mesh.setMatrixAt(i, _mm); BH.mesh.instanceMatrix.needsUpdate = true } }
 export function stepLook(dt) { if (LOOK.step) LOOK.step(dt) }
 
 /* 0.15.1 the probe is the same picture every time, so it ships as a file (assets/street/probe.bin, made by tools/bake-probe.mjs; bake it
@@ -122,7 +125,7 @@ export function bulletHole(W, x, y, z, dx, dy, dz) { if (!LOOK.on) return; const
     if (best) { const [b, lx, lz, ex, ez] = best; let nx = 0, nz = 0; if (Math.abs(ex) < Math.abs(ez)) nx = Math.sign(lx) || 1; else nz = Math.sign(lz) || 1; _n.set(nx * b.c + nz * b.s, 0, -nx * b.s + nz * b.c).normalize() }
     else _n.set(-dx, -dy, -dz).normalize() }
   _q.setFromUnitVectors(_z, _n); _r.setFromAxisAngle(_z, Math.random() * 6.283); _q.multiply(_r);
-  const sz = 0.17 + Math.random() * 0.09; _p.set(x, Math.max(y, 0.005), z).addScaledVector(_n, 0.012); if (_n.y > 0.9) { if (LOOK.gy == null) LOOK.gy = groundY(LOOK.root, 2.8, 25); _p.y = LOOK.gy + 0.012 }
+  const sz = 0.17 + Math.random() * 0.09; _p.set(x, Math.max(y, 0.005), z).addScaledVector(_n, 0.012); if (_n.y > 0.9) { if (LOOK.gy == null) LOOK.gy = groundY(LOOK.root, 2.8, 25); _p.y = (LOOK.flat ? 0.01 : LOOK.gy) + 0.012 }
   im.setMatrixAt(BH.i, _mm.compose(_p, _q, _s.set(sz, sz, sz))); im.instanceMatrix.needsUpdate = true; BH.i = (BH.i + 1) % BH.n }
 
 const _ray = new THREE.Raycaster(), _dn = new THREE.Vector3(0, -1, 0);
