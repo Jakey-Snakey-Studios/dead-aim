@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /* local: work from the model's own shape (for a thing that moves). seam: panel joints every so many metres. ribs: [from, to] height of a ribbed band. low: height below which grime gathers */
 export function steel(m, { key = 'a', local = false, seam = 0, ribs = null, low = 0.5, base = 0, tint = 1, rough = 0.34, metal = 0.75, keep = false, fine = false } = {}) {
+  if (m.defines) m.defines.JSS_RAW = '';  /* it has its own streaks and grime: none from the shared look on top */
   m.metalness = metal; m.roughness = rough; m.metalnessMap = m.roughnessMap = m.normalMap = null; if (!keep) { m.map = null } m.userData.metal = m.userData.wet = true;
   const f = v => v.toFixed(3);
   m.onBeforeCompile = sh => { sh.uniforms.tNoise = { value: NOISE };
