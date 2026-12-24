@@ -120,6 +120,8 @@ Dead Aim reuses Major Invasion's world, characters, effects and sounds; the cred
 
 - Held pistol and gloved hands (0.15.0, test page): "FPS pistol animations" by Cransh (@ccransh), CC BY 4.0, Sketchfab: https://sketchfab.com/3d-models/fps-pistol-animations-0d7a343dcb6f401197a73c91aee93f6d (textures re-encoded as WebP). The same model as Steel Badge.
 
+- Held .44 (0.24.0, test page): "Desert Eagle" by ELIZION, CC BY 4.0, Sketchfab: https://sketchfab.com/3d-models/cabde59f5cf24effaf80536e35d04e95 (cut into four parts, textures reduced, tools/gun44.mjs). It replaces the pistol and hands above on the test page.
+
 ## Gore And Reactions (0.16.0)
 - Flesh hits (`sfx/gore1-5.mp3`): Justsoundeffects, Melee Weapons (Sonniss GDC Game Audio Bundle, royalty free).
 - Hit, stagger and death animations (`assets/anim/zombies.bin`): Adobe Mixamo, retargeted to the studio's zombies.

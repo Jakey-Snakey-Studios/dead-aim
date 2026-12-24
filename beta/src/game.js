@@ -10,14 +10,16 @@ import { stepStill } from './batch.js';
 import { shootFence, blastFence, resetFences, stepFences } from './fence.js';
 import { stepAlive, resetAlive, looseAt, shootLoose, blastLoose } from './alive.js';
 import { warmGore, initGore, stepGore, clearGore } from './gore.js';
-import { comeIn, strike, react, loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, rewarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS, DIFF, tellOf, hitBones, hitZone, hitReact, joltBody } from './actors.js';
+import { comeIn, strike, react, loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, rewarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS, DIFF, tellOf, hitBones, hitZone, hitReact, joltBody, CWIND } from './actors.js';
 import { unifyWorld, HITLIGHT, BACK } from './cast.js';
 import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
-import { loadProbe, finishLook, bulletHole } from './look.js';
-import { VM2, buildVM2, stepVM2, vm2Fire, vm2Reload } from './pistol.js';
+import { loadProbe, finishLook, bulletHole, LOOK } from './look.js';
+import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
-export const VERSION = '0.23.3';
+export const VERSION = '0.24.0';
 export const CHANGES = [
+  ['0.24.0 Heavier Hand', 'A new sidearm: the .44 Magnum. It hits harder, the slide and magazine move, and no hands in the way', 'The bus really burns now: inside, out of the windows and through the roof, under a column of black smoke',
+    'The horde comes at you from half the distance, and there are twice as many', 'Every red ring sits on something you can hit, and hitting the Marauder\'s ring always breaks his attack', 'Crawling zombies can be shot anywhere on their bodies', 'Posts no longer stop your shots', 'Zombies crossing the bus crawl on its roof, not above it'],
   ['0.23.3 Lighter Nights', 'Less work for the graphics card on every street: lamps that light nothing are skipped. The picture is the same'],
   ['0.23.2 Smoother Fights', 'The game no longer stops for a moment when a car blows up, a street light goes out or your first shot hits the road', 'Cars that blow up burn out where they stood, instead of staying whole', 'Lighter work for the computer when a crowd is in pieces'],
   ['0.23.1 Eyes Front', 'The camera no longer swings round to look at a wall or the side of a van', 'The Marauder can no longer stop too close to be hit'],
@@ -99,7 +101,7 @@ function routeAt(s, out) { s = clamp(s, 0, ROUTE_LEN); let i = 0; while (i < PTS
 // ---------- the guns: the rifle never runs dry (reload only); heavy guns come from crates and go when empty ----------
 const GUN = {
   /* 0.15.0 (Jacob: "This game needs to play like the others"): Steel Badge and Dead Man's Hand's gun, one shot per trigger pull. The slot keeps its old key, 'rifle' */
-  rifle: { name: 'Service Pistol', mag: 8, cd: 0.12, dmg: 36, spread: 0, reload: 0.55, kick: 1.1, shake: 0, semi: true },
+  rifle: { name: '.44 Magnum', mag: 8, cd: 0.15, dmg: 50, bd: 44, spread: 0, reload: 0.6, kick: 1.45, shake: 0, semi: true },
   shotgun: { name: 'Auto Shotgun', ammo: 36, cd: 0.24, dmg: 24, bd: 7, pellets: 9, spread: 0.055, kick: 1.6, shake: 0.06 },
   /* 0.23.0 the minigun is gone (Jacob: "it's too powerful"). bd: what one round or pellet does to the boss, so a heavy gun helps against him without ending it */
   hmg: { name: '.50 Cal', ammo: 100, cd: 0.1, dmg: 110, bd: 24, pierce: 3, spread: 0.006, kick: 1.0, shake: 0.03 }
@@ -218,7 +220,7 @@ const FLASHT = new THREE.TextureLoader().load('assets/fx3/muzzle_star.webp'); FL
    with their own normal maps, from Sketchfab (CC BY, see CREDITS.md): the Scar-H for the rifle.
    fpGroup turns the longest axis to +X with the muzzle at +X, and puts the tip at the bore centre of the barrel's very end, measured
    from the mesh, so the flash sits on the muzzle */
-const FPG = {}; const loadFP = () => Promise.all([['hands', 'assets/fp/fp_hands.glb'], ['shotgun', 'assets/fp/fp_shotgun.glb'], ['hmg', 'assets/fp/fp_hmg.glb']].map(([k, u]) => opt(u, true).then(g => { if (g) FPG[k] = k === 'hands' ? g : g.scene })));
+const FPG = {}; const loadFP = () => Promise.all([['hands', 'assets/fp/fp_44.glb'], ['shotgun', 'assets/fp/fp_shotgun.glb'], ['hmg', 'assets/fp/fp_hmg.glb']].map(([k, u]) => opt(u, true).then(g => { if (g) FPG[k] = k === 'hands' ? g : g.scene })));
 function fpGroup(scene, grip = 0.3, roll = 0) {
   const gun = scene.clone(true), a = new THREE.Group(), g2 = new THREE.Group(); a.add(gun); g2.add(a); g2.updateMatrixWorld(true);
   const pts = []; gun.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i += 2) pts.push(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)) });
@@ -377,7 +379,7 @@ function stepView(dt, rdt) {
   const rl = GS.rel > 0 ? Math.sin(Math.min(1, 1 - GS.rel / GUN.rifle.reload) * Math.PI) : 0;
   VM.position.set(VMP[0] + bx * 0.4, VMP[1] - vmSwap * 0.9 - rl * 0.14 + by * 0.4, VMP[2] + VIEW.kick * 0.05);
   VMH.rotation.z = rl * 0.7; VMH.rotation.x = -rl * 0.5;
-  stepFlash(rdt); stepVM2(rdt, AIM, VIEW, vmSwap);
+  stepFlash(rdt); VM2.env = LOOK.env || null; stepVM2(rdt, AIM, VIEW, vmSwap, GS.rel > 0 ? 1 - GS.rel / GUN.rifle.reload : 0, GS.mag <= 0);
   // the torch rides the gun and lights where you aim
   const tch = W.torch; if (tch) { tch.position.set(cam.position.x, cam.position.y - 0.25, cam.position.z).addScaledVector(_d, 0.75);  /* starts past the hands: from under the eye it blew the forearms out white */ tch.target.position.copy(cam.position).addScaledVector(_d, 18); tch.target.updateMatrixWorld(); let nd = 12; for (const e of EN) if (e.alive) { const d = Math.hypot(e.x - cam.position.x, e.z - cam.position.z); if (d < nd) nd = d } NEAR += (nd - NEAR) * 0.06; tch.intensity = P.dead ? 0 : 44 * clamp((NEAR - 1.2) / 8, 0.2, 1)  /* 0.16.0 eases down for anything close, the way an eye would, so skin keeps its colour */ }
 }
@@ -388,13 +390,13 @@ function stepFlash(rdt) { const U = vmFlash.userData; if (!vmFlash.visible) retu
 function popFlash() { if (VM2.w) return vm2Fire(); const U = vmFlash.userData, v = VMG[GS.w]; vmFlash.visible = true; U.d = U.t = rnd(0.05, 0.065); U.s = { shotgun: 0.19, hmg: 0.15, rifle: 0.11 }[GS.w] * rnd(0.9, 1.1); U.star.material.rotation = rnd(0, 6.28); U.cone.rotation.z = rnd(0, 1.57);
   const f = (Math.random() * 15) | 0; FLASHT.offset.set((f % 4) * 0.25, 0.75 - ((f / 4) | 0) * 0.25);
   if (v) { v.tip.updateMatrixWorld(true); vmFlash.position.copy(VM.worldToLocal(v.tip.getWorldPosition(_p))); U.light.position.copy(vmFlash.position); U.light.position.z += 0.06 } }
-function muzzleWorld(out) { const v = VMG[GS.w]; if (!v || !VM.visible) return out.copy(cam.position).addScaledVector(_d, 0.6).setY(cam.position.y - 0.2); v.tip.updateMatrixWorld(true); return v.tip.getWorldPosition(out) }
+function muzzleWorld(out) { if (VM2.w && VM.visible) { vm2Muzzle(out); out.z = 0.5; out.unproject(cam).sub(cam.position).normalize(); return out.multiplyScalar(0.7).add(cam.position) } const v = VMG[GS.w]; if (!v || !VM.visible) return out.copy(cam.position).addScaledVector(_d, 0.6).setY(cam.position.y - 0.2); v.tip.updateMatrixWorld(true); return v.tip.getWorldPosition(out) }
 
 // ---------- shooting: hitscan from the camera through the cursor; generous bodies, a light aim assist ----------
 const _o = new THREE.Vector3(), _dir = new THREE.Vector3(), _mz = new THREE.Vector3(), _sp = new THREE.Vector3();
 /* 0.6.2 hit zones follow the body you see: the body cylinder starts at the feet's real height (a zombie climbing a sill or fence is
    lifted up to 2 m) and reaches the head bone; the head is a sphere on the head bone itself (hunched walkers, lunges, bodies getting up) */
-const _hv = new THREE.Vector3();
+const _hv = new THREE.Vector3(), _pb = new THREE.Vector3();
 function headBone(e) { const c = e.c; if (!c) return null; if (c.hb === undefined) { let hd = null; if (c.m) c.m.traverse(o => { if (!hd && o.isBone && /(^|rig|:)Head$/.test(o.name)) hd = o }); c.hb = hd } return c.hb }
 function bodyHit(e, o, d) {
   if (!e.alive) return null; const boss = e.type === 'boss', r = (e.r * 1.45 + 0.16) * (boss ? 1 : 1 + (DIFF.hit - 1) * 0.6), y0 = e.c && e.c.root ? e.c.root.position.y || 0 : 0, hb = boss ? null : headBone(e);
@@ -403,6 +405,10 @@ function bodyHit(e, o, d) {
   let best = null;
   if (hb) { const dl = d.lengthSq(), th = ((_hv.x - o.x) * d.x + (_hv.y - o.y) * d.y + (_hv.z - o.z) * d.z) / dl;
     if (th > 0.3) { const qx = o.x + d.x * th - _hv.x, qy = o.y + d.y * th - (_hv.y + 0.05), qz = o.z + d.z * th - _hv.z; const hr = Math.max(0.26 * DIFF.hit, th * Math.sqrt(dl) * Math.tan(cam.fov * Math.PI / 360) * 2 * 0.022 * 0.7);  /* 0.14.0 a far head never counts as smaller than about 1.5% of the screen height */ if (qx * qx + qy * qy + qz * qz < hr * hr) best = { e, t: th, y: o.y + d.y * th, head: true } } }
+  /* 0.24.0 (Jacob: "zombies crawled on the ground but I could not aim at them"): one lying along the ground, or stretched over a wall or a roof, is hit on its limbs and back, where you see them. The upright
+     cylinder below only counted where the shot passed over its hips */
+  const PB = !boss && (e.crawl || e.cl) && hitBones(e.c); if (PB) { const dl = d.lengthSq(); let bq = 1; best = null;
+    for (const n in PB) { PB[n].getWorldPosition(_pb).sub(o); const t = _pb.dot(d) / dl; if (t < 0.3) continue; const q2 = _pb.addScaledVector(d, -t).lengthSq(), rr = (/chest|gut/.test(n) ? 0.36 : 0.25) * DIFF.hit; const k = q2 / (rr * rr); if (k < bq) { bq = k; best = { e, t, y: o.y + d.y * t, head: n === 'head' } } } if (best) return best }
   const hx = d.x, hz = d.z, a = hx * hx + hz * hz; if (a < 1e-8) return best;
   const rx = e.x - o.x, rz = e.z - o.z, t = (rx * hx + rz * hz) / a; if (t < 0.3) return best;
   const cx = o.x + hx * t - e.x, cz = o.z + hz * t - e.z, dd = Math.hypot(cx, cz); if (dd > r) return best;
@@ -414,8 +420,8 @@ function bodyHit(e, o, d) {
 }
 function assist(sx, sy) {  // the nearest chest on screen within a small ring of the cursor (bigger in Lightgun Mode)
   const R2 = (SET.lg ? 58 : 38) ** 2; let best = null, bd = R2;
-  for (const e of EN) { if (!e.alive) continue; for (const yy of [1.15, e.type === 'boss' ? 2.6 : 1.55]) { _sp.set(e.x, yy, e.z).project(cam); if (_sp.z > 1) continue;
-    const px = (_sp.x + 1) / 2 * innerWidth, py = (1 - _sp.y) / 2 * innerHeight, q = (px - sx) ** 2 + (py - sy) ** 2; if (q < bd) { bd = q; best = { e, y: yy } } } }
+  for (const e of EN) { if (!e.alive) continue; for (let yy of [1.15, e.type === 'boss' ? 2.6 : 1.55]) { let ax = e.x, az = e.z; if (e.crawl || e.cl) { chestOf(e, _sp); ax = _sp.x; yy = _sp.y; az = _sp.z } _sp.set(ax, yy, az).project(cam); if (_sp.z > 1) continue;
+    const px = (_sp.x + 1) / 2 * innerWidth, py = (1 - _sp.y) / 2 * innerHeight, q = (px - sx) ** 2 + (py - sy) ** 2; if (q < bd) { bd = q; best = { e, x: ax, y: yy, z: az } } } }
   return best;
 }
 function fire() {
@@ -426,7 +432,7 @@ function fire() {
     const sp = g.spread * (n === 1 ? 1 : 1.6); if (sp) { _dir.x += rnd(-sp, sp); _dir.y += rnd(-sp, sp) * 0.7; _dir.z += rnd(-sp, sp); _dir.normalize() }
     if (scan(_o, _dir, g, i === 0)) any = true;
   }
-  if (!any && n === 1) { const a = assist(AIM.x, AIM.y); if (a) { _dir.set(a.e.x, a.y, a.e.z).sub(cam.position).normalize(); if (scan(cam.position, _dir, g, false)) any = true } }
+  if (!any && n === 1) { const a = assist(AIM.x, AIM.y); if (a) { _dir.set(a.x, a.y, a.z).sub(cam.position).normalize(); if (scan(cam.position, _dir, g, false)) any = true } }
   if (any) { G.hits++; G.chain++; G.chainT = 2.6; xh('hit') }
   // feel: the recorded shot, flash, light, kick, shake
   if (GS.w === 'rifle') gunshot(true); else heavyShot(GS.w);
@@ -437,16 +443,19 @@ function fire() {
 }
 // one ray: zombies first, unless a prop, wall or the street is closer; returns true when a zombie took it
 function scan(o, d, g, tracerOn) {
-  const hits = []; for (const e of EN) { const h = bodyHit(e, o, d); if (h) hits.push(h) } hits.sort((a, b) => a.t - b.t);
+  const hits = []; for (const e of EN) { const h = bodyHit(e, o, d); if (h) hits.push(h) } hits.sort((a, b) => a.t - b.t); let post = null;
   // what stops the round: cover, cars, barrels and walls (2D boxes with a height), else the street
   let stopT = 80, prop = null; const hl = Math.hypot(d.x, d.z);
   /* 0.13.0: a round that clears low cover (a bench, a barrier) carries on to the wall behind it; it used to fly through the building */
   if (hl > 1e-4) { const ux = d.x / hl, uz = d.z / hl; let s0 = 0;
     for (let k = 0; k < 4 && s0 < 80; k++) { const c = rayCover(o.x + ux * s0, o.z + uz * s0, ux, uz, 80 - s0, 0.05); if (!c) break; const s = s0 + c.t, tp = s / hl, yy = o.y + d.y * tp;
       if (c.box.thin) { if (yy <= c.box.h && yy > 0 && (!c.box.fence || shootFence(c.box.fence, o.x + d.x * tp, yy, ux, uz, GS.w))) { if (!c.box.fence) sparks(o.x + d.x * tp, yy, o.z + d.z * tp, 3, [0.42, 0.3, 0.18], 4); impact('stone', o.x + ux * s, o.z + uz * s) } s0 = s + 0.4; continue }  /* 0.19.0 board fences: a crawler behind one could be seen through the gaps but never hit */
+      /* 0.24.0 (Jacob: "hit box issue on a pole; it blocked shots"): a post, or a stand you can see through, never saves the zombie behind it. With nobody there the round still marks the post itself, not the air round it */
+      if (c.box.soft || c.box.h > 1.4 && Math.max(c.box.hx, c.box.hz) <= 0.3) { if (!post && !c.box.soft && yy <= c.box.h && yy > 0 && Math.abs((c.box.cx - o.x) * uz - (c.box.cz - o.z) * ux) < 0.12) post = { t: tp, b: c.box }; s0 = s + 2 * Math.max(c.box.hx, c.box.hz) + 0.05; continue }
       if (yy <= c.box.h + 0.05) { stopT = tp; prop = c.box; break } s0 = s + 2 * Math.max(c.box.hx, c.box.hz) + 0.05 } }
   for (const l of LINTEL) { if (l.lv !== LV.cur) continue; const x = l.axis === 'x', dn = x ? d.x : d.z; if (Math.abs(dn) < 1e-5) continue; const t = (l.c - (x ? o.x : o.z)) / dn; if (t < 0.2 || t > stopT) continue; const u = x ? o.z + d.z * t : o.x + d.x * t, yy = o.y + d.y * t; if (u > l.a && u < l.b && yy > l.y0 && yy < l.y1) { stopT = t; prop = null } }
   if (d.y < 0) { const tg = -o.y / d.y; if (tg < stopT) { stopT = tg; prop = null } }
+  if (post && post.t < stopT && !hits.some(h => h.t > post.t && h.t < stopT)) { stopT = post.t; prop = post.b }
   // pickups lying on the street: shoot them to take them
   for (const p of PICK) { const tp = (p.x - o.x) * d.x + (0.55 - o.y) * d.y + (p.z - o.z) * d.z; if (tp < 0.5 || tp > stopT + 0.5 || p.t > p.life || (p.kind === 'gun' && GS.w !== 'rifle')) continue;  /* 0.2.1: a heavy gun in hand is never swapped by a stray round */
     const q = Math.hypot(o.x + d.x * tp - p.x, o.y + d.y * tp - 0.55, o.z + d.z * tp - p.z); if (q < (p.kind === 'gun' ? 1.05 : 0.8)) { collect(p); return true } }
@@ -483,8 +492,8 @@ let HLF = 9;  /* how fast the light of a hit fades */
    breaks an attack he is winding up (at most every 2.5 s) */
 const _wp = new THREE.Vector3(), WEAK = ['armR', 'armL', 'head'];
 function weakPos(e, out) { const H = hitBones(e.c), b = H && H[WEAK[Math.min(2, e.phase)]]; if (b) return b.getWorldPosition(out); return out.set(e.x, 2.7, e.z) }
-function onWeak(e, o, d) { weakPos(e, _wp).sub(o); const t = _wp.dot(d); return t > 0.3 && _wp.lengthSq() - t * t < (0.42 * DIFF.hit) ** 2 }
-function weakHit(e) { G.weakN = (G.weakN || 0) + 1; if ((e.state === 'throw' || e.state === 'cwind') && !(CLOCK.t < e.brkT)) { e.brkT = CLOCK.t + 2.5; e.state = 'move'; e.cool = 1.4; hitStop(0.06); shake(0.15); addScore(1000 * mult()); popAt(e.x, 3.2, e.z, 'Attack Broken', 'big') } }
+function onWeak(e, o, d) { weakPos(e, _wp).sub(o); const t = _wp.dot(d); return t > 0.3 && _wp.lengthSq() - t * t < (0.5 * DIFF.hit) ** 2 }
+function weakHit(e) { G.weakN = (G.weakN || 0) + 1; if ((e.state === 'throw' || e.state === 'cwind') && !(CLOCK.t < e.brkT)) { e.brkT = CLOCK.t + 1; e.state = 'move'; e.cool = 1.9;  /* 0.24.0 every ring can be broken: for 2.5 s after one, the next could not */ hitStop(0.06); shake(0.15); addScore(1000 * mult()); popAt(e.x, 3.2, e.z, 'Attack Broken', 'big') } }
 function collect(p) {
   p.t = p.life + 1;  // stepPickups removes it this frame
   if (p.kind === 'gun') { giveHeavy(p.w); holdDrops(15) }
@@ -494,7 +503,7 @@ function collect(p) {
 }
 /* 0.15.0 a horde is never left to the pistol: when a heavy gun runs dry, the next crate lands */
 function hordeCrate() { const b = G.phase === 'stop' && G.stopNode && G.stopNode.stop.beats[G.beat]; if (!b || !b.horde) return; later(0.5, () => { if (G.state !== 'play' || GS.w !== 'rifle' || PICK.some(p => p.kind === 'gun')) return; const a = Math.atan2(b.look[0] - VIEW.x, b.look[1] - VIEW.z); dropGun(VIEW.x + Math.sin(a) * 6, VIEW.z + Math.cos(a) * 6, G.hcr = G.hcr === 'hmg' ? 'shotgun' : 'hmg') }) }
-function startReload() { if (GS.w !== 'rifle' || GS.rel > 0 || GS.mag === GUN.rifle.mag) return; GS.rel = GUN.rifle.reload; vm2Reload(GUN.rifle.reload); snd('reload', { vol: 0.8 }); hudAmmo() }
+function startReload() { if (GS.w !== 'rifle' || GS.rel > 0 || GS.mag === GUN.rifle.mag) return; GS.rel = GUN.rifle.reload; snd('reload', { vol: 0.8 }); hudAmmo() }
 function stepGun(dt) {
   GS.cd -= dt;
   if (GS.rel > 0) { GS.rel -= dt; if (GS.rel <= 0) { GS.rel = 0; GS.mag = GUN.rifle.mag; snd('rack', { vol: 0.6 }); hudAmmo() } }
@@ -503,7 +512,7 @@ function stepGun(dt) {
   const want = GUN[GS.w].semi ? GS.buf > 0 : AIM.down || G.botFire;
   if (want && !P.dead && GS.cd <= 0 && GS.rel <= 0 && vmSwap < 0.15) {
     GS.buf = 0; if (GS.w === 'rifle' && GS.mag <= 0) { if (AIM.fresh) snd('click', { vol: 0.6, gap: 0.2 }); startReload() }  // easy mode: an empty trigger pull reloads
-    else { fire(); GS.cd = Math.max(GS.cd, -dt) + Math.ceil(GUN[GS.w].cd * 60 - 0.01) / 60; /* 0.13.1 the fire rate each gun had at 60 fps, kept at any frame rate */ if (GS.w === 'rifle') { if (--GS.mag <= 0) startReload() } else if (--GS.ammo <= 0) { setGun('rifle'); banner('Pistol', 'Heavy Gun Empty'); hordeCrate() } hudAmmo() }
+    else { fire(); GS.cd = Math.max(GS.cd, -dt) + Math.ceil(GUN[GS.w].cd * 60 - 0.01) / 60; /* 0.13.1 the fire rate each gun had at 60 fps, kept at any frame rate */ if (GS.w === 'rifle') { if (--GS.mag <= 0) startReload() } else if (--GS.ammo <= 0) { setGun('rifle'); banner(GUN.rifle.name, 'Heavy Gun Empty'); hordeCrate() } hudAmmo() }
   }
   AIM.fresh = false;
 }
@@ -807,11 +816,12 @@ function hud(force) {
 }
 // lock-on rings (Virtua Cop): a red ring closes on a zombie winding up a swipe; it lands when the ring closes. Shooting it staggers the swipe
 /* 0.14.0 rings are sized to the zombie, 18 to 40% of the short side of the screen. The Marauder's ring sits on his weak point all the time and closes as he winds up */
+const chestOf = (e, o) => { const H = hitBones(e.c); return H ? H.chest.getWorldPosition(o) : o.set(e.x, 1.35 + (e.c && e.c.root ? e.c.root.position.y || 0 : 0), e.z) };
 const LOCKS = []; function stepLocks() { let n = 0; const sh = Math.min(innerWidth, innerHeight);
   if (G.state === 'play') for (const e of EN) { const boss = e.type === 'boss'; if (!e.alive || (!boss && e.state !== 'wind')) continue;
-    if (boss) weakPos(e, _sp); else { _sp.set(e.x, 1.35, e.z) } const dist = _sp.distanceTo(cam.position); _sp.project(cam); if (_sp.z > 1) continue;
+    if (boss) weakPos(e, _sp); else chestOf(e, _sp);  /* 0.24.0 on the body itself: over a crawler it was drawn a metre above it, round nothing */ const dist = _sp.distanceTo(cam.position); _sp.project(cam); if (_sp.z > 1) continue;
     let el = LOCKS[n]; if (!el) { el = document.createElement('div'); el.className = 'lock'; document.body.appendChild(el); LOCKS.push(el) } n++;
-    const atk = !boss || e.state === 'throw' || e.state === 'cwind', k = !atk ? 0 : clamp(e.t / (e.state === 'cwind' ? 0.95 * DIFF.tell : tellOf(e)), 0, 1), hpx = innerHeight / (2 * dist * Math.tan(cam.fov * Math.PI / 360));
+    const atk = !boss || e.state === 'throw' || e.state === 'cwind', k = !atk ? 0 : clamp(e.t / (e.state === 'cwind' ? CWIND * DIFF.tell : e.crawl ? tellOf(e) * 1.1 : tellOf(e)), 0, 1), hpx = innerHeight / (2 * dist * Math.tan(cam.fov * Math.PI / 360));
     const sz = boss ? clamp(hpx * 1.0, sh * 0.09, sh * 0.3) * (atk ? 1.9 - k * 0.9 : 1) : clamp(hpx * 1.3, sh * 0.18, sh * 0.4) * (1 - k * 0.6); /* 0.15.2 one size, scaled: changing its width laid out and repainted the ring every frame */ const B = Math.round(sh * 0.4); if (el.B !== B) { el.B = B; el.style.width = el.style.height = B + 'px' } if (!el.on) { el.on = true; el.style.display = 'block' }
     el.style.transform = `translate(${(_sp.x + 1) / 2 * innerWidth - sz / 2}px,${(1 - _sp.y) / 2 * innerHeight - sz / 2}px) scale(${sz / B})`; el.classList.toggle('hot', atk && k > 0.7) }
   for (let i = n; i < LOCKS.length; i++) if (LOCKS[i].on) { LOCKS[i].on = false; LOCKS[i].style.display = 'none' } }
@@ -899,7 +909,7 @@ const SHEETS = ['set', 'how', 'changes', 'cred'];
 function sheet() { const id = SHEETS.find(i => $(i).classList.contains('on')); if (!id) return false; $(id).classList.remove('on'); return true }
 document.addEventListener('click', e => { const o = e.target.closest && e.target.closest('[data-open]'); if (o) { sheet(); $(o.dataset.open).classList.add('on'); const s = $(o.dataset.open).querySelector('.scroll'); if (s) s.scrollTop = 0 } else if (e.target.closest && e.target.closest('[data-back]')) sheet() });
 /* the artists whose CC BY work is in the game (full list with links: CREDITS.md) */
-const CREDITS = [['Zombies And Moves', 'Meshy; Adobe Mixamo; "Umbra Marauder Rig" by DM-913'], ['Guns And Hands', '"FPS Pistol Animations" by Cransh; "Remington 870" by tris.blend; "M249 Light Machine Gun" by AK; "RPG7" by m7md_3bdh; "Scar-H First-Person" by Jainesh Pathak; "FPS Character Animation Pack Saps-12" by DuqueCD7; "Browning M2" by Amapsis; "Machine Gun Muzzle Flash Test Effect" by maxi.ariani'],
+const CREDITS = [['Zombies And Moves', 'Meshy; Adobe Mixamo; "Umbra Marauder Rig" by DM-913'], ['Guns And Hands', '"Desert Eagle" by ELIZION; "Remington 870" by tris.blend; "M249 Light Machine Gun" by AK; "RPG7" by m7md_3bdh; "Scar-H First-Person" by Jainesh Pathak; "FPS Character Animation Pack Saps-12" by DuqueCD7; "Browning M2" by Amapsis; "Machine Gun Muzzle Flash Test Effect" by maxi.ariani'],
   ['Cars', 'Daniel Zhabotinsky; "Mercedes Benz Sprinter 2006" by Max; "Generic Civil Service Vehicles Pack" by Comrade1280; "Dodge Charger Police NYPD" by David_Holiday'],
   ['Buildings And Street', '"Realistic Chicago Buildings" and "London, Kinnaird House" by 99.Miles; "Old Apartment Building" and "Modular Apartment Building" by jimbogies; "Buildings Front" by Zambur; "Concrete Barrier" by Myjato; "Abandoned Street Lights Pack" by sergeilihandristov; "Street Asset Pack" by vmatthew; "Dumpster" by TheMadraver; "Chain Link Fence" by Kain Hunter; "Red Brick Pile" by 3DWALKABOUT; "Debris Pack" by pranavy94'],
   ["Rosie's Diner", '"Bar Counter American Diner" by Skapeloff; "Diner Classic Leather Bench" by blinkee; "Rusty Old Diner Table" by cansuaydin; "Diner Door" by MickChambers; "Jukebox" by I_Live; "Commercial Refrigerator" by allenbranch; "Commercial Stove" by christiangadelha1; "Commercial Deep Fryer" by JaystGames; "Old Kitchen Cabinets" by GameDevNick; "Wooden Fence" by DmitriyGDS'],

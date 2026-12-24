@@ -381,6 +381,17 @@ function grime(m, { dn = null, da = null, pc = 0.64, wr = 0.32, wd = 0, cracks =
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (dn ? 'roughnessFactor*=mix(0.7,1.3,gDN.b);' : '') + (wet ? 'roughnessFactor=mix(roughnessFactor,' + wr.toFixed(2) + ',pW);' : '')) };
   m.customProgramCacheKey = () => 'grime_' + key;
 }
+/* 0.24.0 a vehicle on fire: soot over the burning end, streaked up from its windows, and a fire you can see through the glass.
+   at: [x, z] of the fire, ax: [x, z] along the vehicle toward the burning end, sill: height of the windows */
+export const BLAZE_T = { value: 0 };
+export function charred(m, at, ax, sill, glass = false) { const f = v => v.toFixed(4);
+  m.onBeforeCompile = sh => { sh.uniforms.tNoise = { value: NOISE }; sh.uniforms.bzT = BLAZE_T;
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vGW;\nvoid main() {').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vGW;uniform float bzT;' + GN + '\nvoid main() {')
+      .replace('#include <map_fragment>', `#include <map_fragment>\nfloat bU=dot(vGW.xz-vec2(${f(at[0])},${f(at[1])}),vec2(${f(ax[0])},${f(ax[1])})),bN=gf(vec2(bU*0.9,vGW.y*0.55)+7.0),bS=gf(vec2(bU*3.1,vGW.y*0.7)+3.0);float bE=smoothstep(-5.4,-0.6,bU+(bN-0.5)*4.0),bUp=smoothstep(${f(sill - 0.5)},${f(sill + 0.5)},vGW.y+(bS-0.5)*1.3);float bK=clamp(bE*(0.62+0.6*bUp)+0.35*bUp*smoothstep(0.45,0.7,bS),0.0,1.0);diffuseColor.rgb=mix(diffuseColor.rgb*(1.0-0.25*bN),vec3(0.013,0.011,0.010)*(0.6+0.9*bS),bK*0.96);${glass ? 'diffuseColor.a=mix(diffuseColor.a,0.82,bE);' : ''}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(max(roughnessFactor,'+(glass?'0.2':'0.72')+'),0.95,bK);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (glass ? `{float bF=gf(vec2(bU*1.3,vGW.y*0.9-bzT*0.55))*0.6+gf(vec2(bU*3.3+5.0,vGW.y*1.7-bzT*1.3))*0.4;bF=smoothstep(0.34,0.72,bF+0.12-0.16*(vGW.y-${f(sill)}))*smoothstep(-3.4,-0.6,bU);totalEmissiveRadiance+=mix(vec3(0.5,0.05,0.004),vec3(2.6,0.9,0.16),bF)*bF*1.5;}` : '')) };
+  m.customProgramCacheKey = () => 'charred' + (glass ? 'G' : '') + at + ax; m.userData.keep = true; m.needsUpdate = true; return m }
 // 0.31.0 road paint: worn and chipped in world space (no two stripes wear alike), never a flat slab
 function roadPaint(col, key) { const m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 });
   m.onBeforeCompile = sh => { sh.uniforms.tNoise = { value: NOISE };
@@ -440,8 +451,9 @@ export function stepWorld(dt, px, pz) { stepLook(dt); stepJobs();
   if (W.moon) { const d = W.moonDir; if (d) W.moon.position.set(px + d[0], d[1], pz + d[2]); else W.moon.position.set(px - 14, 30, pz + 10); W.moon.target.position.set(px, 0, pz) }
   if (W.mistT) W.mistT.value += dt;
   // fires: flames and smoke rising, flicker, nearest ones lit
-  if (FX.on) FX.keepFires(W.fires);
-  for (const f of W.fires) { f.t += dt; f.acc += dt; if (FX.on) FX.burn(f, Math.hypot(f.x - px, f.z - pz) <= 32);
+  FX.blazing = W.blaze; if (FX.on) FX.keepFires(W.fires);
+  if (W.blaze) { BLAZE_T.value += dt; FX.blaze(W.blaze, dt, px, pz) }
+  for (const f of W.fires) { f.t += dt; f.acc += dt; if (f.lit) continue;  /* only the light of a bigger fire (W.blaze) */ if (FX.on) FX.burn(f, Math.hypot(f.x - px, f.z - pz) <= 32);
     if (f.acc > (TOUCH ? 0.11 : 0.06)) { f.acc = 0; const d = Math.hypot(f.x - px, f.z - pz); if (d > 32) continue;
       if (!FX.on) FX.fire.add({ x: f.x + rnd(-.5, .5) * f.s, y: f.y, z: f.z + rnd(-.4, .4) * f.s, vy: rnd(1.2, 2.4), vx: rnd(-.2, .2), vz: rnd(-.2, .2), life: rnd(0.5, 0.8), s0: rnd(0.8, 1.2) * f.s, s1: 0.3, c: [1, 0.75, 0.45], a0: 0.9, a1: 0, vr: rnd(-1, 1) });
       if (f.emb && Math.random() < 0.35) FX.lines.add({ p: [f.x + rnd(-1, 1), f.y + 0.5, f.z + rnd(-1, 1)], v: [rnd(-.6, .6), rnd(2, 4), rnd(-.6, .6)], len: 0.08, grav: -0.5, life: rnd(1, 1.8), w: 0.05, c: [1, 0.55, 0.2] });
@@ -845,7 +857,7 @@ export async function buildLevel() {
 }
 
 // ---------- 0.6.0 levels: each level is a root group plus its own world state (boxes, cars, fires, lamps...). One shows at a time ----------
-const LVK = ['boxes', 'cars', 'bars', 'fires', 'lamps', 'spawns', 'props', 'lampP', 'hydP', 'booms', 'lampHeads', 'blds', 'beacons', 'sand', 'fronts', 'climb', 'rail', 'lampCol'];
+const LVK = ['blaze', 'boxes', 'cars', 'bars', 'fires', 'lamps', 'spawns', 'props', 'lampP', 'hydP', 'booms', 'lampHeads', 'blds', 'beacons', 'sand', 'fronts', 'climb', 'rail', 'lampCol'];
 const ARR = new Set(['boxes', 'cars', 'bars', 'fires', 'lamps', 'spawns', 'props', 'lampP', 'hydP', 'booms', 'fronts', 'climb']);
 export const LV = { cur: null, all: {}, warm: new Set(['block']), n: 0 };  /* warm: levels whose shaders are built; n: the latest start, so a second click while one loads wins */
 /* st null: take the live world state (the block registers itself that way) */
@@ -853,6 +865,7 @@ export function regLevel(id, root, st, mood) { if (!st) { st = {}; for (const k 
   /* 0.23.3 a level that is put away is left alone: its thousand and more parts were still checked for movement on every draw */
   const up = root.updateMatrixWorld; root.updateMatrixWorld = function (f) { if (this.visible) return up.call(this, f) } }
 /* build another level into fresh world state, then put the live level's state back */
+/* 0.24.0 blaze: a vehicle that burns, one a level */
 export function levelBuild(fn) { const keep = {}; for (const k of LVK) { keep[k] = W[k]; W[k] = ARR.has(k) ? [] : undefined } const out = fn(); const st = {}; for (const k of LVK) { st[k] = W[k]; W[k] = keep[k] } W.dirty = true; return { out, st } }
 export function useLevel(id) { if (LV.cur === id) return; const cur = LV.all[LV.cur], L = LV.all[id]; if (!L) return;
   if (cur) { for (const k of LVK) cur.st[k] = W[k]; cur.lfOn = LF.on; cur.root.visible = false }

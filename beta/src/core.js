@@ -43,7 +43,7 @@ export const VMR = { root: null, near: 0.02, S: new THREE.Scene(), rig: new THRE
 export const draw = () => { const v = VMR.root; cam.layers.set(0); if (!v || !v.visible) return R.render(S, cam);
   R.render(S, cam);
   /* 0.15.0 the pistol and hands bring their own scene and camera (pistol.js) */
-  if (VMR.alt && VMR.alt.w) { const V = VMR.alt, ac = R.autoClear, su = R.shadowMap.needsUpdate; V.cam.aspect = cam.aspect; V.cam.updateProjectionMatrix(); R.autoClear = false; R.shadowMap.needsUpdate = false; R.clearDepth(); R.render(V.S, V.cam); R.autoClear = ac; R.shadowMap.needsUpdate = su; return }
+  if (VMR.alt && VMR.alt.w) { const V = VMR.alt, ac = R.autoClear, su = R.shadowMap.needsUpdate; V.cam.aspect = cam.aspect; V.cam.updateProjectionMatrix(); V.S.environment = V.env || S.environment; R.autoClear = false; R.shadowMap.needsUpdate = false; R.clearDepth(); R.render(V.S, V.cam); R.autoClear = ac; R.shadowMap.needsUpdate = su; return }
   /* 0.14.1 the gun has its own small scene. It used to be drawn by running the whole street through the renderer a second time with a
      different set of lights, which also made every street material re-check its shader twice a frame: about half the frame */
   VMR.rig.matrix.copy(cam.matrixWorld); VMR.S.environment = S.environment; VMR.S.environmentIntensity = S.environmentIntensity; VMR.S.fog = S.fog;
@@ -53,7 +53,7 @@ export const draw = () => { const v = VMR.root; cam.layers.set(0); if (!v || !v.
   R.autoClear = ac; R.shadowMap.needsUpdate = su; cam.near = n; cam.fov = fv; cam.updateProjectionMatrix(); cam.layers.set(0) };
 /* 0.15.1 start building the held guns' shaders (both gun scenes) before their first draw */
 export function warmGuns() { VMR.S.environment = S.environment; VMR.S.environmentIntensity = S.environmentIntensity; VMR.S.fog = S.fog;
-  R.compile(VMR.S, cam); if (VMR.alt) R.compile(VMR.alt.S, VMR.alt.cam) }
+  R.compile(VMR.S, cam); if (VMR.alt) { VMR.alt.S.environment = VMR.alt.env || S.environment; R.compile(VMR.alt.S, VMR.alt.cam) } }
 /* 0.15.1 build every shader S needs, side by side, without blocking the page. three.js checks each of a few thousand objects even when
    they share a material; one object per kind of material and mesh is enough. rt: build for drawing into a render target */
 export function buildShaders(camera, rt = null) { const seen = new Set(), L = [];

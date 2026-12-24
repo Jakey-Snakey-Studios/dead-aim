@@ -19,7 +19,7 @@ export const LEVELS = [
       { p: [1.6, 38] },
       { p: [1.6, 30], stop: { name: 'Hollis Street', beats: [
         { look: [-0.6, 14], waves: [['walker', 7], ['runner', 1]], d: [8, 16], from: [[-9.6, 19.7], [-10.6, 19.2], [8.4, 23.6], [9.2, 23.4]], fromK: 0.8, cam: { h: 1.2, p: 0.055, d: 0.7 }, back: [[0, 0.35, -1], [1.5, 0.62, 0.2]] },
-        { look: [-1.6, 14], waves: [['walker', 7], ['runner', 3]], d: [8, 16], from: [[-9.6, 19.7], [-10.6, 19.2], [8.4, 23.6]], fromK: 0.9, top: [[-2.6, 14.5, 'roof', 2.9], [0.3, 14.6, 'roof', 2.9], [2.8, 14.9, 'roof', 2.9]], topK: 0.45, cam: { h: 1.2, p: 0.075, d: 1.2, f: 0.94 }, back: [[0, 0.35, -1], [1.5, 0.62, 0.2]] }] } },
+        { look: [-1.6, 14], waves: [['walker', 7], ['runner', 3]], d: [8, 16], from: [[-9.6, 19.7], [-10.6, 19.2], [8.4, 23.6]], fromK: 0.9, top: [[-3.0, 14.5, 'roof', 2.46], [-1.5, 14.32, 'roof', 2.46], [0.1, 14.13, 'roof', 2.46]], topK: 0.45, cam: { h: 1.2, p: 0.075, d: 1.2, f: 0.94 }, back: [[0, 0.35, -1], [1.5, 0.62, 0.2]] }] } },
       { p: [2.4, 23.5] }, { p: [5, 20.2] },
       { p: [9, 20.2], stop: { name: 'The Garage', beats: [
         { look: [20.4, 21.3], waves: [['walker', 7], ['runner', 2]], d: [5, 12], from: [[21.8, 18.6], [22.6, 18.9], [21.7, 24], [22.3, 23.6]], fromK: 0.8, crate: 'shotgun', cam: { h: 1.45, p: 0.0, d: 0.6 }, back: [[1, 0.25, 0.05], [0.8, 1.1, 1.4]] },
@@ -33,9 +33,10 @@ export const LEVELS = [
         { look: [-0.4, -14], waves: [['walker', 9], ['runner', 3]], d: [8, 18], from: [[-7.6, -13.8], [-8.4, -14.4], [7.6, -18.8], [8.4, -19.4]], fromK: 0.6, cam: { h: 1.5, p: 0.03, d: 0.9 }, back: [[0, 0.3, -1], [0.95, 1.15, 1.4]] },
         { look: [-0.6, 13], waves: [['walker', 8], ['runner', 4]], d: [6, 12], from: [[-9.2, 9], [-10, 9.6], [9.6, 7.6], [10.4, 7]], fromK: 0.95, cam: { h: 1.15, p: 0.06, d: 0.5 }, back: [[0, 0.3, 1], [1.8, 0.7, 0.2]] }] } },
       { p: [0.4, -2] },
-      { p: [0.2, -7.6], stop: { name: 'The Horde', beats: [
-        { look: [0, -36], waves: [['horde', 60]], d: [18, 30], horde: true, crate: 'hmg', from: [[-10, -31.6], [-12, -35.2], [-11, -34.6], [10, -31.6], [12, -33], [11, -34.6]], fromK: 1, cam: { h: 2.6, p: -0.07, f: 0.9, d: 0.8 }, back: [[0, 0.4, -1], [1.3, 0.85, 0.6]] }] } },
-      { p: [0, -14.6], stop: { name: 'The Marauder', beats: [
+      /* 0.24.0 (Jacob: "the horde event felt thin. Move the player closer"): the stop was 24 m from the corners they come round; now it is 13, and twice as many come */
+      { p: [0.2, -17.6], stop: { name: 'The Horde', beats: [
+        { look: [0, -36], waves: [['horde', 130]], d: [12, 20], horde: true, cap: () => 46, crate: 'hmg', from: [[-10, -31.6], [-12, -35.2], [-11, -34.6], [10, -31.6], [12, -33], [11, -34.6]], fromK: 1, cam: { h: 2.1, p: -0.03, f: 0.92, d: 0.4 }, back: [[0, 0.4, -1], [1.3, 0.85, 0.6]] }] } },
+      { p: [0, -19.8], stop: { name: 'The Marauder', beats: [
         { look: [0, -36], waves: [['walker', 6]], d: [10, 16], boss: true, from: [[-8.6, -31.4], [-9.4, -32.2], [8.6, -31.4], [9.4, -32.2]], cam: { h: 1.1, p: 0.07 }, back: [[0, 0.4, -1], [1.4, 0.8, 0.5]] }] } }
     ] },
   /* Level 2: in through Rosie's front door, a fight in the dining room, through the kitchen and out the back into the alley.

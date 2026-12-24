@@ -47,7 +47,7 @@ export function snd(n, { vol = 1, rate = 1, det = 0.08, x = null, z = null, gap 
 }
 // the rifle: a close mechanical crack, a body layer an octave down, and a distant street tail, each from a different take
 export function gunshot(pistol) {
-  if (pistol) { snd('pistol', { vol: 0.8, det: 0.06, gap: 0.02 }); snd('tail', { vol: 0.3, delay: 0.02, gap: 0.05, rate: 1.15 }); return }
+  /* 0.24.0 the .44: the Desert Eagle take, with a second one slowed under it for weight and the street answering */ if (pistol) { snd('pistol', { vol: 0.9, rate: 0.94, det: 0.05, gap: 0.02 }); snd('pistol', { vol: 0.5, rate: 0.6, det: 0.04, gap: 0, delay: 0.004 }); snd('tail', { vol: 0.42, delay: 0.02, gap: 0.05, rate: 0.95 }); return }
   snd('rifle', { vol: 0.85, det: 0.07, gap: 0.02 });
   snd('rifle', { vol: 0.45, rate: 0.62, det: 0.04, gap: 0, delay: 0.004 });  // 0.20.0: more body
   snd('tail', { vol: 0.42, det: 0.06, gap: 0.06, delay: 0.03 });

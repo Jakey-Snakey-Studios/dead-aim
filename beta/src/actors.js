@@ -370,7 +370,7 @@ const DEF = {
   drone: { tpl: ['drone'], hp: 60, sp: [4, 4.6], r: 0.55, reach: 12, tell: 0.7, dmg: 8, cool: 2.8, alien: true, score: 25, fly: 3 },
   // 0.29.0: the horde (src/horde.js): instanced, baked-animation bodies; fast and fragile, they win by numbers
   horde: { tpl: ['h_worker', 'h_officer', 'h_runner'], hp: 70, sp: [3.8, 5.0], r: 0.34, reach: 1.55, tell: 0.75, dmg: 5, cool: 1.2, alien: false, score: 5, horde: true },
-  boss: { tpl: ['boss'], hp: 4700, sp: [2.1, 2.1], r: 1.1, reach: 16, tell: 1.1, dmg: 30, cool: 3.2, alien: true, score: 500 }
+  boss: { tpl: ['boss'], hp: 4700, sp: [2.1, 2.1], r: 1.1, reach: 16, tell: 1.35, dmg: 30, cool: 3.2, alien: true, score: 500 }
 };
 const POOL = {};
 export function newRig(key) { const c = rig(TPL[key]); if (key === 'trooper') attachGun(c); return c }
@@ -647,6 +647,7 @@ function onStair(e) { if (e.type === 'boss') return null; let L = null; for (con
   _rb[0] = -L.ramp[0]; _rb[1] = -L.ramp[1]; if (L.ramp[0]) e.z = clamp(e.z, L.cz - L.hz + 0.55, L.cz + L.hz - 0.55); else e.x = clamp(e.x, L.cx - L.hx + 0.55, L.cx + L.hx - 0.55); return _rb }
 // walk the flow field, or go straight when the path is clear and close
 function seek(e, dist, ux, uz) { if (dist < 7 && clearWalk(e.x, e.z, P.x, P.z)) return [ux, uz]; const f = flowDir(e.x, e.z); if (f.x || f.z) return [f.x, f.z]; return [ux, uz] }
+export const CWIND = 1.2;  /* how long the Marauder winds up a charge */
 const BRAIN = {
   walker(e, dt, dist, ux, uz) { return stand(e, dt, dist, ux, uz, false) },
   runner(e, dt, dist, ux, uz) { return stand(e, dt, dist, ux, uz, true) },
@@ -685,14 +686,14 @@ const BRAIN = {
     if (e.state === 'move') { play(c, 'walk', { ts: 1.1 });
       if (e.hp < e.max * (0.66 - e.phase * 0.33) && e.phase < 2) { e.phase++; e.state = 'roar'; e.t = 0; play(c, 'roar', { once: true }); snd('roar', { vol: 1 }); shake(0.5); HOOK.horde(e.x, e.z); return [0, 0, 0] }
       /* 0.23.0 a charge that ended short left him standing at 3.6 m, his weak spot over the top of the screen, for good: that near, he goes back to the open spot he came in at */
-      if (dist < 5.2 && !(e.bk > 0)) e.bk = 0.8;
-      if ((e.bk = (e.bk || 0) - dt) > 0 && dist < 9) { const hx = (e.home ? e.home[0] : e.x - ux) - e.x, hz = (e.home ? e.home[1] : e.z - uz) - e.z, h = Math.hypot(hx, hz); if (h > 1 && (e.cool > 0 || !seenNow(e))) return [hx / h, hz / h, 2.6] }
+      if (dist < 6.8 && !(e.bk > 0)) e.bk = 0.8;  /* 0.24.0 was 5.2: arms up that near, his ring ran off the top of the screen */
+      if ((e.bk = (e.bk || 0) - dt) > 0 && dist < 10) { const hx = (e.home ? e.home[0] : e.x - ux) - e.x, hz = (e.home ? e.home[1] : e.z - uz) - e.z, h = Math.hypot(hx, hz); if (h > 1 && (e.cool > 0 || !seenNow(e))) return [hx / h, hz / h, 2.6] }
       if (e.cool <= 0 && seenNow(e)) { if (dist > 5 && dist < 16 && Math.random() < 0.45) { e.state = 'cwind'; e.t = 0; e.cx = ux; e.cz = uz } else { e.state = 'throw'; e.t = 0; e.tx = P.x + P.vx * 0.9; e.tz = P.z + P.vz * 0.9; play(c, 'throw', { once: true, ts: 1.2 }) } return [0, 0, 0] }
-      return dist < 5.5 ? [0, 0, 0] : seek(e, dist, ux, uz) }
+      return dist < 7.4 ? [0, 0, 0] : seek(e, dist, ux, uz) }
     if (e.state === 'roar') { if (e.t > clipLen(c, 'roar') * 0.9) { e.state = 'move'; e.cool = 1.5 } return [0, 0, 0] }
-    if (e.state === 'throw') { const k = e.t / tellOf(e); ring(e.tx, e.tz, 4, k);
+    if (e.state === 'throw') { const k = e.t / tellOf(e); /* 0.24.0 no more red circles on the road: they read as targets and nothing was in them. The one ring on his weak point is the warning */
       if (e.t >= tellOf(e)) { e.state = 'move'; e.cool = e.D.cool * (e.phase ? 0.75 : 1); explosion(e.tx, e.tz, 1.1); HOOK.blast(e.tx, e.tz, 4, 32, null, false, true); FX.ichor.add(e.tx, e.tz, 3) } return [0, 0, 0] }
-    if (e.state === 'cwind') { const cw = 0.95 * DIFF.tell, k = e.t / cw; for (let s = 1; s <= 7; s++) ring(e.x + e.cx * s * 2.2, e.z + e.cz * s * 2.2, 1.3, k * 0.8);
+    if (e.state === 'cwind') { const cw = CWIND * DIFF.tell, k = e.t / cw;
       if (e.t >= cw) { e.state = 'charge'; e.t = 0; play(c, 'run', { ts: 1.4 }) || play(c, 'walk', { ts: 2.4 }); snd('roar', { vol: 0.7, rate: 1.1 }) } return [0, 0, 0] }
     if (e.state === 'charge') { if (Math.hypot(P.x - e.x, P.z - e.z) < 3.7 && !e.hitP) { e.hitP = true; hurtPlayer(e.D.dmg, e.cx, e.cz); e.t = 9; e.bk = 2.4 }  /* it hits, stops, and backs off down the street */
       if (e.t > 1.1) { e.state = 'move'; e.hitP = false; e.cool = e.D.cool; shake(0.3) } return [e.cx, e.cz, 13] }
@@ -711,8 +712,8 @@ function slotOf(e) { if (e.slot === undefined || !(CLOCK.t < e.slT)) { e.slT = C
   const m = cam.matrixWorld.elements; return Math.atan2(-m[8], -m[10]) + e.slot }
 /* no legs left to stand on: it drags itself in and claws at you from the edge of view */
 function crawler(e, dt, dist, ux, uz) { const c = e.c; if (e.state === 'lunge' || e.state === 'wind' && e.t > 9) e.state = 'move';
-  if (e.state === 'move') { const vis = seenNow(e); if (vis) e.vis = (e.vis || 0) + dt; play(c, 'crawl', { ts: dist > 4.8 || dist < 4 ? 1.5 : 0.5 }); if (dist < 5 && e.cool <= 0 && vis && winding() < DIFF.wind) { e.state = 'wind'; e.t = 0; snd('zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 0.9, gap: 0.25, max: 2 }) } return dist > 4.6 ? [ux, uz] : dist < 4.1 ? [-ux, -uz, 1.6] : [0, 0, 0]  /* nearer than this it is under the bottom edge of the view */ }
-  if (lostIt(e)) return [0, 0, 0]; const T = tellOf(e) * 1.1; ring(e.x + ux * 0.3, e.z + uz * 0.3, 0.8, e.t / T); if (e.t >= T) { e.state = 'move'; e.cool = e.D.cool + 0.6; hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }) } return [0, 0, 0] }
+  if (e.state === 'move') { const vis = seenNow(e); if (vis) e.vis = (e.vis || 0) + dt; play(c, 'crawl', { ts: dist > 5.8 || dist < 5 ? 1.5 : 0.5 }); if (dist < 6 && e.cool <= 0 && vis && winding() < DIFF.wind) { e.state = 'wind'; e.t = 0; snd('zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 0.9, gap: 0.25, max: 2 }) } return dist > 5.6 ? [ux, uz] : dist < 5.1 ? [-ux, -uz, 1.6] : [0, 0, 0]  /* nearer than this it is under the bottom edge of the view */ }
+  if (lostIt(e)) return [0, 0, 0]; const T = tellOf(e) * 1.1; if (e.t >= T) { e.state = 'move'; e.cool = e.D.cool + 0.6; hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }) } return [0, 0, 0] }
 function stand(e, dt, dist, ux, uz, fast) {
   if (e.crawl) return crawler(e, dt, dist, ux, uz);
   const c = e.c, M = e.mk || (e.mk = e.D.mark + (Math.random() * 2 - 1) * 0.35);
@@ -726,11 +727,12 @@ function stand(e, dt, dist, ux, uz, fast) {
     if (hold) { const s = Math.sin(e.wob + e.t * 0.8) > 0 ? 1 : -1; return [-uz * s, ux * s, 0.6] }
     return seek(e, dist, ux, uz) }
   if ((e.state === 'wind' || e.state === 'lunge') && lostIt(e)) return [0, 0, 0];
-  if (e.state === 'wind') { const T = tellOf(e); ring(e.x + ux * 0.4, e.z + uz * 0.4, 0.9, e.t / T); if (!e.sw && e.t > T - 0.35) { e.sw = true; if (c.acts.attack) play(c, 'attack', { once: true, ts: 1.4, fade: 0.08 }) }
+  if (e.state === 'wind') { const T = tellOf(e); if (!e.sw && e.t > T - 0.35) { e.sw = true; if (c.acts.attack) play(c, 'attack', { once: true, ts: 1.4, fade: 0.08 }) }
     if (e.t >= T) { e.state = 'lunge'; e.t = 0; e.ls = Math.max(2, (dist - 1.7) / 0.3) } return [ux * 0.1, uz * 0.1] }
   if (e.state === 'lunge') { if (dist < 2.2) { hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }); e.state = 'move'; e.t = 0; e.cool = e.D.cool + rnd(0, 0.8) } else if (e.t > 0.7) { e.state = 'move'; e.cool = e.D.cool } return [ux, uz, e.ls * 1.25] }
 }
 function melee(e, dt, dist, ux, uz, fast) {
+  if (e.crawl) return crawler(e, dt, dist, ux, uz);  /* 0.24.0 one of the horde with a leg gone got up again and walked on it */
   const c = e.c;
   if (e.state === 'move') { if (c.mx && e.flinch <= 0) play(c, fast || dist > 9 && e.key === 'cop' ? 'run' : 'walk', { ts: fast ? 1.2 : 1 });
     /* 0.14.0 nobody swipes from outside the screen, or before you have had time to see them */ const vis = seenNow(e); if (vis) e.vis = (e.vis || 0) + dt;
@@ -738,7 +740,7 @@ function melee(e, dt, dist, ux, uz, fast) {
     if ((e.back = (e.back || 0) - dt) > 0) return [-ux, -uz, 2.6];  /* one pressed against you gives ground (it used to jump 7 m away) */
     return seek(e, dist, ux, uz) }
   if (e.state === 'wind' && lostIt(e)) return [0, 0, 0];
-  if (e.state === 'wind') { ring(e.x + ux * 0.9, e.z + uz * 0.9, 0.9, e.t / tellOf(e));
+  if (e.state === 'wind') {
     if (e.t >= tellOf(e)) { e.state = 'move'; e.cool = e.D.cool; if (dist < e.D.reach + 0.3) { hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }) } e.vx += ux * (fast ? 7 : 3); e.vz += uz * (fast ? 7 : 3) } return [ux * 0.2, uz * 0.2] }
 }
 

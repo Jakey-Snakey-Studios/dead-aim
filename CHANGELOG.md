@@ -1,5 +1,17 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.24.0 (Dec 24, 2026) Heavier Hand (Test Page, Working Name)
+Jacob's notes on 0.23.3.
+- **.44 Magnum** in place of the Service Pistol, with no hand holding it, as in Steel Badge ("Desert Eagle" by ELIZION, CC BY 4.0; tools/gun44.mjs). The slide runs back on every shot and stays back on an empty magazine, the magazine changes, the kick is a spring. 50 damage (was 36), a little slower to fire. The recorded Desert Eagle shot has a second, slower take under it.
+- **The burning bus** burns inside, out of its windows on both sides and through the roof, under a black smoke column lit from below. The burning end is sooted. The small fires used to hang in the air beside a clean bus.
+- **The shared effects** (lib/jss-fx.js, now 0.4.2) are on for everybody. ?fx=0 shows the old pictures.
+- **Empty targets.** A crawler's ring was drawn at standing height, a metre over its body. Rings now follow the chest. The red circles on the road (the Marauder's throw and charge, every swipe) are gone.
+- **The Marauder:** a hit on his ring always breaks his attack (for 2.5 s after one it did nothing), his spot is a little bigger and he winds up a quarter longer.
+- **Crawlers** are hit on every part of the body you can see, and stop where the camera can see them. The aim assist finds them. One of the horde with a leg gone no longer gets up and walks.
+- **Posts** and flood light stands never stop a round that has a zombie behind them.
+- **Over the bus:** the roof is 2.48 m high and they crawled at 2.9. They now crawl on it.
+- **The Horde:** the stop is 13 m from the corners they come round (was 24), 130 come (was 60), up to 46 at once. The Marauder's stop moved with it.
+
 ## 0.23.3 (Dec 24, 2026) Lighter Nights (Test Page, Working Name)
 Speed only. Seeded frames against 0.23.2: identical in the diner and the station, 0.002% of pixels or less in Horde Night, up to 0.24% on Hollis Street (the edges of the lighter flood lamp).
 - **Lights:** a lamp out of reach or switched off is skipped, spot by spot. Rough or unlit surfaces no longer work out 24 street-lamp highlights and throw the answer away. One frozen frame drawn both ways in turn at 1080p: 1.7 ms saved in Horde Night, 0.7 ms beside the burning bus.

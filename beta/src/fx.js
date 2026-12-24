@@ -154,7 +154,7 @@ export const FX = {};
 /* 0.23.1 ?fx=1 (test page only): the studio's shared effects, lib/jss-fx.js. Without the switch nothing here loads and FX.on stays unset, so the game plays as it did.
    With it, the shared pictures take over the blast, fire, smoke and dust sheets together; blood, water and hit stars stay ours */
 let FXS = null; const FXK = [0.42, 0.34, 0.32];
-FX.load = async renderer => { if (!/[?&]fx=1\b/.test(location.search)) return; const { createFx } = await import('../../lib/jss-fx.js');
+FX.load = async renderer => { if (/[?&]fx=0\b/.test(location.search)) return;  /* 0.24.0 on for everybody; ?fx=0 shows the old pictures */ const { createFx } = await import('../../lib/jss-fx.js');
   const X = createFx({ S, base: 'assets/fxs/', lite: TOUCH, renderer, tint: FXK, ground: (x, z) => FLOOR.y(x, z), use: TOUCH ? ['boom_a', 'burst', 'smoke', 'fire', 'flame'] : ['boom_hd', 'boom_a', 'boom_b', 'burst', 'smoke', 'cloud', 'fire', 'flame'] }); await X.ready;
   for (const k of ['boom', 'fire', 'smoke']) { FX[k].clear(); FX[k].mesh.visible = false }
   /* old recipes, new pictures. One night tint on everything that is not itself on fire; a flipbook moves by itself, so fewer do the same job */
@@ -162,8 +162,20 @@ FX.load = async renderer => { if (!/[?&]fx=1\b/.test(location.search)) return; c
   FX.smoke = to('smoke', true, 0.7); FX.fire = to('fire', false); FX.dust = to('burst', true); FXS = FX.on = X; FX.flames = new Map(); X.warm() };
 /* a fire that stands and burns, in place of a stream of sprites: one tall flame and a short one beside it */
 FX.burn = (f, near) => { const M = FX.flames, q = M.get(f); if (!near) { if (q) { q.forEach(a => a.stop()); M.delete(f) } return } const h = 2.1 * f.s;
-  if (!q) M.set(f, [FXS.flame(f.x, f.y - 0.25, f.z, h), FXS.flame(f.x + 0.45 * f.s, f.y - 0.25, f.z + 0.3 * f.s, h * 0.66)].map(a => (a.p.c = [0.5, 0.27, 0.12], a))); else q.forEach((a, i) => { a.p.s0 = a.p.s1 = i ? h * 0.66 : h; a.move(f.x + (i ? 0.45 * f.s : 0), f.y - 0.25, f.z + (i ? 0.3 * f.s : 0)) }) };
-FX.keepFires = L => { for (const f of FX.flames.keys()) if (!L.includes(f)) FX.burn(f, false) };
+  if (!q) M.set(f, [FXS.flame(f.x, f.y - 0.25, f.z, h), FXS.flame(f.x + 0.45 * f.s, f.y - 0.25, f.z + 0.3 * f.s, h * 0.66)].map(a => (a.p.c = [0.62, 0.26, 0.08], a))); else q.forEach((a, i) => { a.p.s0 = a.p.s1 = i ? h * 0.66 : h; a.move(f.x + (i ? 0.45 * f.s : 0), f.y - 0.25, f.z + (i ? 0.3 * f.s : 0)) }) };
+FX.keepFires = L => { for (const f of FX.flames.keys()) if (!L.includes(f) && f !== FX.blazing) FX.burn(f, false) };
+/* 0.24.0 (Jacob: "a pass on the burning bus; flames and smoke can be better") a vehicle that burns end to end. L: lines of fire, [x0, z0, x1, z1, y, size, how fast it climbs, how many a second], and
+   where the smoke column stands. The flames are born under a window sill or the edge of a roof, climb, tear and die as they go, so none hangs in the air; the smoke starts lit from below and turns black */
+FX.blaze = (B, dt, px, pz) => { const d = Math.hypot(B.x - px, B.z - pz); if (d > 40) { const a = FX.flames && FX.flames.get(B); if (a) { a.forEach(f => f.stop()); FX.flames.delete(B) } return } const q = TOUCH ? 0.55 : 1;
+  for (const l of B.lines) { l.a = (l.a || Math.random()) + dt * l[7] * q; while (l.a > 1) { l.a--; const k = Math.random(), s = l[5] * rnd(0.75, 1.25), up = l[6] * rnd(0.8, 1.25), hot = rnd(0.75, 1.1);
+    FX.fire.add({ x: l[0] + (l[2] - l[0]) * k, y: l[4] + rnd(-0.1, 0.15), z: l[1] + (l[3] - l[1]) * k, vx: rnd(-0.25, 0.4), vy: up, vz: rnd(-0.2, 0.2), life: rnd(0.4, 0.7), s0: s, s1: s * 0.6, c: [0.95 * hot, 0.36 * hot, 0.085 * hot], a0: 0.7, a1: 0, fade: 0.2, vr: rnd(-0.8, 0.8), gy: -1e6 });
+    if (Math.random() < 0.16) FX.lines.add({ p: [l[0] + (l[2] - l[0]) * k, l[4] + 0.5, l[1] + (l[3] - l[1]) * k], v: [rnd(-0.5, 0.9), rnd(2, 4.4), rnd(-0.6, 0.6)], len: 0.07, grav: -0.4, life: rnd(1, 2.1), w: 0.035, c: [1, 0.5, 0.16] }) } }
+  /* tall flames that stand in the windows and the roof: their feet are inside, so no straight edge shows */
+  if (FXS && !(FX.flames.get(B) || {}).length) FX.flames.set(B, (TOUCH ? B.tall.slice(0, 6) : B.tall).map(([x, y, z, h]) => { const a = FXS.flame(x, y, z, h); a.p.c = [0.66 * rnd(0.85, 1.1), 0.25, 0.07]; return a }));
+  B.s = (B.s || 0) + dt * 8 * q; while (B.s > 1) { B.s--; const [x, z, y, w] = B.smoke[Math.random() * B.smoke.length | 0], v = rnd(0.8, 1.2);
+    FX.smoke.add({ x: x + rnd(-w, w), y, z: z + rnd(-0.4, 0.4), vx: rnd(0.15, 0.5), vy: rnd(1.7, 2.5), vz: rnd(-0.2, 0.2), drag: 0.12, life: rnd(3.4, 4.8), s0: 1.3 * v, s1: 5.6 * v, c: [0.3, 0.24, 0.21], a0: 0.95, a1: 0, fade: 0.14, vr: rnd(-0.25, 0.25), gy: -1e6 });
+    if (Math.random() < 0.6) FX.smoke.add({ x: x + rnd(-w, w), y: y - 0.2, z, vx: rnd(0, 0.3), vy: rnd(1.6, 2.2), vz: 0, life: rnd(0.9, 1.4), s0: 0.9 * v, s1: 2.2 * v, c: [1.9, 0.62, 0.18], a0: 0.4, a1: 0, fade: 0.25, vr: rnd(-0.4, 0.4), gy: -1e6 }) }
+  B.g = (B.g || 0) + dt; for (const [x, y, z, r] of B.glow) FX.glow.add({ x, y, z, life: CLOCK.h, s0: r * (0.92 + 0.08 * Math.sin(B.g * 11 + x) * Math.sin(B.g * 6.3)), c: [1, 0.36, 0.09], a0: 0.2, a1: 0.2 }) };
 /* a round on brick, road or metal: a small kick of dust out from the face it hit */
 FX.chip = (x, y, z, dx, dy, dz) => FXS.burst(x, y, z, 0.8, { c: [2.6, 2.35, 2.1], n: { x: -dx, y: Math.max(0.25, -dy), z: -dz }, count: TOUCH ? 1 : 2 });
 FX.gun = (x, y, z, d, heavy) => FXS.sheets.smoke.add({ x: x + d.x * 0.25, y: y + d.y * 0.25, z: z + d.z * 0.25, vx: d.x * 1.6, vy: 0.35, vz: d.z * 1.6, drag: 3, life: heavy ? 0.7 : 0.9, s0: 0.08, s1: heavy ? 0.6 : 0.42, c: [0.8 * FXK[0], 0.8 * FXK[1], 0.8 * FXK[2]], a0: heavy ? 0.16 : 0.24, a1: 0, fade: 0.1, gy: -1e6, near: 0 });
