@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { makeFinish } from './finish.js';
 export { THREE };
 
 export const $ = id => document.getElementById(id);
@@ -15,6 +16,11 @@ export const SHOWCASE = /showcase/.test(location.hash);
 /* 0.7.0 PC first (Jacob, 20 Dec 2026): a desktop browser is the target. DESK gets the high tier (full draw resolution, 2048
    moon shadows, full anisotropic filtering, a longer haze); touch keeps the iPad budget it had so touch play still runs */
 export const DESK = !TOUCH;
+/* Low Graphics or the full look: why is told above shrink() */
+let GFXQ = Q.get('gfx'); try { GFXQ = GFXQ || localStorage.getItem('da_gfx') } catch (e) {}
+export const LOWGFX = GFXQ ? GFXQ === 'low' : TOUCH;
+/* 0.13.0 style frame: the street look (sky, wet-street reflections, lamp highlights and light cones) on PC High only; ?sf=0 turns it off to compare */
+export const HIFX = DESK && !LOWGFX && Q.get('sf') !== '0';
 document.documentElement.classList.toggle('touch', TOUCH);
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -25,7 +31,8 @@ export const ARENA = 40;
 export const FLOOR = { y: () => 0 };
 
 // ---------- renderer ----------
-export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH, powerPreference: 'high-performance' });
+/* with the shared look (finish.js) the picture is smoothed in its own buffer, so smoothing the canvas too would only cost time */
+export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH && !(HIFX && Q.get('look') !== '0'), powerPreference: 'high-performance' });
 export let PR = +Q.get('pr') || Math.min(devicePixelRatio, DESK ? 2 : 1.25); // desktop draws at the screen's full resolution (up to 2x); touch keeps 1.25
 const PR_MIN = TOUCH ? 0.85 : 0.75;  /* 0.15.2 a PC on a slow graphics chip may drop too (it was stuck at full size) */
 R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
@@ -40,8 +47,10 @@ export const cam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 1, 
    kerbs, road paint and walls flickered against each other from about 20 m out), then the held gun and arms (layer 1) over it with
    their own 2 cm near plane on a cleared depth buffer */
 export const VMR = { root: null, near: 0.02, S: new THREE.Scene(), rig: new THREE.Group() }; VMR.rig.matrixAutoUpdate = false; VMR.S.add(VMR.rig);
-export const draw = () => { const v = VMR.root; cam.layers.set(0); if (!v || !v.visible) return R.render(S, cam);
-  R.render(S, cam);
+/* the finishing pass (finish.js), PC High only; null draws straight to the screen. The held gun goes in after the contact shadows, so it never shades the street */
+export const PIC = HIFX ? makeFinish(R, S, cam) : null;
+export const draw = () => { const v = VMR.root, gun = v && v.visible; cam.layers.set(0); if (PIC && PIC.on) return PIC.render(S, gun ? drawGun : null); R.render(S, cam); if (gun) drawGun() };
+function drawGun() {
   /* 0.15.0 the pistol and hands bring their own scene and camera (pistol.js) */
   if (VMR.alt && VMR.alt.w) { const V = VMR.alt, ac = R.autoClear, su = R.shadowMap.needsUpdate; V.cam.aspect = cam.aspect; V.cam.updateProjectionMatrix(); V.S.environment = V.env || S.environment; R.autoClear = false; R.shadowMap.needsUpdate = false; R.clearDepth(); R.render(V.S, V.cam); R.autoClear = ac; R.shadowMap.needsUpdate = su; return }
   /* 0.14.1 the gun has its own small scene. It used to be drawn by running the whole street through the renderer a second time with a
@@ -50,7 +59,7 @@ export const draw = () => { const v = VMR.root; cam.layers.set(0); if (!v || !v.
   const n = cam.near, ac = R.autoClear, su = R.shadowMap.needsUpdate;
   const fv = cam.fov; if (VMR.fov) cam.fov = VMR.fov; cam.near = VMR.near; cam.updateProjectionMatrix(); R.autoClear = false; R.shadowMap.needsUpdate = false;
   R.clearDepth(); R.render(VMR.S, cam);
-  R.autoClear = ac; R.shadowMap.needsUpdate = su; cam.near = n; cam.fov = fv; cam.updateProjectionMatrix(); cam.layers.set(0) };
+  R.autoClear = ac; R.shadowMap.needsUpdate = su; cam.near = n; cam.fov = fv; cam.updateProjectionMatrix(); cam.layers.set(0) }
 /* 0.15.1 start building the held guns' shaders (both gun scenes) before their first draw */
 export function warmGuns() { VMR.S.environment = S.environment; VMR.S.environmentIntensity = S.environmentIntensity; VMR.S.fog = S.fog;
   R.compile(VMR.S, cam); if (VMR.alt) { VMR.alt.S.environment = VMR.alt.env || S.environment; R.compile(VMR.alt.S, VMR.alt.cam) } }
@@ -76,11 +85,11 @@ export function fitView() {
   R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight;
   // keep about 34 m of street across the short axis whatever the screen shape
   cam.fov = clamp(27 * (1.5 / Math.max(1.2, cam.aspect)) ** 0.35, 22, 33); // 0.22.0: higher and narrower (less lean on tall props)
-  cam.updateProjectionMatrix();
+  cam.updateProjectionMatrix(); if (PIC) PIC.fit();
 }
 addEventListener('resize', fitView); fitView();
 // last resort only: the cost is cut elsewhere first, and it never drops below a sharp floor
-export function lowerRes() { if (PR > PR_MIN) { PR = Math.max(PR_MIN, PR - 0.15); R.setPixelRatio(PR) } }
+export function lowerRes() { if (PR > PR_MIN) { PR = Math.max(PR_MIN, PR - 0.15); R.setPixelRatio(PR); if (PIC) PIC.fit() } }
 
 // ---------- game clock timers (never setTimeout for gameplay) ----------
 /* k: this step as a share of a 60 fps frame (1 at 60 or slower); h: life of a glow that is re-added every frame, always two frames long, so it is as bright at 165 fps as at 60 */ export const CLOCK = { t: 0, k: 1, h: 0.034 };
@@ -110,10 +119,6 @@ function dequant(g, keepN) { g.scene.traverse(o => { if (o.material) for (const 
    GPU memory at Level 1 (about 1.2 GB with geometry and the JS heap), past what iPhone Safari allows a tab. Low Graphics
    shrinks every model texture to 512 px on iPads and 256 px on phones before it reaches the GPU.
    On by default on touch devices; ?gfx=low|high or the title menu's Graphics button (saved as da_gfx) overrides. */
-let GFXQ = Q.get('gfx'); try { GFXQ = GFXQ || localStorage.getItem('da_gfx') } catch (e) {}
-export const LOWGFX = GFXQ ? GFXQ === 'low' : TOUCH;
-/* 0.13.0 style frame: the street look (sky, wet-street reflections, lamp highlights and light cones) on PC High only; ?sf=0 turns it off to compare */
-export const HIFX = DESK && !LOWGFX && Q.get('sf') !== '0';
 const TEXCAP = PHONE ? 256 : 384;  /* phones 256 px (no visible change at an iPhone's draw size), iPads 384 (0.13.3: 512 peaked at 316 MB, the budget is 250) */
 function shrink(g, big = 0) {  /* big: 0.21.0 what fills the screen (the dead, the train, the shopfronts) keeps a 512 px picture on phones; only its colour picture */
   if (!LOWGFX) return g; const done = new Map();
