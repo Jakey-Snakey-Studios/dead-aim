@@ -16,8 +16,9 @@ import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { loadProbe, finishLook, bulletHole } from './look.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Reload } from './pistol.js';
 
-export const VERSION = '0.23.0';
+export const VERSION = '0.23.1';
 export const CHANGES = [
+  ['0.23.1 Eyes Front', 'The camera no longer swings round to look at a wall or the side of a van', 'The Marauder can no longer stop too close to be hit'],
   ['0.23.0 Round The Bus', 'Level 1 is a new place: a bus blocks Hollis Street, so you go through the garage, the yard and the alley to a fallen checkpoint', 'Every fight has its own camera shot and its own light', 'The dead come through set doorways, windows and corners in each fight, never from just anywhere', 'The minigun is gone, and the Marauder puts up a real fight', 'New hit sparks that light up what you hit', 'Less text over the action'],
   ['0.22.0 Meltdown', 'A big hit to the chest blows the whole top of a zombie away: the legs fold and drop', 'Bodies melt into the ground', 'They crawl in through the diner\'s windows, haul themselves up off the train tracks, and come over the roof of the train', 'Shoot the yard fences to pieces, board by board', 'The back alley is walled in and hung with bridges and cables', 'The train stands against the platform, with windows you can see into', 'Hollis Street runs about half as fast again on a PC'],
   ['0.21.1 Clear View', 'Fallen lamp posts stay out of your line of fire', 'The Marauder\'s health bar sits at the bottom, off its head', 'Steel counters in the diner kitchen', 'A lamp at the dark corner of the dead end'],
@@ -326,7 +327,7 @@ function stepView(dt, rdt) {
   if (b) { if (VIEW.beat !== b) { VIEW.beat = b; VIEW.off = 0; VIEW.none = 0 }
     const base = yawTo(b.look[0], b.look[1]); let n = 0, sum = 0, near = null, nd = 18, up = 0, face = 9, sd = 3.8, side = null, boss = false;
     for (const e of EN) { if (!e.alive || e.lie) continue; const d = Math.hypot(e.x - VIEW.x, e.z - VIEW.z); if (d > 18) continue; const y = yawTo(e.x, e.z), q = wrapA(y - VIEW.yw);
-      if (Math.abs(q) < half * 0.88) face = Math.min(face, d); else if (e.type === 'boss') { sd = -1; side = y; boss = true } else if (d < sd) { sd = d; side = y } if (Math.abs(q) < half * 0.88) { if (d < 16) { n++; sum += wrapA(y - base - VIEW.off) }
+      if (Math.abs(q) < half * 0.88) face = Math.min(face, d); else if (e.type === 'boss') { sd = -1; side = y; boss = true } else if (d > 2.5 && tall(VIEW.x, VIEW.z, e.x, e.z)) continue;  /* 0.23.0 never turn to face someone behind a wall or a van: the camera filled with its side */ else if (d < sd) { sd = d; side = y } if (Math.abs(q) < half * 0.88) { if (d < 16) { n++; sum += wrapA(y - base - VIEW.off) }
         /* one standing on a car, a sill or a bin right in front of you: look up at it (its head was over the top of the screen) */
         if (d < 5 && e.c.root) { const h = e.c.root.position.y || 0; if (h > 0.2) up = Math.max(up, Math.atan((h + 1.75 - VIEW.h) / Math.max(1.2, d)) - cam.fov * Math.PI / 360 * 0.55) } }
       if (d < nd) { nd = d; near = y } }
@@ -652,12 +653,14 @@ function startBeat(i) {
   G.spFail = 0;
   G.beatA = 0; G.runN = 0; SW.n = 0; SW.w = undefined; if (Array.isArray(b.from)) for (const w of waysOf(b)) { w.i = 0; w.t = -9 }
   /* 0.20.0 when you have to turn for it, the front of the wave is already on its way */
+  /* 0.23.0 one you walked past on the way in is behind you now: the camera swung round to it and off the shot. It is gone */
+  if (Array.isArray(b.from) && !LVL.mode && i === 0) for (const e of EN) if (e.alive && !e.lie && e.type !== 'boss' && unseen(e.x, e.z)) { e.alive = false; e.dead = 6; e.c.root.visible = false }
   { let n = Math.max(0, G.pre || 0); G.pre = 0; if (!n && !b.horde && !b.boss && !b.train && !b.from && Math.abs(wrapA(yawTo(b.look[0], b.look[1]) - VIEW.yw)) > halfW() * 1.3) n = waiting(b, 3); for (; n > 0; n--) { const j = G.q.indexOf('walker'); if (j < 0) break; G.q.splice(j, 1) } }
   /* 0.2.1: the beat's crate waits until the heavy gun in hand is spent */
   const crate = () => { if (G.state === 'end' || G.state === 'title') return; if (GS.w !== 'rifle') return later(1, crate); /* 0.21.0 only where a shot from your eye reaches it: it could land behind a turnstile, glowing and out of reach */ const a0 = Math.atan2(b.look[0] - VIEW.x, b.look[1] - VIEW.z); let cx = 0, cz = 0; for (let i = 0; i < 24; i++) { const a = a0 + rnd(-0.3, 0.3), L = i < 10 ? 7.5 : 7.5 - (i - 9) * 0.27, sx = Math.sin(a), sz = Math.cos(a); cx = VIEW.x + sx * L; cz = VIEW.z + sz * L; if (!blocked(cx, cz) && !rayCover(VIEW.x, VIEW.z, sx, sz, L - 0.3, 0.45)) break } dropGun(cx, cz, b.crate) }; if (b.crate) later(0.6, crate);
   if (b.boss) later(1.2, () => { /* 0.20.1 the map ends about 16 m past this stop: asking for 23 m or more always failed and the fallback put it on top of you. Now: as far out as the street allows, never nearer than 10 m */
     let p = null; for (let k = 0; k < 6 && !p; k++) { const q = spawnPoint({ look: b.look, d: [Math.max(10, 15 - k), 15] }, 'boss'); if (q && Math.hypot(q[0] - VIEW.x, q[1] - VIEW.z) > 9.5) p = q }
-    if (!p) { const a = Math.atan2(b.look[0] - VIEW.x, b.look[1] - VIEW.z); let d = 16; while (d > 10 && blocked(VIEW.x + Math.sin(a) * d, VIEW.z + Math.cos(a) * d)) d -= 0.5; p = [VIEW.x + Math.sin(a) * d, VIEW.z + Math.cos(a) * d] }  /* 0.5.1: the boss enters in plain view, never behind cover */ const e = spawn('boss', p[0], p[1]); e.hp = e.max = 4600; if (e.c.gore) { e.shT = 0; e.c.gore.u.uSh.value = 0 } G.boss = e; $('boss').classList.add('on'); music('boss'); banner('The Marauder', 'Shoot The Red Ring'); shake(0.4) });
+    if (!p) { const a = Math.atan2(b.look[0] - VIEW.x, b.look[1] - VIEW.z); let d = 16; while (d > 10 && blocked(VIEW.x + Math.sin(a) * d, VIEW.z + Math.cos(a) * d)) d -= 0.5; p = [VIEW.x + Math.sin(a) * d, VIEW.z + Math.cos(a) * d] }  /* 0.5.1: the boss enters in plain view, never behind cover */ const e = spawn('boss', p[0], p[1]); e.hp = e.max = 4600; e.home = [p[0], p[1]]; if (e.c.gore) { e.shT = 0; e.c.gore.u.uSh.value = 0 } G.boss = e; $('boss').classList.add('on'); music('boss'); banner('The Marauder', 'Shoot The Red Ring'); shake(0.4) });
   if (b.horde) { banner('Here They Come', 'Hold The Trigger'); snd('roar', { vol: 0.8 }) }
 }
 function startStop(ni) {

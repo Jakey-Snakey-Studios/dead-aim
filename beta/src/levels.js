@@ -30,13 +30,13 @@ export const LEVELS = [
         { look: [4, 6.7], waves: [['walker', 8], ['runner', 4]], d: [8, 16], from: [[4.6, 10], [4.4, 3.2], [3.4, 10.4], [3.6, 2.6]], fromK: 0.95, crate: 'hmg', cam: { h: 1.25, p: 0.03, d: 1.4, f: 0.86 }, back: [[-1, 0.3, 0.1], [1.7, 0.72, 0.22]] }] } },
       { p: [14, 6.7] }, { p: [4.4, 6.7] },
       { p: [0.6, 3.6], stop: { name: 'The Checkpoint', beats: [
-        { look: [-0.4, -14], waves: [['walker', 9], ['runner', 3]], d: [8, 18], from: [[-9, -13.6], [-9.8, -14.6], [9, -18.4], [9.8, -19.6]], fromK: 0.6, cam: { h: 1.5, p: 0.03, d: 0.9 }, back: [[0, 0.3, -1], [0.95, 1.15, 1.4]] },
+        { look: [-0.4, -14], waves: [['walker', 9], ['runner', 3]], d: [8, 18], from: [[-7.6, -13.8], [-8.4, -14.4], [7.6, -18.8], [8.4, -19.4]], fromK: 0.6, cam: { h: 1.5, p: 0.03, d: 0.9 }, back: [[0, 0.3, -1], [0.95, 1.15, 1.4]] },
         { look: [-0.6, 13], waves: [['walker', 8], ['runner', 4]], d: [6, 12], from: [[-9.2, 9], [-10, 9.6], [9.6, 7.6], [10.4, 7]], fromK: 0.95, cam: { h: 1.15, p: 0.06, d: 0.5 }, back: [[0, 0.3, 1], [1.8, 0.7, 0.2]] }] } },
       { p: [0.4, -2] },
       { p: [0.2, -7.6], stop: { name: 'The Horde', beats: [
         { look: [0, -36], waves: [['horde', 60]], d: [18, 30], horde: true, crate: 'hmg', from: [[-10, -31.6], [-12, -35.2], [-11, -34.6], [10, -31.6], [12, -33], [11, -34.6]], fromK: 1, cam: { h: 2.6, p: -0.07, f: 0.9, d: 0.8 }, back: [[0, 0.4, -1], [1.3, 0.85, 0.6]] }] } },
       { p: [0, -14.6], stop: { name: 'The Marauder', beats: [
-        { look: [0, -36], waves: [['walker', 6]], d: [10, 16], boss: true, cam: { h: 1.1, p: 0.07 }, back: [[0, 0.4, -1], [1.4, 0.8, 0.5]] }] } }
+        { look: [0, -36], waves: [['walker', 6]], d: [10, 16], boss: true, from: [[-8.6, -31.4], [-9.4, -32.2], [8.6, -31.4], [9.4, -32.2]], cam: { h: 1.1, p: 0.07 }, back: [[0, 0.4, -1], [1.4, 0.8, 0.5]] }] } }
     ] },
   /* Level 2: in through Rosie's front door, a fight in the dining room, through the kitchen and out the back into the alley.
      Tight rooms: zombies climb in over window sills and the serving hatch, come through the doors, and over the yard fences

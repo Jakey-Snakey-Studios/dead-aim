@@ -592,7 +592,7 @@ export function stepEnemies(dt, sdt) {
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const L = H.get(k0 + a * 100 + b); if (!L) continue; for (const o of L) { if (o === e) continue; const ox = e.x - o.x, oz = e.z - o.z, d = ox * ox + oz * oz, R = e.r + o.r + 0.1; if (d < R * R && d > 1e-4) { const dd = Math.sqrt(d); sx += ox / dd * (R - dd); sz += oz / dd * (R - dd) } } } }
     const k = 1 - Math.exp(-sdt * 8); e.vx += (mvx * sp - e.vx) * k; e.vz += (mvz * sp - e.vz) * k;
     if (RB) { if (RB[0]) { sz = 0; e.vz = 0 } else { sx = 0; e.vx = 0 } }
-    e.x += (e.vx + sx * 6) * sdt; e.z += (e.vz + sz * 6) * sdt; if (!e.fly) collide(e, e.D.horde ? e.r : e.r + 0.08);
+    e.x += (e.vx + sx * 6) * sdt; e.z += (e.vz + sz * 6) * sdt; if (!e.fly) collide(e, e.D.horde ? e.r : e.r + 0.08, e.type === 'boss' ? 1.2 : 0);
     /* 0.12.1 (Jacob, Review 1: "clipped and no good"): the crowd and the lunges pushed zombies into the camera, where the near plane
        slices their heads open. Nothing on foot comes closer than 1.2 m; every reach is 1.55 m or more, so swipes still land */
     if (!e.fly) { const near = e.type === 'boss' ? 3.4 : 1.2, qx = e.x - P.x, qz = e.z - P.z, qd = Math.hypot(qx, qz); /* 0.20.1 the Marauder too: its charge used to run right through you */ if (qd < near && qd > 1e-3) { e.x = P.x + qx / qd * near; e.z = P.z + qz / qd * near; const vr = (e.vx * qx + e.vz * qz) / qd; if (vr < 0) { e.vx -= vr * qx / qd; e.vz -= vr * qz / qd } } }
@@ -684,7 +684,9 @@ const BRAIN = {
     const c = e.c;
     if (e.state === 'move') { play(c, 'walk', { ts: 1.1 });
       if (e.hp < e.max * (0.66 - e.phase * 0.33) && e.phase < 2) { e.phase++; e.state = 'roar'; e.t = 0; play(c, 'roar', { once: true }); snd('roar', { vol: 1 }); shake(0.5); HOOK.horde(e.x, e.z); return [0, 0, 0] }
-      if ((e.bk = (e.bk || 0) - dt) > 0 && dist < 9) return [-ux, -uz, 2.6];
+      /* 0.23.0 a charge that ended short left him standing at 3.6 m, his weak spot over the top of the screen, for good: that near, he goes back to the open spot he came in at */
+      if (dist < 5.2 && !(e.bk > 0)) e.bk = 0.8;
+      if ((e.bk = (e.bk || 0) - dt) > 0 && dist < 9) { const hx = (e.home ? e.home[0] : e.x - ux) - e.x, hz = (e.home ? e.home[1] : e.z - uz) - e.z, h = Math.hypot(hx, hz); if (h > 1 && (e.cool > 0 || !seenNow(e))) return [hx / h, hz / h, 2.6] }
       if (e.cool <= 0 && seenNow(e)) { if (dist > 5 && dist < 16 && Math.random() < 0.45) { e.state = 'cwind'; e.t = 0; e.cx = ux; e.cz = uz } else { e.state = 'throw'; e.t = 0; e.tx = P.x + P.vx * 0.9; e.tz = P.z + P.vz * 0.9; play(c, 'throw', { once: true, ts: 1.2 }) } return [0, 0, 0] }
       return dist < 5.5 ? [0, 0, 0] : seek(e, dist, ux, uz) }
     if (e.state === 'roar') { if (e.t > clipLen(c, 'roar') * 0.9) { e.state = 'move'; e.cool = 1.5 } return [0, 0, 0] }

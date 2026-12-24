@@ -1,5 +1,11 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.23.1 (Dec 24, 2026) Eyes Front (Test Page, Working Name)
+Found in the first take of the Review 6 clips.
+- **Camera.** It turned to face anyone close by, even someone behind a wall, so the yard fight opened on a brick front and the boss fight on the side of a van. It now ignores anyone it could not see, and one you walked past on the way in is cleared when the fight starts.
+- **The Marauder** could end a charge 3.6 m away with his weak spot over the top of the screen and stay there for good. He goes back to where he came in, steps over low barriers, and his helpers come out of the two far side streets. Six test fights: 27 to 43 s, 17 s with perfect aim.
+- **The Checkpoint** starts sooner: its ways in are nearer.
+
 ## 0.23.0 (Dec 23, 2026) Round The Bus (Test Page, Working Name)
 Jacob: "the boss died in 2 seconds, maybe we remove the minigun", "replace the postal model with one like we use in steel badge", "we also made changes to the steel badge impacts, lets add that here", and "there is something off about how we are making our stages. I can't put my finger on it".
 - **What was off.** Every fight was seen by one camera: same height, same tilt, same lens, standing still. The first street was a 96 m open crossroads built for a top-down game, average brightness 42 of 255 with 45% of the screen near black (the station is about 90, a Virtua Cop 2 frame 85).

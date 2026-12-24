@@ -22,8 +22,8 @@ export function squareUp(o) { o.updateMatrixWorld(true); const P = [], v = new T
   o.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), best * Math.PI / 180)); o.updateMatrixWorld(true); return best }
 function boxOf(o, pad = 0.05, h = null, obj = null) { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); return addBox((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) / 2 + pad, (b.max.z - b.min.z) / 2 + pad, 0, h ?? (b.max.y - b.min.y), obj) }
 // push a circle out of every box it overlaps
-export function collide(p, r) {
-  for (const b of W.boxes) { if (!b.on || b.climb) continue;
+export function collide(p, r, over = 0) {  /* over: he is big enough to step over anything lower than this */
+  for (const b of W.boxes) { if (!b.on || b.climb || b.h < over) continue;
     const dx = p.x - b.cx, dz = p.z - b.cz; if (Math.abs(dx) > b.hx + b.hz + r + 1 || Math.abs(dz) > b.hx + b.hz + r + 1) continue;  // 0.29.0: out of reach on either axis is enough (was both: every box got the full test)
     const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
     const qx = clamp(lx, -b.hx, b.hx), qz = clamp(lz, -b.hz, b.hz); let ex = lx - qx, ez = lz - qz, d = Math.hypot(ex, ez);
