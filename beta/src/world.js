@@ -6,6 +6,7 @@ import { batchStill, shadowOnly, prune } from './batch.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FX, explosion, flash, carBlast } from './fx.js';
 import { snd } from './audio.js';
+import { shapeOf } from './shape.js';
 import { streetLook, stepLook, lookOn } from './look.js';
 
 export const W = { parts: [], boxes: [], cars: [], bars: [], fires: [], lamps: [], spawns: [], props: [], lampP: [], hydP: [], booms: [], dirty: true };
@@ -20,7 +21,7 @@ export function addBox(cx, cz, hx, hz, ry = 0, h = 1.2, obj = null, climb = fals
 export function squareUp(o) { o.updateMatrixWorld(true); const P = [], v = new THREE.Vector3(); o.traverse(m => { if (!m.isMesh) return; const a = m.geometry.attributes.position, st = Math.max(1, (a.count / 900) | 0); for (let i = 0; i < a.count; i += st) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); P.push(v.x, v.z) } });
   let best = 0, ba = 1e9; for (let d = -45; d < 45; d++) { const c = Math.cos(d * Math.PI / 180), s = Math.sin(d * Math.PI / 180); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < P.length; i += 2) { const x = P[i] * c + P[i + 1] * s, z = -P[i] * s + P[i + 1] * c; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z } const A = (x1 - x0) * (z1 - z0) + Math.abs(d) * 1e-4; if (A < ba) { ba = A; best = d } }
   o.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), best * Math.PI / 180)); o.updateMatrixWorld(true); return best }
-function boxOf(o, pad = 0.05, h = null, obj = null) { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); return addBox((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) / 2 + pad, (b.max.z - b.min.z) / 2 + pad, 0, h ?? (b.max.y - b.min.y), obj) }
+function boxOf(o, pad = 0.05, h = null, obj = null) { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); return shapeOf(o, addBox((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) / 2 + pad, (b.max.z - b.min.z) / 2 + pad, 0, h ?? (b.max.y - b.min.y), obj)) }
 // push a circle out of every box it overlaps
 export function collide(p, r, over = 0) {  /* over: he is big enough to step over anything lower than this */
   for (const b of W.boxes) { if (!b.on || b.climb || b.h < over) continue;
@@ -527,7 +528,7 @@ function boomCar(c) { const hooks = c.hooks; c.fuse = 0; c.jolt = 0; c.dead = tr
     const a = Math.atan2(p.z - c.z, p.x - c.x) + rnd(-0.5, 0.5), sp = rnd(4, 7); W.parts.push({ o: wh, vx: Math.cos(a) * sp, vy: rnd(7, 10), vz: Math.sin(a) * sp, wx: rnd(-14, 14), wz: rnd(-14, 14), t: 0, r: 0.35, land: 0 }) }
   // the hulk is thrown up and spun, then lands low on its rims with a slight tilt
   c.vy = rnd(5.5, 7.5); c.wr = rnd(-2.2, 2.2); c.wp = rnd(-1.4, 1.4); c.y = 0; c.air = true;
-  c.box.h = 0.95; W.dirty = true;
+  c.box.h = 0.95; W.dirty = true; if (c.box.vox) c.box.vox = { ...c.box.vox, G: new Int32Array(c.box.vox.G.length) };  /* its glass is gone */
   const paint = (c.paint || new THREE.Color(0x5a5048)).clone().multiplyScalar(0.4), [fx, fz] = carFront(c);
   carBlast(c.x, c.z, 1.6); FX.scorch.add(c.x, c.z, 4);
   for (let i = 0; i < (TOUCH ? 5 : 9); i++) { const a = rnd(0, 6.28), sp = rnd(4, 10), big = i < 3;
@@ -550,7 +551,7 @@ function stepCars(dt, px, pz) {
     if (c.air) { c.vy -= 22 * dt; c.y += c.vy * dt; c.o.rotation.z += c.wr * dt; c.o.rotation.x += c.wp * dt;
       if (c.y <= -0.12 && c.vy < 0) { if (c.vy < -4) { c.vy *= -0.25; c.wr *= 0.3; c.wp *= 0.3; dustCloud(c.x, c.z, 4, 1.4); snd('hitcar', { vol: 0.6, x: c.x, z: c.z }) } else { c.air = false; c.vy = 0; c.y = -0.12;
         c.rz = clamp(c.o.rotation.z, -0.09, 0.09); c.o.rotation.z = c.rz; c.o.rotation.x = clamp(c.o.rotation.x, -0.06, 0.06) } }
-      c.o.position.y = Math.max(-0.12, c.y) }
+      c.o.position.y = c.box.vy = Math.max(-0.12, c.y) }
   }
   for (let i = W.parts.length - 1; i >= 0; i--) { const p = W.parts[i], o = p.o; p.t += dt;
     if (p.t > 12) { o.position.y -= dt * 0.4; if (p.t > 14) { S.remove(o); W.parts.splice(i, 1) } continue }
@@ -766,7 +767,7 @@ export async function buildLevel() {
     const w = new THREE.Group(); w.add(o); w.position.set(x, live ? gy(x, z) : 0, z); w.rotation.y = ry; (live ? S : STATIC).add(w); if (burnt) { burn(o, 0.07); o.traverse(m => { if (m.isMesh && /Glass/i.test(m.material.name)) { m.material.transparent = false; m.material.opacity = 1; m.material.color.setRGB(0.02, 0.02, 0.02); m.material.metalness = 0; m.material.map = null } }); /* 0.34.0: sooted glass (the pack glass glowed lime under the fire) */ W.fires.push({ x, z, y: 1.4, t: rnd(0, 9), acc: 0, s: 1.1 }) }
     const c = { o: w, x, z, hp: 260, max: 260, dead: burnt, car: true, kit: g, own: [o.position.clone(), o.quaternion.clone(), o.scale.clone()], ry, hx: (b.max.x - b.min.x) / 2, stage: 0 };
     c.paint = new THREE.Color(PAINT[g.key] ?? 0x5a5048);
-    c.box = addBox(x, z, (b.max.x - b.min.x) / 2 - 0.05, (b.max.z - b.min.z) / 2 - 0.05, ry, Math.min(2.4, b.max.y - b.min.y), live ? c : null); if (live) { bake(w, 99); W.cars.push(c); W.props.push(c) } return c };
+    c.box = addBox(x, z, (b.max.x - b.min.x) / 2 - 0.05, (b.max.z - b.min.z) / 2 - 0.05, ry, Math.min(2.4, b.max.y - b.min.y), live ? c : null); shapeOf(w, c.box, g.scene); if (live) { bake(w, 99); W.cars.push(c); W.props.push(c) } return c };
   [[-3.5, -14, 1.5], [4.6, 22.4, 1.6], [-15, 2.5, 0.1], [17, -3, 0.05], [-26, 4, 0.12], [28, -4.2, 3.1], [4.6, -29.5, 1.62], [-4.4, 28, 1.5]].forEach(([x, z, ry], i) => carAt(CK[['wagon', 'negotiator', 'van', 'town', 'postvan', 'pickup', 'illinois', 'pickup'][i]], x, z, ry, true));
   const bayM = new THREE.MeshStandardMaterial({ color: 0x8f897a, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 });
   const stopM = PBR('Concrete046', [0.5, 0.1], { col: 0x9a948a, rough: 0.85 });
@@ -788,7 +789,7 @@ export async function buildLevel() {
   const landmark = (g, x, z, ry, len, { burnt = true, tilt = 0, fire = burnt } = {}) => { const o = prep(g.scene.clone(true)); if (burnt) burn(o, 0.38);
     squareUp(o); o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o, true), sz = b.getSize(new THREE.Vector3()), sc = len / Math.max(sz.x, sz.z); o.scale.multiplyScalar(sc);
     o.position.set(-(b.min.x + b.max.x) / 2 * sc, -b.min.y * sc - (burnt ? 0.06 : 0), -(b.min.z + b.max.z) / 2 * sc); const w = new THREE.Group(); w.add(o); w.position.set(x, gy(x, z) || 0.03, z); w.rotation.set(tilt, ry, 0); STATIC.add(w);  /* 0.20.0 on its wheels: all four stood 15 cm deep in the ground */
-    const lx = sz.x * sc, lz = sz.z * sc; addBox(x, z, lx / 2 * 0.97, lz / 2 * 0.95, ry, 2.5);
+    const lx = sz.x * sc, lz = sz.z * sc; shapeOf(w, addBox(x, z, lx / 2 * 0.97, lz / 2 * 0.95, ry, 2.5), g.scene);
     if (fire) { W.fires.push({ x: x + rnd(-1, 1), z: z + rnd(-1, 1), y: Math.min(3, sz.y * sc * 0.5), t: rnd(0, 9), acc: 0, s: 1.3 }); FX.scorch.add(x, z, len * 0.9) } return w };
   // NW: a city bus crashed into the lot and burned out (was the alien drop ship crash until 0.27.0)
   if (K.bus) landmark(K.bus, -25, -25, 0.7, 12, { burnt: true });

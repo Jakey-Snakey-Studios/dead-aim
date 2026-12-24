@@ -5,7 +5,7 @@
    tunnel at each end; the ticket hall is south of the platform's east half (x 14..30, z 11.5..25) behind a turnstile line, with
    stairs up to the street west, east and south. A service passage leaves the platform's west end and turns a corner. */
 import { THREE, S, opt, HOLD, glowTex } from './core.js';
-import { W, addBox, levelBuild, regLevel, bake, grime, lintel } from './world.js';
+import { shapeOf } from './shape.js'; import { W, addBox, levelBuild, regLevel, bake, grime, lintel } from './world.js';
 import { steel, turnstile, poster } from './detail.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { unifyWorld } from './cast.js';
@@ -56,7 +56,7 @@ export async function buildSubway() {
         if (/diffuser|signtxt|street/.test(n) && mt.emissive) m.userData.glow = true } });
     ROOT.add(gl.scene);
     dress(gl.scene);
-    for (const b of lay.boxes) { if (b[1] === 14 && b[2] === 0.16 || b[0] === -27.4 || b[0] === -29 || b[0] === -23.5 || b[0] === -24.2) continue; const x = addBox(b[0], b[1], b[2], b[3], 0, b[4], null, !!b[5]); if (b[6]) x.ramp = b[6] }
+    for (const b of lay.boxes) { if (b[1] === 14 && b[2] === 0.16 || b[0] === -27.4 || b[0] === -29 || b[0] === -23.5 || b[0] === -24.2) continue; const x = addBox(b[0], b[1], b[2], b[3], 0, b[4], null, !!b[5]); if (b[6]) x.ramp = b[6]; /* 0.24.1 the track pit: a kerb to walkers, but a round flies over it and down to the sleepers */ else if (b[4] < 0.2) { x.walk = true; x.pit = 1.3 } else if (Math.max(b[2], b[3]) < 1.6 && b[4] < 3) shapeOf(gl.scene, x) }
     for (const [x, y, z] of lay.lamps) W.lampHeads.push(x, y, z);
     { const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(W.lampHeads, 3));
       ROOT.add(new THREE.Points(hg, new THREE.PointsMaterial({ map: glowTex, color: 0xd8e6ff, size: 0.8, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))) }
@@ -92,9 +92,9 @@ function dress(scene) { scene.updateMatrixWorld(true); const mats = {};
   if (mats.band) grime(mats.band, { key: 's_band', dirt: 0.5 }); if (mats.plate) steel(mats.plate, { key: 'st_plate', tint: 1.2, rough: 0.5, metal: 0.4 }); if (mats.yellow) grime(mats.yellow, { key: 's_yellow', dirt: 0.75 });
   if (mats.glass) { const g = mats.glass; g.transparent = true; g.opacity = 0.42; g.roughness = 0.06; g.metalness = 0.1; g.color.setHex(0x3c4c50); g.depthWrite = false }
   for (const [x, z, hx] of [[-27.4, 5.42, 1.1], [-29, 8.6, 1.1]]) addBox(x, z, hx, 0.35, 0, 0.85);
-  const tm = steel(new THREE.MeshStandardMaterial({ vertexColors: true }), { key: 'st_turn', low: 0.28, rough: 0.3 }), g = turnstile();
-  for (const x of [16, 17.6, 19.2, 20.8, 23.4, 25, 26.6]) { const m = new THREE.Mesh(g, tm); m.position.set(x, 0, 14); m.castShadow = m.receiveShadow = true; ROOT.add(m) }
-  addBox(18.4, 14, 2.56, 0.18, 0, 1, null, true); addBox(25, 14, 1.76, 0.18, 0, 1, null, true);  /* cabinets and arms: one line to get over */
+  const tm = steel(new THREE.MeshStandardMaterial({ vertexColors: true }), { key: 'st_turn', low: 0.28, rough: 0.3 }), g = turnstile(), row = new THREE.Group(); ROOT.add(row);
+  for (const x of [16, 17.6, 19.2, 20.8, 23.4, 25, 26.6]) { const m = new THREE.Mesh(g, tm); m.position.set(x, 0, 14); m.castShadow = m.receiveShadow = true; row.add(m) }
+  shapeOf(row, addBox(18.4, 14, 2.56, 0.18, 0, 1, null, true)); shapeOf(row, addBox(25, 14, 1.76, 0.18, 0, 1, null, true));  /* cabinets and arms: one line to get over */
   /* the wall over each way in */
   lintel('subway', 'x', 14, 17, 21, 2.55, 7); lintel('subway', 'x', 30, 17, 21, 2.55, 7); lintel('subway', 'z', 25, 19, 25, 2.55, 7); lintel('subway', 'x', -26, 5, 9, 2.55, 7); lintel('subway', 'x', -26, -4.5, 1, 3.2, 7);
   /* paper: framed maps and notices along the tiles, some torn loose */

@@ -4,6 +4,7 @@
 // then the back alley (z -3..2) running west to a tall board fence at x -31. Yards behind fences open off the alley's north side.
 import { THREE, S, PBR, opt, HOLD, glowTex, rnd } from './core.js';
 import { W, addBox, levelBuild, regLevel, bake, boxUV, grime, lintel } from './world.js';
+import { shapeOf } from './shape.js';
 import { breakFence } from './fence.js';
 import { steel, poster } from './detail.js';
 import { unifyWorld } from './cast.js';
@@ -30,7 +31,7 @@ function put(k, x, z, ry = 0, o = {}) { const w = norm(k); if (!w) return null; 
   if (o.sx) w.scale.x *= o.sx; if (o.sy) w.scale.y *= o.sy; if (o.sz) w.scale.z *= o.sz;
   w.position.set(x, o.y || 0, z); w.rotation.y = ry; w.traverse(m => { if (m.isMesh) { m.castShadow = !!o.cast; m.receiveShadow = true } }); ROOT.add(w);
   if (o.box !== false) { w.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(w), pad = o.pad ?? 0.02;
-    addBox((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) / 2 + pad, (b.max.z - b.min.z) / 2 + pad, 0, typeof o.box === 'number' ? o.box : b.max.y - b.min.y, null, !!o.climb) }
+    w.box = addBox((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) / 2 + pad, (b.max.z - b.min.z) / 2 + pad, 0, typeof o.box === 'number' ? o.box : b.max.y - b.min.y, null, !!o.climb); shapeOf(w, w.box, M[k].scene) }
   return w }
 
 /* a slab of wall (or floor, ceiling) from x0..x1, y0..y1, z0..z1 with world-space UVs */
@@ -124,7 +125,7 @@ export async function buildDiner() {
     // the counter: four pieces in a line, stools in front, Rosie's red wall behind
     for (let i = 0; i < 4; i++) put('counter', -8 + i * 2 + 1, 12.6, 0, { len: 2, box: false, cast: true });
     addBox(-4, 12.6, 4.05, 0.5, 0, 1.15);
-    for (let i = 0; i < 7; i++) put('stool', -7.4 + i * 1.05, 13.75, rnd(0, 6), { h: 0.78, box: false }); addBox(-4.25, 13.75, 3.4, 0.22, 0, 0.78);  /* 0.20.0 the row of stools is solid */
+    for (let i = 0; i < 7; i++) put('stool', -7.4 + i * 1.05, 13.75, rnd(0, 6), { h: 0.78, box: false }); addBox(-4.25, 13.75, 3.4, 0.22, 0, 0.78).soft = true;  /* 0.20.0 the row of stools is solid */
     // booths: two under the front windows, two under the west windows (bench, table, bench)
     const booth = (x, z, along) => { const r = along === 'z' ? 0 : Math.PI / 2, o = 0.95;
       put('table', x, z, r, { len: 1.2, box: 0.78 });

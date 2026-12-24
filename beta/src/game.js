@@ -14,10 +14,12 @@ import { comeIn, strike, react, loadCast, makePlayer, resetPlayer, P, EN, spawn,
 import { unifyWorld, HITLIGHT, BACK } from './cast.js';
 import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { loadProbe, finishLook, bulletHole, LOOK } from './look.js';
+import { voxRay } from './shape.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
-export const VERSION = '0.24.0';
+export const VERSION = '0.24.1';
 export const CHANGES = [
+  ['0.24.1 Clear Shots', 'Vehicles stop a shot only where you can see them: shoot over the hood, through the windows and under the bumper', 'The .44 Magnum sits lower and points at your cursor', 'In the station, zombies climbing off the tracks can be shot'],
   ['0.24.0 Heavier Hand', 'A new sidearm: the .44 Magnum. It hits harder, the slide and magazine move, and no hands in the way', 'The bus really burns now: inside, out of the windows and through the roof, under a column of black smoke',
     'The horde comes at you from half the distance, and there are twice as many', 'Every red ring sits on something you can hit, and hitting the Marauder\'s ring always breaks his attack', 'Crawling zombies can be shot anywhere on their bodies', 'Posts no longer stop your shots', 'Zombies crossing the bus crawl on its roof, not above it'],
   ['0.23.3 Lighter Nights', 'Less work for the graphics card on every street: lamps that light nothing are skipped. The picture is the same'],
@@ -442,19 +444,26 @@ function fire() {
   if (Math.random() < 0.5) snd('shell', { vol: 0.18, delay: 0.25, gap: 0.08 });
 }
 // one ray: zombies first, unless a prop, wall or the street is closer; returns true when a zombie took it
-function scan(o, d, g, tracerOn) {
-  const hits = []; for (const e of EN) { const h = bodyHit(e, o, d); if (h) hits.push(h) } hits.sort((a, b) => a.t - b.t); let post = null;
-  // what stops the round: cover, cars, barrels and walls (2D boxes with a height), else the street
-  let stopT = 80, prop = null; const hl = Math.hypot(d.x, d.z);
-  /* 0.13.0: a round that clears low cover (a bench, a barrier) carries on to the wall behind it; it used to fly through the building */
-  if (hl > 1e-4) { const ux = d.x / hl, uz = d.z / hl; let s0 = 0;
-    for (let k = 0; k < 4 && s0 < 80; k++) { const c = rayCover(o.x + ux * s0, o.z + uz * s0, ux, uz, 80 - s0, 0.05); if (!c) break; const s = s0 + c.t, tp = s / hl, yy = o.y + d.y * tp;
-      if (c.box.thin) { if (yy <= c.box.h && yy > 0 && (!c.box.fence || shootFence(c.box.fence, o.x + d.x * tp, yy, ux, uz, GS.w))) { if (!c.box.fence) sparks(o.x + d.x * tp, yy, o.z + d.z * tp, 3, [0.42, 0.3, 0.18], 4); impact('stone', o.x + ux * s, o.z + uz * s) } s0 = s + 0.4; continue }  /* 0.19.0 board fences: a crawler behind one could be seen through the gaps but never hit */
-      /* 0.24.0 (Jacob: "hit box issue on a pole; it blocked shots"): a post, or a stand you can see through, never saves the zombie behind it. With nobody there the round still marks the post itself, not the air round it */
-      if (c.box.soft || c.box.h > 1.4 && Math.max(c.box.hx, c.box.hz) <= 0.3) { if (!post && !c.box.soft && yy <= c.box.h && yy > 0 && Math.abs((c.box.cx - o.x) * uz - (c.box.cz - o.z) * ux) < 0.12) post = { t: tp, b: c.box }; s0 = s + 2 * Math.max(c.box.hx, c.box.hz) + 0.05; continue }
-      if (yy <= c.box.h + 0.05) { stopT = tp; prop = c.box; break } s0 = s + 2 * Math.max(c.box.hx, c.box.hz) + 0.05 } }
+/* 0.24.1 what stops a round: every box along the ray, near to far. A measured model (shape.js) stops it only where the model is; glass, a post or a stand never saves the zombie behind it */
+const _bx = [];
+export function stopAt(o, d, fx = true) { const hl = Math.hypot(d.x, d.z); let stopT = 80, prop = null, post = null;
+  if (hl > 1e-4) { const ux = d.x / hl, uz = d.z / hl, ky = d.y / hl, len = 80 * hl; _bx.length = 0;
+    for (const b of W.boxes) { if (!b.on || b.h < 0.04 || b.ramp || b.walk) continue; const ox = o.x - b.cx, oz = o.z - b.cz, lx = ox * b.c - oz * b.s, lz = ox * b.s + oz * b.c, dx = ux * b.c - uz * b.s, dz = ux * b.s + uz * b.c; let t0 = 0, t1 = len;
+      if (Math.abs(dx) < 1e-6) { if (Math.abs(lx) > b.hx) continue } else { const q = -lx / dx, r = b.hx / Math.abs(dx); t0 = Math.max(t0, q - r); t1 = Math.min(t1, q + r) }
+      if (Math.abs(dz) < 1e-6) { if (Math.abs(lz) > b.hz) continue } else { const q = -lz / dz, r = b.hz / Math.abs(dz); t0 = Math.max(t0, q - r); t1 = Math.min(t1, q + r) }
+      if (t0 <= t1) _bx.push([t0, t1, b]) }
+    _bx.sort((a, b) => a[0] - b[0]);
+    for (const [s, e, b] of _bx) { if (s / hl > stopT) break; const tp = s / hl, yy = o.y + d.y * tp;
+      if (b.thin) { if (yy <= b.h && yy > 0 && fx && (!b.fence || shootFence(b.fence, o.x + d.x * tp, yy, ux, uz, GS.w))) { if (!b.fence) sparks(o.x + d.x * tp, yy, o.z + d.z * tp, 3, [0.42, 0.3, 0.18], 4); impact('stone', o.x + ux * s, o.z + uz * s) } continue }  /* 0.19.0 board fences: a crawler behind one could be seen through the gaps but never hit */
+      if (b.vox) { const h = voxRay(b, o.x, o.z, ux, uz, s, e, o.y, ky); if (h.g < h.s && (!post || h.g / hl < post.t)) post = { t: h.g / hl, b }; if (h.s < Infinity && h.s / hl < stopT) { if (b.soft) { if (!post) post = { t: h.s / hl, b } } else { stopT = h.s / hl; prop = b } } continue }
+      if (b.soft || b.h > 1.4 && Math.max(b.hx, b.hz) <= 0.3) { if (!post && !b.soft && yy <= b.h && yy > 0 && Math.abs((b.cx - o.x) * uz - (b.cz - o.z) * ux) < 0.12) post = { t: tp, b }; continue }
+      if (yy <= b.h + 0.05 && tp < stopT) { stopT = tp; prop = b } } }
   for (const l of LINTEL) { if (l.lv !== LV.cur) continue; const x = l.axis === 'x', dn = x ? d.x : d.z; if (Math.abs(dn) < 1e-5) continue; const t = (l.c - (x ? o.x : o.z)) / dn; if (t < 0.2 || t > stopT) continue; const u = x ? o.z + d.z * t : o.x + d.x * t, yy = o.y + d.y * t; if (u > l.a && u < l.b && yy > l.y0 && yy < l.y1) { stopT = t; prop = null } }
-  if (d.y < 0) { const tg = -o.y / d.y; if (tg < stopT) { stopT = tg; prop = null } }
+  if (d.y < 0) { let tg = -o.y / d.y; const gx = o.x + d.x * tg, gz = o.z + d.z * tg; for (const b of W.boxes) if (b.pit && Math.abs(gx - b.cx) < b.hx && Math.abs(gz - b.cz) < b.hz) tg = -(o.y + b.pit) / d.y; if (tg < stopT) { stopT = tg; prop = null } }
+  return { stopT, prop, post } }
+function scan(o, d, g, tracerOn) {
+  const hits = []; for (const e of EN) { const h = bodyHit(e, o, d); if (h) hits.push(h) } hits.sort((a, b) => a.t - b.t);
+  const hl = Math.hypot(d.x, d.z); let { stopT, prop, post } = stopAt(o, d);
   if (post && post.t < stopT && !hits.some(h => h.t > post.t && h.t < stopT)) { stopT = post.t; prop = post.b }
   // pickups lying on the street: shoot them to take them
   for (const p of PICK) { const tp = (p.x - o.x) * d.x + (0.55 - o.y) * d.y + (p.z - o.z) * d.z; if (tp < 0.5 || tp > stopT + 0.5 || p.t > p.life || (p.kind === 'gun' && GS.w !== 'rifle')) continue;  /* 0.2.1: a heavy gun in hand is never swapped by a stray round */
@@ -953,5 +962,5 @@ $('ver').textContent = 'v' + VERSION; applySet();
 
 // ---------- test hook ----------
 setHeadQuery(() => G.lastHS);
-window.__da = { unseen: (x, z) => unseen(x, z), entrance: b => entrance(b), HSTAT, G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, bodyHit, headBone, tick: (dt, d = true) => tick(dt, d), draw, fire, DIFF, SET, weakPos, hitBones, popFlash, spawn, setGun, giveHeavy, throwNade, startReload,
+window.__da = { stopAt, unseen: (x, z) => unseen(x, z), entrance: b => entrance(b), HSTAT, G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, bodyHit, headBone, tick: (dt, d = true) => tick(dt, d), draw, fire, DIFF, SET, weakPos, hitBones, popFlash, spawn, setGun, giveHeavy, throwNade, startReload,
   manual(on) { G.manual = on }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight } };

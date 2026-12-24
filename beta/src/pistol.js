@@ -4,7 +4,7 @@ import { THREE, R, VMR, glowTex, clamp, rnd } from './core.js';
 const FLASHT = new THREE.TextureLoader().load('assets/fx3/muzzle_star.webp'); FLASHT.colorSpace = THREE.SRGBColorSpace;
 export const VM2 = { w: true,  on: false, S: null, cam: null, hold: null, mx: null, act: {}, flash: null, ft: 0, yaw: 0, pit: 0, rec: 0, rv: 0, sl: 0, lock: 0 };
 /* where it is held in front of the eye (?gun=x,y,z,yaw,length) */
-const GP = (new URLSearchParams(location.search).get('gun') || '0.125,-0.155,-0.36,0.16,0.3').split(',').map(Number);
+const GP = (new URLSearchParams(location.search).get('gun') || '0.15,-0.205,-0.37,0,0.3').split(',').map(Number);
 export function buildVM2(g) {
   const V = VM2; V.S = new THREE.Scene(); V.cam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.01, 10);
   V.S.add(new THREE.HemisphereLight(0xa8bce0, 0x3a2c22, 0.6)); const k = new THREE.DirectionalLight(0xffdcb0, 2.9); k.position.set(-1.2, 2, 1.2); V.S.add(k); const k2 = new THREE.DirectionalLight(0x8fb4ff, 1.3); k2.position.set(1.5, 0.7, -1); V.S.add(k2);
@@ -39,15 +39,17 @@ export function buildVM2(g) {
 /* q: 0 to 1 through a reload, empty: the slide stays back on an empty magazine */
 function pose(rdt, q, swap = 0, empty = false) { const V = VM2, m = V.gun; for (let t = rdt; t > 0; t -= 0.004) { const h = Math.min(t, 0.004); V.rv += (-V.rec * 420 - V.rv * 30) * h; V.rec += V.rv * h }
   const r = V.rec, d = q > 0 ? Math.sin(Math.min(1, q * 1.15) * Math.PI) ** 0.7 : 0, slap = q > 0.5 && q < 0.68 ? Math.sin((q - 0.5) / 0.18 * Math.PI) : 0;
-  m.position.set(GP[0] - d * 0.03, GP[1] - d * 0.012 + r * 0.02 + slap * 0.012 - swap * 0.5, GP[2] + r * 0.06 + d * 0.03); m.rotation.set(r * 0.42 + d * 0.5, GP[3] + d * 0.45, -r * 0.06 + d * 0.3);
+  m.position.set(-d * 0.03, d * 0.03 + r * 0.02 + slap * 0.012 - swap * 0.5, r * 0.06 + d * 0.03); m.rotation.set(r * 0.42 + d * 0.5, GP[3] + d * 0.45, -r * 0.06 + d * 0.3);
   /* the slide: back in a hundredth of a second, home in five; held open while it is empty, let go as the new magazine is in */
   V.sl = Math.max(0, V.sl - rdt / 0.075); const hold = q > 0 ? q < 0.74 ? 1 : Math.max(0, 1 - (q - 0.74) / 0.06) : empty ? 1 : 0, sl = Math.max(hold, Math.min(1, V.sl * 1.5));
   if (V.slide) V.slide.position.z = V.slide.userData.p0.z - sl * V.L * 0.115; if (V.hammer) V.hammer.position.z = V.hammer.userData.p0.z - sl * V.L * 0.02;
   if (V.mag) { const out = q <= 0 || q > 0.56 ? 0 : q < 0.26 ? (q / 0.26) ** 2 : 1 - ((q - 0.26) / 0.3) ** 0.6; V.mag.position.y = V.mag.userData.p0.y - out * V.L * 0.75; V.mag.position.z = V.mag.userData.p0.z - out * V.L * 0.12; V.mag.visible = out < 0.97 } }
 export function stepVM2(rdt, AIM, VIEW, swap, q = 0, empty = false) { const V = VM2; if (!V.on) return; pose(rdt, q, swap, empty);
-  const nx = clamp(AIM.x / innerWidth * 2 - 1, -1, 1), ny = clamp(1 - AIM.y / innerHeight * 2, -1, 1), k = 1 - Math.exp(-rdt * 24);
-  V.yaw += (0.01 - nx * 0.15 - V.yaw) * k; V.pit += ((ny > 0 ? ny * 0.035 : ny * 0.05) - V.pit) * k;   /* held low right, angled in, turning a little toward the cursor (the centre stays clear) */
-  V.hold.rotation.set(V.pit, V.yaw, 0, 'YXZ'); V.hold.position.set(nx * 0.022, ny * 0.004 + Math.sin((VIEW.bob || 0) * 2) * 0.003, 0); stepFlash(rdt) }
+  const nx = clamp(AIM.x / innerWidth * 2 - 1, -1, 1), ny = clamp(1 - AIM.y / innerHeight * 2, -1, 1), k = 1 - Math.exp(-rdt * 30);
+  /* 0.24.1 (Jacob: "make the pistol model move like the rest of the guns? lower on the screen and point to the location of the cursor"): it turns about its own grip until the barrel's line meets the cursor, 5 m out */
+  const tv = Math.tan(V.cam.fov * Math.PI / 360), hx = V.hold.position; hx.set(GP[0] + nx * 0.02, GP[1] + ny * 0.008 + Math.sin((VIEW.bob || 0) * 2) * 0.003, GP[2]);
+  const dx = nx * tv * V.cam.aspect * 5 - hx.x, dy = ny * tv * 5 - hx.y - V.mz.y, dz = 5 + hx.z;
+  V.yaw += (Math.atan2(-dx, dz) - V.yaw) * k; V.pit += (Math.atan2(dy, Math.hypot(dx, dz)) - V.pit) * k; V.hold.rotation.set(V.pit, V.yaw, 0, 'YXZ'); stepFlash(rdt) }
 /* also run as the shot is fired, so the first frame of a flash is never drawn at the sprites' own size */
 function stepFlash(rdt) { const V = VM2; if (!V.flash.visible) return; V.ft -= rdt; const k = Math.max(0, V.ft / V.fd), o = 1 - k;   /* k runs 1 to 0 over the flash */
   V.star.material.opacity = Math.min(1, k * 1.6); V.star.scale.setScalar(V.fs * (0.85 + o * 0.45));

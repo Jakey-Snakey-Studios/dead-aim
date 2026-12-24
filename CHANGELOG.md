@@ -1,5 +1,12 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.24.1 (Dec 24, 2026) Clear Shots (Test Page, Working Name)
+Jacob's notes on 0.24.0.
+- **Vehicles and props stop a round only where the model is.** Each one used to be a solid block as tall as its highest point, so the air over a hood, the windows and half a metre over the bus stopped rounds. Now they are measured from their own models (beta/src/shape.js, 5 cm steps): rounds go over hoods, under the chassis and through glass. Zombies still walk round the plain box.
+- Two invisible blocks at the ends of the bus, there to keep zombies from squeezing past, no longer stop rounds.
+- **Hollis St Station:** an invisible floor over the tracks stopped rounds at zombies still climbing out. Gone. The turnstiles, the ticket booth, the benches and the bins are measured too.
+- **The .44 Magnum** is held lower and turns about its grip so the barrel points at the cursor, as the heavy guns do.
+
 ## 0.24.0 (Dec 24, 2026) Heavier Hand (Test Page, Working Name)
 Jacob's notes on 0.23.3.
 - **.44 Magnum** in place of the Service Pistol, with no hand holding it, as in Steel Badge ("Desert Eagle" by ELIZION, CC BY 4.0; tools/gun44.mjs). The slide runs back on every shot and stays back on an empty magazine, the magazine changes, the kick is a spring. 50 damage (was 36), a little slower to fire. The recorded Desert Eagle shot has a second, slower take under it.

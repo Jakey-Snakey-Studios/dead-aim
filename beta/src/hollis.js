@@ -5,7 +5,7 @@
    Layout (x east, z south, the ride starts at the south end): the street is x -6.4..6.4 between buildings. The bus is at z 13. Garage x 6.4..20.4, z 15..27. Yard x 14..24, z -0.5..15.
    Alley x 6.4..14, z 5..8.4. Checkpoint z -4..-22. The street ends at z -37 with side streets both ways. */
 import { THREE, S, PBR, load, HOLD, HIFX, TOUCH, glowTex, rnd } from './core.js';
-import { W, KIT, addBox, levelBuild, regLevel, bake, boxUV, grime, lintel, squareUp, fuelAt, charred } from './world.js';
+import { W, KIT, addBox, levelBuild, regLevel, bake, boxUV, grime, lintel, squareUp, fuelAt, charred } from './world.js'; import { shapeOf } from './shape.js';
 import { breakFence } from './fence.js';
 import { steel, poster } from './detail.js';
 import { unifyWorld } from './cast.js';
@@ -22,7 +22,7 @@ function norm(scene) { const o = scene.clone(true); squareUp(o); o.updateMatrixW
 /* a model standing on the ground. len: longest side, h: height; box: collision (false, or a height) */
 function stand(scene, x, z, ry = 0, o = {}) { if (!scene) return null; const w = norm(scene), s = w.userData.size; w.scale.setScalar(o.len ? o.len / Math.max(s.x, s.z) : o.h ? o.h / s.y : 1); if (o.sy) w.scale.y *= o.sy;
   w.position.set(x, o.y || 0, z); w.rotation.set(o.rx || 0, ry, o.rz || 0, 'YXZ'); w.traverse(m => { if (m.isMesh) { m.castShadow = o.cast !== false && !(m.material.transparent); m.receiveShadow = true; if (o.dyn) m.userData.dyn = true } }); ROOT.add(w);
-  if (o.box !== false && !o.y) { const k = w.scale; w.box = addBox(x, z, s.x * k.x / 2, s.z * k.z / 2, ry, typeof o.box === 'number' ? o.box : s.y * k.y, null, !!o.climb) } return w }
+  if (o.box !== false && !o.y) { const k = w.scale; w.box = addBox(x, z, s.x * k.x / 2, s.z * k.z / 2, ry, typeof o.box === 'number' ? o.box : s.y * k.y, null, !!o.climb); if (o.shape !== false) shapeOf(w, w.box, scene) } return w }
 /* a stand you can see through (a flood light on its legs) stops nobody's bullet that has a zombie behind it */
 const soft = w => { if (w && w.box) w.box.soft = true; return w };
 const put = (k, x, z, ry, o) => M[k] && stand(M[k].scene, x, z, ry, o);
@@ -79,7 +79,7 @@ export async function buildHollis() {
     /* a point on the bus: u metres toward its burning end (east), w across it (south is plus) */
     const bp = (u, w = 0) => [0.1 + u * Math.cos(0.12) + w * Math.sin(0.12), 13 - u * Math.sin(0.12) + w * Math.cos(0.12)];
     const bus = stand(CK.citybus.scene, 0.1, 13, Math.PI / 2 + 0.12, { box: 3 }); if (bus) { const C = new Map(); bus.traverse(m => { if (!m.isMesh) return; const g = /glass/i.test(m.material.name) || m.material.transparent; let q = C.get(m.material); if (!q) { q = m.material.clone(); if (!g) q.color.multiplyScalar(0.8); charred(q, bp(3), [Math.cos(0.12), -Math.sin(0.12)], 1.45, g); C.set(m.material, q) } m.material = q }) }
-    addBox(-5.9, 13.2, 0.9, 1.2, 0, 2.4); addBox(5.9, 12.6, 0.9, 1.2, 0, 2.4); put('dumpster', -5.6, 14.4, 1.4, { len: 1.9 }); put('dumpster', 5.7, 11.6, 1.5, { len: 1.9 });
+    /* they only keep zombies from squeezing past the bus: there is nothing there to stop a round */ addBox(-5.9, 13.2, 0.9, 1.2, 0, 2.4).walk = true; addBox(5.9, 12.6, 0.9, 1.2, 0, 2.4).walk = true; put('dumpster', -5.6, 14.4, 1.4, { len: 1.9 }); put('dumpster', 5.7, 11.6, 1.5, { len: 1.9 });
     /* 0.24.0 the bus burns: inside, out of its windows on both sides, and through the roof at the east end */
     { const ln = (u0, u1, w, y, s, up, n) => [...bp(u0, w), ...bp(u1, w), y, s, up, n]; W.blaze = { x: 3, z: 12.8, lines: [ln(0.6, 4.1, 0.2, 1.35, 0.8, 0.7, 13), ln(2.0, 4.2, 1.22, 1.75, 0.75, 1.8, 12), ln(1.2, 4.2, -1.22, 1.75, 0.8, 1.8, 15), ln(2.0, 4.2, 0, 2.45, 1.15, 2.0, 15), ln(2.9, 3.9, -1.3, 0.25, 0.5, 0.9, 10), ln(3.0, 3.9, 1.3, 0.22, 0.42, 0.8, 8)],
         tall: [[3.2, 0.1, 1.9, 4.2], [2.4, -0.3, 1.8, 3.4], [3.9, 0, 1.8, 3.2], [1.7, 0.2, 1.7, 2.5], [2.9, 0.75, 1.1, 1.9], [3.6, -0.75, 1.1, 2.0], [2.1, 0.75, 1.1, 1.5], [1.6, -0.75, 1.1, 1.7], [2.7, -0.75, 1.1, 1.9]].map(([u, w, y, h]) => { const p = bp(u, w); return [p[0], y, p[1], h] }),
@@ -89,7 +89,7 @@ export async function buildHollis() {
      lamp(0.6, 4.6, 10.6, FIRE, 3.2, 0); lamp(-1.5, 3.6, 15.2, FIRE, 1.1, 0);
     const veh = (name, x, z, ry, len) => { const n = M.pt && M.pt.scene.getObjectByName(name); if (!n) return null; M.pt.scene.updateMatrixWorld(true); const q = n.clone(true), g = new THREE.Group(); n.parent.getWorldQuaternion(q.quaternion).multiply(n.quaternion); q.position.set(0, 0, 0); g.add(q); return stand(g, x, z, ry, { len, box: 1.4 }) };
     veh('police_sedan', -2.7, 23.6, 0.5, 4.9);
-    const live = (k, x, z, ry) => { const c = carAt(CK[k], x, z, ry, true); ROOT.add(c.o); c.o.position.y = 0; return c };
+    const live = (k, x, z, ry) => { const c = carAt(CK[k], x, z, ry, true); ROOT.add(c.o); c.o.position.y = c.box.vy = 0; return c };
     live('illinois', 4.9, 24.6, 1.35); live('wagon', -5.0, 27.4, 1.5);
     { soft(put('flood', -5.6, 21.6, 2.3, { box: 1.6 })); put('gen', -5.7, 23.2, 0.4, { box: 0.7 }); lamp(-5.4, 2.2, 21.4, WHITE, 1.5, 1.1) }
     lamp(-10.5, 3.6, 18.6, COLD, 1.6, 0); /* the west alley glows cold */ put('dumpster', -10.4, 17.6, 0, { len: 1.9 }); lamp(-7.2, 3, 32, WARM, 0.5, 0);
@@ -102,7 +102,7 @@ export async function buildHollis() {
     slab(6.4, 20.4, 3.0, 3.06, 15, 27, shop, 0.4); for (const z of [17.4, 21, 24.6]) slab(6.8, 20.2, 2.72, 3.0, z - 0.1, z + 0.1, chrome); for (const [x, z] of [[13.4, 17.4], [13.4, 24.6]]) { slab(x - 0.13, x + 0.13, 0, 2.75, z - 0.13, z + 0.13, chrome); addBox(x, z, 0.15, 0.15, 0, 2.8) }
     for (const [x, z] of [[10, 19], [10, 23], [16.4, 19], [16.4, 23.2]]) { const t = put('tube', x, z, Math.PI / 2, { len: 1.5, y: 2.55, box: false, cast: false }); if (t) t.traverse(m => { if (m.isMesh && !/chain|metal/i.test(m.material.name)) { m.material = m.material.clone(); m.material.emissive = new THREE.Color(0xe4f2ee); m.material.emissiveIntensity = 1.6 } }); lamp(x, 2.6, z, WHITE, x > 12 ? 0.75 : 0.45, 0) }
     slab(20.6, 24, 0, 2.7, 20.4, 20.6, block); slab(20.6, 24, 0, 2.7, 22.4, 22.6, block); lamp(22.4, 2.1, 21.5, COLD, 2.2, 1.4);  /* the back office: a cold light in the doorway behind them */
-    live('town', 16.2, 24.6, 0.12); live('postvan', 10.9, 25.0, 0.04); for (const [k, x, z, r] of [['negotiator', 11.6, 17.0, 0.1]]) { const c = carAt(CK[k], x, z, r, false); ROOT.add(c.o); c.o.position.y = 0 }
+    live('town', 16.2, 24.6, 0.12); live('postvan', 10.9, 25.0, 0.04); for (const [k, x, z, r] of [['negotiator', 11.6, 17.0, 0.1]]) { const c = carAt(CK[k], x, z, r, false); ROOT.add(c.o); c.o.position.y = c.box.vy = 0 }
     /* a car's worth of clutter: stock on the racks, a bench of tins, drums, crates, a hoist of tyres */
     for (const [x, z, r] of [[19.9, 23.2, -Math.PI / 2], [15.6, 26.3, Math.PI], [9.9, 15.7, 0]]) put('rack', x, z, r, { h: 2 });
     for (const [x, z] of [[19.8, 18.6], [19.8, 25.4], [8.2, 15.7], [19.9, 23.2], [15.6, 26.3], [9.9, 15.7]]) for (const y of [0.32, 0.92, 1.5]) for (const o of [-0.35, 0.2]) if (Math.random() < 0.8) { const al = Math.abs(x - 19.8) < 0.3; put(Math.random() < 0.6 ? 'box' : 'jerry', al ? x : x + o, al ? z + o : z, rnd(-0.4, 0.4), { h: rnd(0.24, 0.36), y, box: false, cast: false }) }
