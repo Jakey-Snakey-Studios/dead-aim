@@ -145,3 +145,4 @@ Dead Aim reuses Major Invasion's world, characters, effects and sounds; the cred
 
 ## Shared Effects Trial (0.23.1 with ?fx=1)
 - Blast, fire, flame, smoke and dust pictures (assets/fxs): Unity Labs VFX flipbooks, CC0, prepared by the studio's shared effects engine (lib/jss-fx.js 0.3.0).
+- Blue noise tile (assets/light/noise.png): Christoph Peters, CC0.
