@@ -130,7 +130,7 @@ export async function buildDiner() {
     const booth = (x, z, along) => { const r = along === 'z' ? 0 : Math.PI / 2, o = 0.95;
       put('table', x, z, r, { len: 1.2, box: 0.78 });
       for (const sgn of [-1, 1]) put('booth', along === 'z' ? x + sgn * o : x, along === 'z' ? z : z + sgn * o, sgn < 0 ? r : r + Math.PI, { len: 1.5, box: 1 }) };
-    booth(-6.8, 20.2, 'z'); booth(-1.2, 20.2, 'z'); booth(-8.2, 14.8, 'x'); booth(-8.2, 18.4, 'x');
+    booth(-6.05, 20.2, 'z'); booth(-1.2, 20.2, 'z'); booth(-8.2, 15.2, 'x'); booth(-8.2, 18.4, 'x');
     put('table', 7, 19.8, 0.3, { len: 1.2, box: 0.78 }); put('booth', 7, 21, Math.PI / 2 + Math.PI, { len: 1.5, box: 1 });
     put('jukebox', 9.35, 12.4, -Math.PI / 2, { h: 1.6, box: 1.6, cast: true });
     put('door', 4.05, 21.1, Math.PI / 2, { h: 2.25, box: false });   /* the front door, kicked open against the wall */
@@ -151,7 +151,7 @@ export async function buildDiner() {
     put('fryer', -4.1, 2.75, 0, { h: 1.15, box: true }); put('fryer', -3.6, 2.75, 0, { h: 1.15, box: true });
     put('fridge', -9.3, 3.4, Math.PI / 2, { h: 2.0, box: true, cast: true }); put('fridge', -9.3, 8.6, Math.PI / 2, { h: 2.0, box: true, cast: true });
     put('cabinets', -3, 6.6, 0, { len: 2.4, box: true }); put('cabinets', 0.2, 6.6, Math.PI, { len: 2.4, box: true });
-    put('cabinets', 1.5, 2.8, 0, { len: 2.4, box: true });
+    put('cabinets', 1.5, 3.45, 0, { len: 2.4, box: true });
     for (const [x, z] of [[8.8, 4.6], [9.2, 5.4], [8.8, 8.9]]) put('pcrate', x, z, rnd(0, 6), { len: 0.6, box: 0.6 });
     put('trash', 3.6, 8.8, 0, { h: 0.9, box: true });
     W.fires.push({ x: -6.4, z: 3.0, y: 1.0, t: 0, acc: 0, s: 0.35 });   /* a grease fire still going on the griddle */
@@ -183,7 +183,7 @@ export async function buildDiner() {
     fence('x', FZ, -14, -11.4); fence('x', FZ, -11.4, -6.6); fence('x', FZ, -6.6, -4); put('trash', -10.9, -14.2, 0, { h: 0.9, box: true }); W.fires.push({ x: -10.9, z: -14.2, y: 0.9, t: 0, acc: 0, s: 0.5 }); lamp(-10.9, 1.15, -14.2);
     fence('x', FZ, 2, 8.6); put('dumpster', 10.3, FZ, 0, { len: 2, box: 1.3, climb: true });
     for (const [x, z, r] of [[-13.2, -5.2, 0.2], [2.8, -6.6, -0.2]]) put('crate', x, z, r, { len: 0.8, box: true }); for (const [x, z] of [[-4.8, -7.6], [11.3, -4.6], [2.7, -4.4]]) { put('trashbag', x, z, rnd(0, 6), { len: 0.8, box: false }); addBox(x, z, 0.24, 0.24, 0, 0.5) }
-    put('trash', 11.4, -6.8, 0, { h: 0.9, box: true }); put('aircon', -13.6, -7, Math.PI / 2, { len: 1, y: 2.6, box: false }); poster(ROOT, 4, 2.02, 1.7, -5.4, Math.PI / 2, 0.6, 0.8); poster(ROOT, 3, -4.02, 1.6, -6, -Math.PI / 2, 0.45, 0.6);
+    put('trash', 11.0, -6.8, 0, { h: 0.9, box: true }); put('aircon', -13.6, -7, Math.PI / 2, { len: 1, y: 2.6, box: false }); poster(ROOT, 4, 2.02, 1.7, -5.4, Math.PI / 2, 0.6, 0.8); poster(ROOT, 3, -4.02, 1.6, -6, -Math.PI / 2, 0.45, 0.6);
     lamp(11.4, 3.1, -6); lamp(-13.4, 3.1, -6.2); lamp(7, 3.6, -13.5); lamp(-9, 3.6, -13.5);
     /* 0.22.0 (Jacob: "can we fill this space in? it's too open. the scenery needs to feel tighter to be scarier"): the south side was an open lot. It is a brick wall now, with one black gap in it, and
        things hang over the alley: two footbridges between the roofs, cables, pipes and washing left out */
@@ -195,7 +195,7 @@ export async function buildDiner() {
       for (const [x0, x1, y] of [[-24, -16.1, 3.25], [-34.8, -14.2, 2.95]]) { const zz = y > 3 ? 1.9 : -2.88; line(x0, y, zz, x1, y, zz, 0, 0.06); line(x0, y + 0.2, zz, x1, y + 0.2, zz, 0, 0.035) }
       /* washing left out, grey with rain */
       const cloth = [0x2e2d2a, 0x33291f, 0x262b30].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1, side: THREE.DoubleSide })); for (const [x, y] of [[-22.6, 3.5], [-6.5, 4.05]]) for (let z = -1.9; z < 1; z += rnd(0.8, 1.5)) { const w = rnd(0.45, 0.7), h = rnd(0.7, 1.15), g = new THREE.PlaneGeometry(w, h, 5, 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = 0.5 - p.getY(i) / h; p.setZ(i, Math.sin(p.getX(i) * 13 + z) * 0.07 * u); p.setX(i, p.getX(i) * (1 - 0.22 * u + 0.08 * Math.sin(z * 9 + u * 5))); p.setY(i, p.getY(i) - Math.abs(p.getX(i)) * 0.12 * u) } g.computeVertexNormals(); const m = new THREE.Mesh(g, cloth[Math.random() * 3 | 0]); m.position.set(x, y - h / 2 - 0.12, z); m.rotation.y = Math.PI / 2; m.castShadow = true; ROOT.add(m) } }
-    put('dumpster', -20.6, 1.25, Math.PI, { len: 1.9, box: true }); put('stoveb', -27.4, 1.3, 0, { h: 1, box: true }); W.fires.push({ x: -27.4, z: 1.3, y: 1.05, t: 0, acc: 0, s: 0.3 });
+    put('dumpster', -20.6, 1.25, Math.PI, { len: 1.9, box: true }); put('stoveb', -28.1, 1.3, 0, { h: 1, box: true }); W.fires.push({ x: -28.1, z: 1.3, y: 1.05, t: 0, acc: 0, s: 0.3 });
     for (const [x, z, r] of [[-22.7, 1.45, 0.1], [-31.6, 1.2, -0.2], [-32.4, 1.35, 0.3], [-30.4, -2.35, 0.1], [-11.2, -2.4, 0.2]]) put('crate', x, z, r, { len: 0.85, box: true }); put('crate', -31.9, 1.25, 0.5, { len: 0.75, y: 0.8, box: false });
     for (const [x, z] of [[-17, 1.5], [-24.4, 1.6], [-12.9, 1.35], [-33.4, -2.3], [-33.9, -1.9], [13, 1.4]]) { put('trashbag', x, z, rnd(0, 6), { len: 0.8, box: false }); addBox(x, z, 0.24, 0.24, 0, 0.5) }
     put('fireescape', -20, 1.7, 0, { h: 5.4, y: 2.7, box: false, cast: true }); put('fireescape', -29.5, -3.45, Math.PI, { h: 6, y: 2.6, box: false, cast: true }); for (const x of [-23.2, -11.6, 14]) put('aircon', x, 1.7, Math.PI, { len: 1, y: 2.2, box: false });

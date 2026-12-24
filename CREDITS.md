@@ -128,6 +128,7 @@ Dead Aim reuses Major Invasion's world, characters, effects and sounds; the cred
 
 ## Gore And Reactions (0.16.0)
 - Flesh hits (`sfx/gore1-5.mp3`): Justsoundeffects, Melee Weapons (Sonniss GDC Game Audio Bundle, royalty free).
+- Bullet impacts (`sfx/bbody, bhead, bwood, bstone, bmetal`, 0.27.0): layered from Justsoundeffects (Melee Weapons), 344 Audio (Cinematic Fight Vol. 1, Historical Weapons Vol. 2), David Dumais (Explosion SFX Pack), Bluezone (Stone Impact) and Pole Position (Metal Hit Sweeteners), all Sonniss GDC bundles, royalty free, and "bullet impacts" by pushkin (Freesound 144444, CC0).
 - Hit, stagger and death animations (`assets/anim/zombies.bin`): Adobe Mixamo, retargeted to the studio's zombies.
 
 ## The Living Street (0.17.0)

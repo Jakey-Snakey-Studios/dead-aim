@@ -29,7 +29,7 @@ export const TRAIN = { g: null, cars: 3, len: 18.6, gap: 0.25, leaf: 0.73, doors
     if (this.state === 'in') { this.t += dt; const u = Math.min(1, this.t / RUN), e = 1 - (1 - u) ** 3; this.x = this.stopX + (FAR - this.stopX) * (1 - e);
       if (u >= 1) { this.state = 'stop'; this.t = 0 } }
     else if (this.state === 'stop') { this.t += dt; if (this.t > 0.9) { this.open = Math.min(1, this.open + dt * 1.6); this.slide(this.open);
-      if (this.open >= 1 && !this.pts.length) { this.state = 'open'; this.pts = this.doors.map(dx => [this.x + dx, 1.5]) } } }
+      if (this.open >= 1 && !this.pts.length) { this.state = 'open'; this.pts = this.doors.map(dx => [this.x + dx, 1.7]) } } }
     if (this.g) this.g.position.x = this.x },
   /* near: 0.21.0 only the doors within this many metres of x along the train, the ones you can see: from all twelve they ran in from both ends of the platform, out of the picture */
   /* places along the roof to come over: between the doors */
@@ -88,6 +88,12 @@ function dress(scene) { scene.updateMatrixWorld(true); const mats = {};
     /* 0.22.0 the drums by the tunnel stood where they now climb up from the track: against the wall */
     if (/barrel/i.test(n)) for (const [bx, bz, tx, tz] of [[-23.5, 2.6, -25.5, 3.75], [-24.2, 3.4, -25.5, 4.45]]) moveTris(m, c => Math.hypot(c.x - bx, c.z - bz) < 0.42, v => { v.x += tx - bx; v.z += tz - bz });
     if (!/gravel|tile|wall|tunnel/i.test(n)) moveTris(m, c => c.y > -1.29 && c.y < -0.9 && c.z > -3.25 && c.z < -0.25, v => { v.z += TRACK; v.y += UP });
+    /* 0.27.0 (Jacob: "the stairs in the train station are broken and clipping"): a wall hung over each stairway at 2.6 m, so from where you stand everybody on the stairs was a pair of legs. Each opening now runs up to
+       the ceiling, the slope over the stairs starts from there, and the EXIT signs hang just under it */
+    for (const [ax, at, lo, hi] of [['x', 14, 17, 21], ['x', 30, 17, 21], ['z', 25, 19, 25]]) { const o = ax === 'x' ? 'z' : 'x', across = c => c[o] > lo - 0.01 && c[o] < hi + 0.01;
+      if (/^(tile|band)/.test(n)) moveTris(m, c => Math.abs(c[ax] - at) < 0.03 && across(c) && c.y > 2.55 && c.y < 3.41);
+      if (/^ceil/.test(n)) moveTris(m, c => across(c) && (at === 14 ? c.x < 13.9 && c.x > 6 : c[ax] > at + 0.1 && c[ax] < at + 8) && c.y > 2.7, v => { if (Math.abs(v[ax] - at) < 0.03 && v.y < 2.7) v.y = 3.4 });
+      if (/^(plate|signtxt|steel)/.test(n)) moveTris(m, c => Math.abs(c[ax] - at) < 0.12 && across(c) && c.y > 2.7 && c.y < 3.2, v => { v.y += 0.24 }) }
     mats[n] = m.material });
   addBox(-25.5, 3.75, 0.3, 0.3, 0, 0.88); addBox(-25.5, 4.45, 0.3, 0.3, 0, 0.88);
   if (mats.brushed) steel(mats.brushed, { key: 'st_brushed', seam: 0.75, low: 0.3 }); if (mats.railtop) steel(mats.railtop, { key: 'st_rail', low: 0.01 });
@@ -98,7 +104,9 @@ function dress(scene) { scene.updateMatrixWorld(true); const mats = {};
   for (const x of [16, 17.6, 19.2, 20.8, 23.4, 25, 26.6]) { const m = new THREE.Mesh(g, tm); m.position.set(x, 0, 14); m.castShadow = m.receiveShadow = true; row.add(m) }
   shapeOf(row, addBox(18.4, 14, 2.56, 0.18, 0, 1, null, true)); shapeOf(row, addBox(25, 14, 1.76, 0.18, 0, 1, null, true));  /* cabinets and arms: one line to get over */
   /* the wall over each way in */
-  lintel('subway', 'x', 14, 17, 21, 2.55, 7); lintel('subway', 'x', 30, 17, 21, 2.55, 7); lintel('subway', 'z', 25, 19, 25, 2.55, 7); lintel('subway', 'x', -26, 5, 9, 2.55, 7); lintel('subway', 'x', -26, -4.5, 1, 3.2, 7);
+  lintel('subway', 'x', 14, 17, 21, 3.4, 7); lintel('subway', 'x', 30, 17, 21, 3.4, 7); lintel('subway', 'z', 25, 19, 25, 3.4, 7);
+  /* 0.27.0 a step of ground out past the street doors, so they walk in out of the dark instead of fading in on the landing */
+  for (const x of [4.6, 39.4]) addBox(x, 19, 0.85, 2, 0, 4.4, null, true).ramp = [0, 0]; lintel('subway', 'x', -26, 5, 9, 2.55, 7); lintel('subway', 'x', -26, -4.5, 1, 3.2, 7);
   /* paper: framed maps and notices along the tiles, some torn loose */
   const fr = steel(new THREE.MeshStandardMaterial({ color: 0x8e9498 }), { key: 'st_frame', low: 0.01 }), E = Math.PI / 2, P = (...a) => poster(ROOT, ...a);
   for (const [i, x, z, r] of [[0, 14.02, 15.6, E], [1, 14.02, 22.4, E], [4, 14.02, 23.6, E], [0, 29.98, 22.4, -E], [2, 29.98, 23.8, -E], [7, 18, 24.98, Math.PI], [4, 16.4, 24.98, Math.PI], [2, 26.2, 24.98, Math.PI], [1, 27.6, 24.98, Math.PI]]) P(i, x, 1.62, z, r, 0.85, 1.12, fr);
@@ -127,7 +135,7 @@ function buildTrain(tr, tj, out) { const g = new THREE.Group(); g.name = 'train'
       else { q.roughnessMap = q.metalnessMap = null; q.metalness = 0.1; q.roughness = q.name === 'seat' ? 0.4 : 0.75; if (q.name === 'ilight') { q.emissive = new THREE.Color(0xeaf4ff); q.emissiveIntensity = 1.3 } if (q.name === 'interior') { q.color.setHex(0x6e7678); q.emissive = new THREE.Color(0x9aa4a8); q.emissiveIntensity = 0.1 } } q.needsUpdate = true } });
   const by = new Map(), v = new THREE.Vector3();
   for (let i = 0; i < TRAIN.cars; i++) { const T = new THREE.Matrix4().makeTranslation(-c.x * K + (i - (TRAIN.cars - 1) / 2) * (TRAIN.len + TRAIN.gap), y0, TZ - c.z * K).multiply(new THREE.Matrix4().makeScale(K, K, K));
-    car.traverse(m => { if (!m.isMesh) return; let side = 0; for (let o = m; o; o = o.parent) { const d = /^door_\d+[pf]_([lr])/.exec(o.name); if (d) { side = d[1] === 'l' ? -1 : 1; break } }
+    car.traverse(m => { if (!m.isMesh) return; if (m.material.name === 'poleM' && new THREE.Box3().setFromObject(m).getCenter(v).z > c.z) return;  /* 0.27.0 a pole stood in the middle of every doorway on the platform side, and everybody walked through it */ let side = 0; for (let o = m; o; o = o.parent) { const d = /^door_\d+[pf]_([lr])/.exec(o.name); if (d) { side = d[1] === 'l' ? -1 : 1; break } }
       let q = m.geometry.clone(); for (const k of Object.keys(q.attributes)) if (!/^(position|normal|uv)$/.test(k)) q.deleteAttribute(k); if (!q.attributes.uv) q.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(q.attributes.position.count * 2), 2)); if (q.index) q = q.toNonIndexed(); q.applyMatrix4(m.matrixWorld).applyMatrix4(T); if (m.material.name === 'interior') q = openSide(q); const k = m.material.uuid + side; if (!by.has(k)) by.set(k, { m: m.material, side, L: [] }); by.get(k).L.push(q) }) }
   TRAIN.doorMeshes = []; for (const { m, side, L } of by.values()) { const q = mergeGeometries(L, false); if (!q) continue; const o = new THREE.Mesh(q, m); o.receiveShadow = true; o.castShadow = false; o.userData.dyn = true; if (m.transparent) o.renderOrder = 2; g.add(o); if (side) TRAIN.doorMeshes.push({ o, dir: side }) }
   TRAIN.doors = []; for (let i = 0; i < TRAIN.cars; i++) for (const dx of (tj.doors || [-6.6, -2.3, 2.1, 6.5])) TRAIN.doors.push((i - (TRAIN.cars - 1) / 2) * (TRAIN.len + TRAIN.gap) + dx * K);

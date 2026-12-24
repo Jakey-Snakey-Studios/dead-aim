@@ -1,5 +1,15 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.27.0 (Dec 24, 2026) Close Quarters (Test Page, Working Name)
+Jacob's playtest: the station stairs, the train, targets closer, Normal harder.
+- **Station stairs:** the wall over each opening is gone (it hid everybody from the waist up), the EXIT signs hang under the ceiling, feet land on the treads, they walk in from the street instead of fading in, and bodies and pieces lie along the slope.
+- **The train:** no poles in the doorways; they walk up the aisle, turn at the door and come straight out. One shot at the door falls clear onto the platform. Climbers go over the roof, not through it.
+- **Closer:** each fight has its own few steps in (`step` in levels.js, 1 to 7 m), a slightly tighter lens, and they hurry from 6 m out (was 9).
+- **Normal:** walkers and runners have 55% more health and move 12% faster, one more body in each fight, up to three swing at once (was two), shorter warnings, and a hit holds them up for less time. Easy keeps its old numbers.
+- **Fewer bodies blown apart:** a limb comes off on the third hit to it (was three times in five on the first), and only the heavy guns up close can take one in two (any second body shot did). Headshots still take the head.
+- **Props:** the street light through the parked wagon is gone and the wagon stands at the kerb. Twenty other props that cut into walls, cars or each other in Hollis Street and the diner have been moved or taken out (`ov` check on the shapes that stop bullets). In the garage a car and a post no longer stand in front of the second fight.
+- **Bullet impacts:** new layered takes from recordings (`tools/impacts.py`) for bodies, heads, wood, metal and stone. Fences sounded like stone, heads like bodies, and six in ten rounds into the ground made no sound. Each hit now lands just after the shot.
+
 ## 0.26.1 (Dec 24, 2026) Shared Look (Test Page, Working Name)
 - **The studio's shared finish** (lib/jss-look.js, as in Steel Badge), PC High only: contact shadows, uneven shine and grime, sharpening, a little grain. Colours, smoke and glows are unchanged. ?look=0 draws the old way.
 - **Held guns indoors** are lit from the side that faces you.

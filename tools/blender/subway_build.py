@@ -169,7 +169,8 @@ wall('tile', 'z', CZ1, CX0, CX1, 0, CH, -1, holes=[(SS_[0], SS_[1], 0, 2.6)], ba
 # the header over the ticket hall's opening, seen from the platform
 
 def stairs(kind, x0, x1, z0, z1, d, rise=HH, run=7.0, land=1.6):
-    """a stairwell leaving the ticket hall: d is the climb direction ('w', 'e' or 's'); x0..x1 or z0..z1 is the opening span"""
+    """(0.27.0: the page raises each opening to the hall ceiling and hangs the EXIT sign under it, see dress() in beta/src/subway.js)
+    a stairwell leaving the ticket hall: d is the climb direction ('w', 'e' or 's'); x0..x1 or z0..z1 is the opening span"""
     n = 25; tr = run / n; ry = rise / n
     for i in range(n):
         a, b = i * tr, (i + 1) * tr; y0, y1 = i * ry, (i + 1) * ry

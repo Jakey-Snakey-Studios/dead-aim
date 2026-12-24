@@ -4,7 +4,9 @@ import { THREE } from './core.js';
 const C = 0.05, H = 0.05, CACHE = new WeakMap(), _m = new THREE.Matrix4(), _i = new THREE.Matrix4(), _r = new THREE.Matrix4(), _v = new THREE.Vector3();
 const isGlass = m => { const q = Array.isArray(m.material) ? m.material[0] : m.material; return q.transparent || q.opacity < 1 || /glass|window/i.test(m.name + q.name) };
 /* w: the placed model, b: its box (world.js addBox), src: what it was cloned from (models of one kind share one shape) */
-export function shapeOf(w, b, src) {
+/* 0.27.0 what it is made of, for the sound of a round hitting it */
+function madeOf(w) { let n = 0, metal = 0, wood = 0; w.traverse(m => { if (!m.isMesh || ++n > 24) return; for (const q of [].concat(m.material)) { const s = w.name + ' ' + m.name + ' ' + q.name; if (/wood|crate|pallet|plank|bench|table|door/i.test(s)) wood++; else if (/metal|steel|brushed|dumpster|barrel|drum|rack|shelf|fridge|oven|stove|car|truck|van|bus|police|bin|cabinet/i.test(s) && !/cardboard/i.test(s) || q.metalness > 0.5 && !q.metalnessMap) metal++ } }); return n > 24 ? null : wood > metal ? 'wood' : metal ? 'metal' : null }
+export function shapeOf(w, b, src) { if (w && b) b.mat = madeOf(w);
   if (!w || !b) return b; w.updateMatrixWorld(true); _i.makeRotationY(Math.atan2(b.s, b.c)).setPosition(b.cx, w.position.y, b.cz).invert(); _r.multiplyMatrices(_i, w.matrixWorld);
   const key = Array.from(_r.elements, x => Math.round(x * 200)).join() + '|' + b.hx.toFixed(2) + '|' + b.hz.toFixed(2); let per = src && CACHE.get(src); if (src && !per) CACHE.set(src, per = {});
   b.vy = w.position.y; if (per && per[key]) { b.vox = per[key]; return b }
