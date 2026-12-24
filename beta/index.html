@@ -116,7 +116,8 @@ html.shot #c{filter:saturate(.5) contrast(1.15)}
 .btn.r{font-size:calc(2.9*var(--u));font-weight:900;color:#fff;min-height:calc(5*var(--u));padding-inline:calc(4*var(--u));text-shadow:0 0 calc(1.4*var(--u)) rgba(224,40,24,.95),0 2px 5px #000}.btn.r::after{transform:scaleX(1);height:3px}
 .btn:hover,.btn.padf,.btn:focus-visible{color:#fff;text-shadow:0 0 calc(1.1*var(--u)) rgba(235,45,28,1),0 2px 5px #000;outline:0}.btn:hover::after,.btn.padf::after,.btn:focus-visible::after{transform:scaleX(1.25)}.btn:active{scale:.97}
 .row{display:flex;justify-content:center;flex-wrap:wrap;gap:0 calc(1*var(--u))}
-#ld{font:700 calc(1.5*var(--u))/1 Cinzel;color:var(--bone);height:calc(5*var(--u));display:grid;place-items:center;font-variant-numeric:tabular-nums}
+#ld{font:700 calc(1.5*var(--u))/1 Cinzel;color:var(--bone);height:calc(5*var(--u));display:grid;grid-template-columns:1fr auto;align-content:center;align-items:center;text-align:left;gap:calc(.8*var(--u)) 0;width:min(70vw,calc(40*var(--u)));margin:0 auto;font-variant-numeric:tabular-nums;text-shadow:0 2px 6px #000}
+.ldb{grid-column:1/-1;display:block;height:calc(.7*var(--u));min-height:6px;padding:2px;background:rgba(10,4,4,.85);box-shadow:0 0 0 1px #7a4a3c,0 2px 8px #000}.ldb i{display:block;height:100%;background:linear-gradient(180deg,#e2281a,#8a0808);transform:scaleX(0);transform-origin:0 50%;transition:transform .25s ease-out}
 /* Easy or Normal: both words always visible, the chosen one underlined in blood */
 .seg{display:inline-flex;gap:calc(.4*var(--u))}.seg button{font:700 calc(1.45*var(--u))/1 Cinzel;color:#b8aa96;background:none;border:0;cursor:pointer;min-height:max(46px,calc(3*var(--u)));padding:0 calc(1.5*var(--u));position:relative;letter-spacing:.04em;text-shadow:0 2px 5px #000;transition:color .12s}
 .seg button::after{content:'';position:absolute;left:22%;right:22%;bottom:calc(.4*var(--u));height:3px;background:#e0301e;opacity:0;transition:opacity .12s}.seg button.sel{color:#fff}.seg button.sel::after{opacity:1}.seg button:hover,.seg button.padf,.seg button:focus-visible{color:#fff;outline:0;text-shadow:0 0 12px rgba(235,45,28,1),0 2px 5px #000}
@@ -145,10 +146,10 @@ html.shot #c{filter:saturate(.5) contrast(1.15)}
 .scroll h4{font:700 calc(1.45*var(--u))/1.25 Cinzel;color:#ff6a55;margin:calc(1.3*var(--u)) 0 calc(.4*var(--u))}.scroll h4:first-child{margin-top:0}.scroll li,.scroll p{font:700 calc(1.12*var(--tx))/1.5 Cinzel;color:#e2d7c4;list-style:none;margin:0 0 calc(.35*var(--u));max-width:68ch;text-wrap:pretty}
 .set{display:flex;align-items:center;justify-content:space-between;gap:calc(2*var(--u));border-bottom:1px solid rgba(233,224,207,.24);padding:calc(.7*var(--u)) 0}.set b{display:block;font:700 calc(1.5*var(--u))/1.2 Cinzel}.set span{display:block;font:700 calc(1.05*var(--tx))/1.4 Cinzel;color:#cdbfa9;margin-top:.2em}.set .btn{flex:none;min-width:calc(9*var(--u));color:#fff}.set .btn::after{transform:scaleX(1)}
 .how{display:grid;grid-template-columns:auto 1fr;gap:calc(.9*var(--u)) calc(1.8*var(--u));align-items:center}.how svg{width:calc(4*var(--u));height:calc(4*var(--u))}.how b{display:block;font:700 calc(1.5*var(--u))/1.2 Cinzel;color:#fff}.how span{font:700 calc(1.08*var(--tx))/1.4 Cinzel;color:#e2d7c4}
-#fade{position:fixed;inset:0;z-index:7;background:#000;opacity:0;pointer-events:none;transition:opacity .7s;display:grid;place-items:center}#fade.on{opacity:1}
+#fade{position:fixed;inset:0;z-index:7;background:#000;opacity:0;pointer-events:none;transition:opacity .7s;display:grid;place-items:center}#fade.on{opacity:1}#fade{align-content:center;gap:calc(1.6*var(--u))}#fade .ldb{display:none;width:min(70vw,calc(40*var(--u)));box-sizing:content-box}#fade.bar .ldb{display:block}
 #fadeT{font:900 clamp(26px,calc(3.6*var(--u)),110px)/1.2 Cinzel;background:linear-gradient(180deg,#f0321f,#b50f0a);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:.03em;text-align:center;padding:0 1em;text-wrap:balance}
 html.sc #stw,html.sc #gw{display:none}
-body:has(.scr.on) #hud{display:none}
+body:has(.scr.on) #hud{display:none}body:has(#fade.on) #jssBack{display:none!important}
 body:has(.sheet.on) .scr:not(.sheet),body:has(.sheet.on) .scr:not(.sheet) *{visibility:hidden!important}
 /* touch only: a way into the pause screen without a keyboard */
 #pz{display:none;position:fixed;z-index:5;right:max(12px,env(safe-area-inset-right));top:66px;width:48px;height:48px;border:0;padding:0;background:rgba(5,1,1,.55);align-items:center;justify-content:center;gap:6px;cursor:pointer}#pz i{width:5px;height:18px;background:#e9e0cf;pointer-events:none}.touch body.play #pz,body.touch.play #pz{display:flex}
@@ -190,7 +191,7 @@ body.play #xh{display:block}html.lg.noxh #xh{display:none!important}html.padxh b
 <div id="title" class="scr on"><div class="panel">
   <h1 class="lockup" aria-label="Nobody Leaves Hollis Street"><span>Nobody Leaves</span><img src="beta/ui/hollis-street.webp?v=0.18.0" width="1600" height="290" alt="Hollis Street"></h1>
   <div class="tag">One Night On Hollis &amp; 9th. Empty The Clip.</div>
-  <div class="go"><div id="ld">Loading</div><button class="btn r" id="bPlay" data-first style="display:none">Start</button><div><div class="seg" id="bEZ" role="group" aria-label="Difficulty"><button data-ez="1">Easy</button><button data-ez="0">Normal</button></div></div></div>
+  <div class="go"><div id="ld" role="status"><span id="ldT">Loading</span><span id="ldN">0%</span><span class="ldb"><i id="ldB"></i></span></div><button class="btn r" id="bPlay" data-first style="display:none">Start</button><div><div class="seg" id="bEZ" role="group" aria-label="Difficulty"><button data-ez="1">Easy</button><button data-ez="0">Normal</button></div></div></div>
   <div id="lvRow" style="visibility:hidden"></div>
   <div class="row nav"><button class="btn" data-open="how">How To Play</button><button class="btn" data-open="set">Settings</button><button class="btn" data-open="changes" id="bNew">What's New</button><button class="btn" data-open="cred">Credits</button></div>
 </div></div>
@@ -199,7 +200,7 @@ body.play #xh{display:block}html.lg.noxh #xh{display:none!important}html.padxh b
   <div class="row"><button class="btn r" id="bAgain" data-first>Play Again</button><button class="btn" id="bMenu">Title Screen</button></div></div></div>
 <div id="tally" class="scr"><div class="panel"><div class="logo" id="tH">Block Cleared</div><div id="tT">Level 1</div><div class="led"><div class="rank" id="tR"></div><div id="tS"></div></div>
   <div id="tN">Next</div><div class="row"><button class="btn r" id="bNext" data-first>Continue</button></div><div id="tC"></div></div></div>
-<div id="fade"><span id="fadeT"></span></div>
+<div id="fade"><span id="fadeT"></span><span class="ldb"><i id="fadeB"></i></span></div>
 <div id="pause" class="scr"><div class="panel"><div class="logo">Paused</div><button class="btn r" id="pResume" data-first>Resume</button><button class="btn" data-open="set">Settings</button><button class="btn" data-open="how">How To Play</button><button class="btn" id="pRestart">Restart Level</button><button class="btn" id="pQuit">Quit To Title</button></div></div>
 <div id="set" class="scr sheet"><div class="panel"><div class="logo">Settings</div><div class="scroll">
   <div class="set"><div><b>Light Gun</b><span>Hides the held gun and the crosshair, so your own sights do the aiming.</span></div><button class="btn" id="bLG" data-first>Off</button></div>
@@ -212,7 +213,7 @@ body.play #xh{display:block}html.lg.noxh #xh{display:none!important}html.padxh b
   <svg viewBox="0 0 48 48" fill="none" stroke="#e9e0cf" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M24 5c3 10 13 17 13 27a13 13 0 0 1-26 0C11 22 21 15 24 5Z"/><path d="M17 32a7 7 0 0 0 6 7"/></svg><div><b>Stop The Rings</b><span>A red ring closes on whoever is about to hit you. Shoot them before it shuts.</span></div>
   <svg viewBox="0 0 48 48" fill="none" stroke="#e9e0cf" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 18h36v24H6zM6 18l6-9h24l6 9M24 9v33M6 30h36"/></svg><div><b>Shoot The Street</b><span>Crates hold heavy guns. Cars blow up.</span></div>
   <svg viewBox="0 0 48 48" fill="none" stroke="#e9e0cf" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="22" cy="29" r="13"/><path d="M18 16v-6h8v6M26 11l9 4v8"/></svg><div><b>Grenades</b><span id="hNad">Shoot above the screen. It lands where they stand thickest.</span></div>
-  <svg viewBox="0 0 48 48" fill="none" stroke="#e9e0cf" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="6" y="14" width="36" height="21" rx="10"/><path d="M15 20v9M10.500 24.500h9"/><circle cx="33" cy="24.500" r="3"/></svg><div><b>Controller</b><span>Sticks aim, RT shoots, Start pauses. Grenades go off on their own when you are swamped. On a keyboard, Esc pauses.</span></div>
+  <svg viewBox="0 0 48 48" fill="none" stroke="#e9e0cf" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="6" y="14" width="36" height="21" rx="10"/><path d="M15 20v9M10.500 24.500h9"/><circle cx="33" cy="24.500" r="3"/></svg><div><b>Controller And Keyboard</b><span>Sticks aim, RT shoots, Start pauses. Grenades go off on their own when you are swamped. On a keyboard, Esc pauses.</span></div>
 </div></div><button class="btn" data-back data-first>Back</button></div></div>
 <div id="changes" class="scr sheet"><div class="panel"><div class="logo">What's New</div><div class="scroll" id="chgB"></div><button class="btn" data-back data-first>Back</button></div></div>
 <div id="cred" class="scr sheet"><div class="panel"><div class="logo">Credits</div><div class="scroll" id="credB"></div><button class="btn" data-back data-first>Back</button></div></div>

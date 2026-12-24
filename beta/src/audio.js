@@ -14,7 +14,7 @@ const ambBus = AC.createGain(); ambBus.gain.value = 1; ambBus.connect(master);
 const BUF = {}, BED = {};
 const G = {
   rifle: 6, tail: 4, shell: 4, boom: 2, hitstone: 3, hitmetal: 3, hitcar: 2, hitglass: 2, flesh: 4, gore: 5, goo: 4, rico: 3,
-  zmoan: 3, zdie: 2, rshriek: 2, agrowl: 2, roar: 2, bstep: 3, ashot: 2,
+  saiga: 3, fifty: 3, zmoan: 3, zdie: 2, rshriek: 2, agrowl: 2, roar: 2, bstep: 3, ashot: 2,
 };
 const ONE = ['shotgun', 'pump', 'rocket', 'pistol', 'reload', 'rack', 'pin', 'sub', 'adie1', 'dalert', 'dcharge', 'hurt', 'swish', 'ping', 'click', 'radio', 'crumble', 'jet', 'ship', 'ambcity', 'ambhum', 'ambfire', 'ambwind', 'train', 'ambrain', 'thunder'];
 const NAMES = [...ONE, ...Object.entries(G).flatMap(([k, n]) => Array.from({ length: n }, (_, i) => k + (i + 1)))];
@@ -54,10 +54,10 @@ export function gunshot(pistol) {
   if (Math.random() < 0.4) snd('shell', { vol: 0.32, det: 0.15, gap: 0.08, delay: 0.32 + Math.random() * 0.12 });
 }
 // 0.20.0 heavy weapons. Shotgun: the SPAS-12 blast and its pump (Pole Position). Heavy MG: the rifle takes slowed and
-// thickened (no recorded HMG in the library yet). Rocket: the launch cut from Pole Position's Warfare 2 RPG recording.
+// thickened. 0.25.0: the auto shotgun is Dramatic Cat's Saiga-12, the .50 cal Pole Position's .50 calibre rifle, both recorded. Rocket: Pole Position's Warfare 2 RPG.
 export function heavyShot(k) {
-  if (k === 'shotgun') { snd('shotgun', { vol: 1, det: 0.05, gap: 0.05 }); snd('rifle', { vol: 0.35, rate: 0.5, det: 0.04, gap: 0, delay: 0.003 }); snd('tail', { vol: 0.5, rate: 0.85, delay: 0.03, gap: 0.1 }); /* 0.27.0: auto shotgun, no pump */ duck(0.6, 0.4) }
-  else if (k === 'hmg') { snd('rifle', { vol: 0.9, rate: 0.74, det: 0.05, gap: 0.02 }); snd('rifle', { vol: 0.45, rate: 0.46, det: 0.04, gap: 0, delay: 0.004 }); snd('tail', { vol: 0.45, rate: 0.8, det: 0.06, gap: 0.07, delay: 0.03 }); if (Math.random() < 0.5) snd('shell', { vol: 0.3, rate: 0.8, delay: 0.3 + Math.random() * 0.1, gap: 0.06 }) }
+  if (k === 'shotgun') { snd('saiga', { vol: 0.8, det: 0.04, gap: 0.05 }); snd('rifle', { vol: 0.35, rate: 0.46, det: 0.04, gap: 0, delay: 0.003 }); snd('tail', { vol: 0.5, rate: 0.85, delay: 0.03, gap: 0.1 }); /* 0.27.0: auto shotgun, no pump */ duck(0.6, 0.4) }
+  else if (k === 'hmg') { snd('fifty', { vol: 0.6, det: 0.05, gap: 0.02, len: 0.4, max: 6 }); snd('rifle', { vol: 0.45, rate: 0.46, det: 0.04, gap: 0, delay: 0.004 }); snd('tail', { vol: 0.45, rate: 0.8, det: 0.06, gap: 0.07, delay: 0.03 }); if (Math.random() < 0.5) snd('shell', { vol: 0.3, rate: 0.8, delay: 0.3 + Math.random() * 0.1, gap: 0.06 }) }
   // 0.33.2: every round is a short clipped crack (was the whole 0.6 s take with three voices allowed: about four sounds a second for
   // 25 rounds, uneven, and silent once the voice count stuck); a low layer and the street tail carry the roar
   else if (k === 'mini') { snd('rifle', { vol: 0.62, rate: 0.95, det: 0.1, gap: 0.035, len: 0.11, max: 6 }); snd('rifle', { vol: 0.3, rate: 0.55, det: 0.05, gap: 0, len: 0.16, max: 9, delay: 0.004 }); snd('tail', { vol: 0.3, rate: 0.9, gap: 0.16, delay: 0.02, max: 3 }) }

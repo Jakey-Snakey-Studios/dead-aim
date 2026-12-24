@@ -56,13 +56,14 @@ export function warmGuns() { VMR.S.environment = S.environment; VMR.S.environmen
   R.compile(VMR.S, cam); if (VMR.alt) { VMR.alt.S.environment = VMR.alt.env || S.environment; R.compile(VMR.alt.S, VMR.alt.cam) } }
 /* 0.15.1 build every shader S needs, side by side, without blocking the page. three.js checks each of a few thousand objects even when
    they share a material; one object per kind of material and mesh is enough. rt: build for drawing into a render target */
-export function buildShaders(camera, rt = null) { const seen = new Set(), L = [];
+export function buildShaders(camera, rt = null, onP = null) { const seen = new Set(), L = [];
   /* 0.15.2 a see-through, two-sided material is drawn in one go: three.js otherwise flips it back and front for every object and re-checks its shader each time */
   S.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true; const g = o.geometry, A = g ? g.attributes : {};
     const k = [o.isInstancedMesh ? 1 : 0, o.instanceColor ? 1 : 0, o.isSkinnedMesh ? 1 : 0, o.receiveShadow ? 1 : 0, o.isPoints ? 1 : 0, Object.keys(A).join(), A.color ? A.color.itemSize : 0, g ? Object.entries(g.morphAttributes).map(([k, v]) => k + v.length).join() : ''].join('|');
     let n = false; for (const m of [].concat(o.material)) { const q = m.uuid + k; if (!seen.has(q)) { seen.add(q); n = true } } if (n) L.push(o) });
   const was = R.getRenderTarget(); R.setRenderTarget(rt);
-  const p = R.compileAsync({ traverse: f => L.forEach(f), traverseVisible() {} }, camera, S); R.setRenderTarget(was); return p }
+  const p = R.compileAsync({ traverse: f => L.forEach(f), traverseVisible() {} }, camera, S); R.setRenderTarget(was); if (!onP) return p;
+  const all = R.info.programs, tm = setInterval(() => { let n = 0; for (const q of all) if (q.isReady()) n++; onP(n / Math.max(1, all.length)) }, 80); return p.finally(() => clearInterval(tm)) }
 /* 0.15.2 draw everything in the level once, into a corner of the screen behind the loading card, so every texture and model is on the graphics
    card before play (they went up mid-fight, the first time each came into view). PC only: phones keep loading as they go to save memory */
 export function warmDraw() { if (!DESK) return; const back = [];
