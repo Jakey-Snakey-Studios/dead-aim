@@ -2,7 +2,7 @@
    Layout (x east, z south): the basement laundry (x 10..24, z 18..34), the ward (x 8..26, z -6..18, five curtained bays a side), reception (x 2..26, z -20..-6, glass front to the
    north), the lift (x -0.9..1.9, z -17.3..-14.3) with a corridor beyond it (x -12.5..-0.9), and the operating theatre (x -32..-12.5, z -25..-7).
    The lift does not move: its far doors shut, the corridor behind them is dressed again, and they open on another floor. */
-import { THREE, S, PBR, HOLD, later, shake, clamp } from './core.js';
+import { THREE, S, PBR, HOLD, later, shake, clamp, CAM } from './core.js';
 import { W, addBox, levelBuild, regLevel, bake, grime } from './world.js';
 import { setKit } from './setkit.js';
 import { steel, poster } from './detail.js';
@@ -28,7 +28,7 @@ export const HOSP = { t: 0, G: null, west: null, east: null, open: 0, want: 0, r
   hurl(e) { if (this.fly || !this.fm) return true; this.fly = { t: 0, x: e.x, z: e.z }; this.fm.visible = true; this.fm.position.set(e.x, 2.7, e.z); snd('swish', { vol: 1, x: e.x, z: e.z, rate: 0.7 }); return true },
   reset() { this.G = null; this.ride = 0; this.want = 0; this.next = null; this.fly = null; this.fell = 0; if (this.fm) this.fm.visible = false; if (this.lamp) this.lamp.position.y = 3; K.reset(); for (const p of this.panes) p.m.visible = true; if (this.west) { this.west.want = 0; this.west.k = 0.01; this.east.want = 1; this.east.k = 0.99; this.door(this.west, 1); this.door(this.east, 1) } this.show(-1) },
   step(dt) { this.t += dt; K.flicker(this.t); if (!this.west) return;
-    if (this.next !== null) { if (this.ride > 0) { if (this.west.k < 0.02 && this.east.k < 0.02) { if (this.cur !== this.next) { this.show(this.next); for (const [x, z, t] of this.pack) spawn(t || 'walker', x, z) } this.ride -= dt; if (this.ride > 0.5) shake(0.012) } } else { this.want = 1; this.next = null; snd('ping', { vol: 0.9, rate: 0.8 }) } }
+    if (this.next !== null) { if (this.ride > 0) { if (this.west.k < 0.02 && this.east.k < 0.02) { if (this.cur !== this.next) { this.show(this.next); for (const [x, z, t] of this.pack) spawn(t || 'walker', x, z) } this.ride -= dt; if (this.ride > 0.5) CAM.trauma = Math.max(CAM.trauma, 0.22 * CAM.motion) } } else { this.want = 1; this.next = null; snd('ping', { vol: 0.9, rate: 0.8 }) } }
     if (this.next !== null || this.west.k < 0.75) for (const e of EN) if (e.alive && e.x < -0.9 && e.x > -13) e.lost = e.stuck = 0;  /* behind shut doors is not lost: the lift's corridor only */
     { const go = this.ride > 0 && this.west.k < 0.02 ? Math.pow(Math.max(0, Math.sin(this.t * 4.2)), 6) : 0; this.win.color.setRGB(0.02 + go * 0.9, 0.03 + go * 0.95, 0.04 + go) }
     this.west.want = this.want; this.door(this.west, dt); this.door(this.east, dt);

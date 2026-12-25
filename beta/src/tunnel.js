@@ -2,7 +2,7 @@
    Layout (x east, z south, water everywhere at LEVEL): the approach tunnel (x 12, z 36..12), the pump room (x 4..20, z -2..12), a stranded car in its own tunnel
    (x 4..-18.5, middle line z 3.5), the junction hall (x -31..-18.5, z -20..10) with a live track down its west side (x -26.5), the east tunnel (z -15.5) and the
    shaft room (x -2..20, z -24..-6) with the ladder up. The floor is y 0: bodies lie under the water and stand up out of it. */
-import { THREE, S, PBR, opt, HOLD, glowTex, later, shake, CLOCK } from './core.js';
+import { THREE, S, PBR, opt, HOLD, glowTex, later, shake, CLOCK, CAM } from './core.js';
 import { W, LF, LV, addBox, levelBuild, regLevel, bake, boxUV, grime, lintel, bakeLamps } from './world.js';
 import { shapeOf } from './shape.js';
 import { steel } from './detail.js';
@@ -40,7 +40,7 @@ export const FLOOD = { rings: [], water: null, G: null, boss: null, lant: null, 
     this.stepTrain(dt); this.stepBoss(dt) },
   /* the junction: it comes out of the north tunnel, never stops, and takes whoever stands on its track */
   stepTrain(dt) { const T = this.train; if (!T) return; /* they keep coming until it does */ if ((this.hold > 0 || this.run && !this.took) && this.G && this.G.beatT <= 0 && this.G.q.length < 8) this.G.q.push('horde', 'horde', 'horde', 'horde'); if (this.hold > 0 && (this.hold -= dt) <= 0) { this.run = true; this.took = false; this.tx = -78; T.visible = true; snd('train', { vol: 1, det: 0 }) } if (!this.run) return;
-    this.tx += 23 * dt; T.position.z = this.tx; const front = this.tx, back = front - this.cars * this.len; if (front > -45 && back < 12) shake(0.12);
+    this.tx += 23 * dt; T.position.z = this.tx; const front = this.tx, back = front - this.cars * this.len; if (front > -45 && back < 12) CAM.trauma = Math.max(CAM.trauma, 0.45 * CAM.motion * (front < -12 ? (front + 45) / 33 : 1));  /* a level, not a sum: it used to build to full and take your aim away for five seconds */
     for (const e of EN) if (e.alive && Math.abs(e.x - TRX) < 2.1 && e.z < front + 1.2 && e.z > back) damage(e, 9999, 0.25, 1, 5, true);
     if (front > -12 && !this.took) { this.took = true; if (this.G) this.G.q.length = 0 } if (back > 40) { this.run = false; T.visible = false } },
   stepBoss() { const e = this.boss, L = this.lant; if (!e || !L) return; if (!e.alive) { if (L.position.y > 0.05) { L.position.y = Math.max(0.05, L.position.y - 0.06) } else if (L.visible) { L.visible = false; this.ripple(L.position.x, L.position.z, 2); this.boss = null } return }

@@ -135,15 +135,16 @@ export const LEVELS = [
         { look: [-12, -15.8], waves: [['horde', 44]], d: [3, 12], horde: true, cap: () => 18, floor: 3, wait: 6.2, from: [[-14.2, -12.4], [-14.8, -11.6], [-14.2, -19.2], [-14.8, -20], [-7.6, -19.4], [-8.2, -20.2], [-5, -12.6]], fromK: 1, crate: 'hmg', cam: { h: 1.6, p: -0.02, f: 0.94 }, back: [[-1, 0.4, 0], [1, 0.5, 0.4]] }] } },
       { p: [-10.6, -15.8] },
       { p: [-14.6, -15.8], stop: { name: 'The Operating Theatre', beats: [
-        { step: 1, look: [-30, -15.8], waves: [['walker', 5]], d: [4, 10], boss: true, at: [-28, -15.8], hint: ['The Lamp', 'Drop It On Him'], from: [[-25.2, -21.1], [-25.7, -20.3], [-25.2, -10.6], [-25.6, -11.4]], cam: { h: 1.2, p: 0.05 }, back: [[-1, 0.5, 0], [0.9, 1, 1]] }] } }
+        { step: 1, look: [-30, -15.8], waves: [['walker', 5]], d: [4, 10], boss: true, at: [-28, -15.8], hint: ['The Lamp', 'Drop It On Him'], from: [[-25.2, -21.1], [-25.7, -20.3], [-25.2, -10.6], [-25.6, -11.4]], cam: { h: 1.2, p: 0.05 }, back: [[-1, 0.5, 0], [0.9, 1, 1]] }] } },
+      { p: [-19, -12.4] }, { p: [-20.2, -8.4] }
     ] },
   /* 0.30.0 Level 6 (docs/next-four-stages.md): the picture palace. film: what the screen does; house: how many sit watching; torch: where the usher comes in */
-  { id: 'orpheum', arrive: 3, radio: 'One More Block. The Theatre Backs Onto The Garage.', name: 'The Orpheum', full: 'The Orpheum', place: 'The Orpheum', time: 'Midnight', clear: 'Theatre Cleared', build: buildTheatre, boss: { rig: 'lead', name: 'The Leading Man', hint: 'Shoot The Red Ring' },
+  { id: 'orpheum', soon: true, arrive: 3, radio: 'One More Block. The Theatre Backs Onto The Garage.', name: 'The Orpheum', full: 'The Orpheum', place: 'The Orpheum', time: 'Midnight', clear: 'Theatre Cleared', build: buildTheatre, boss: { rig: 'lead', name: 'The Leading Man', hint: 'Shoot The Red Ring' },
     beat: (b, G) => SHOW.beat(b, G), step: dt => SHOW.step(dt), reset: () => SHOW.reset(), shot: (o, d, s) => SHOW.shot(o, d, s),
     route: [
       { p: [0, 37.4] },
       { p: [0, 36.4], stop: { name: 'The Marquee', beats: [
-        { step: 0.5, look: [0, 26], waves: [['walker', 8], ['runner', 2]], d: [4, 9], from: [[-5, 24.6], [-5.8, 24.2], [5, 24.6], [5.8, 24.2]], hint: ['The Sign', 'Drop It On Them'], cam: { h: 1.45, p: 0.09, d: 0.5 }, back: [[0, 0.5, -1], [1, 0.85, 0.6]] },
+        { step: 0.5, wait: 3.2, look: [0, 26], waves: [['walker', 8], ['runner', 2]], d: [4, 9], from: [[-5, 24.6], [-5.8, 24.2], [5, 24.6], [5.8, 24.2]], hint: ['The Sign', 'Drop It On Them'], cam: { h: 1.45, p: 0.09, d: 0.5 }, back: [[0, 0.5, -1], [1, 0.85, 0.6]] },
         { step: 4.5, look: [9, 31], waves: [['walker', 6], ['runner', 3]], d: [4, 9], from: [[15.4, 33], [16, 32.6], [15.6, 29], [5, 24.6], [5.8, 24.2]], cam: { h: 1.45, p: 0.03, d: 0.6 }, back: [[1, 0.5, -0.4], [1, 0.85, 0.6]] }] } },
       { p: [1.7, 28] },
       { p: [1.7, 24], stop: { name: 'The Lobby', beats: [
@@ -159,10 +160,11 @@ export const LEVELS = [
         { step: 3.6, look: [0, -30], waves: [['horde', 80]], d: [6, 16], horde: true, cap: () => 28, crate: 'hmg', from: [[-3.4, -7.68, 'seat'], [-5.4, -9.02, 'seat'], [-4.2, -11.72, 'seat'], [-6.4, -13.08, 'seat'], [3.4, -7.68, 'seat'], [5.4, -9.02, 'seat'], [4.2, -11.72, 'seat'], [6.4, -13.08, 'seat']], fromK: 1, cam: { h: 1.9, p: -0.01, f: 0.94, d: 0.4 }, back: [[0, 0.5, -1], [1, 0.95, 0.85]] }] } },
       { p: [0, -8] },
       { p: [0, -13.4], stop: { name: 'The Last Reel', beats: [
-        { step: 1, look: [0, -30], waves: [['walker', 5]], d: [4, 10], boss: true, at: [0, -26.6], film: 'burn', from: [[-3.2, -18.48, 'seat'], [-3.4, -19.82, 'seat'], [3.2, -18.48, 'seat'], [3.4, -19.82, 'seat']], cam: { h: 1.2, p: 0.05 }, back: [[0, 0.5, -1], [1, 0.7, 0.4]] }] } }
+        { step: 1, look: [0, -30], waves: [['walker', 5]], d: [4, 10], boss: true, at: [0, -26.6], film: 'burn', from: [[-3.2, -18.48, 'seat'], [-3.4, -19.82, 'seat'], [3.2, -18.48, 'seat'], [3.4, -19.82, 'seat']], cam: { h: 1.2, p: 0.05 }, back: [[0, 0.5, -1], [1, 0.7, 0.4]] }] } },
+      { p: [0, -21.6] }, { p: [2, -23.1] }, { p: [13.5, -23.1] }
     ] },
   /* 0.31.0 Level 7 (docs/next-four-stages.md): up the parking garage to the roof. dawn: how light it gets (0..1); riot: how many officers come in helmet and vest; pile: they heap up against the wall */
-  { id: 'dawn', arrive: 0.7, radio: 'Rotors Are Turning. We Lift At First Light, With Or Without You.', name: 'Dawn', full: 'Dawn', place: 'Parking Garage', time: 'Before Dawn', clear: 'You Made It Out', last: 6, build: buildDawn, boss: { rig: 'boss', name: 'The Marauder', hint: 'Shoot The Red Ring' },
+  { id: 'dawn', soon: true, arrive: 0.7, radio: 'Rotors Are Turning. We Lift At First Light, With Or Without You.', name: 'Dawn', full: 'Dawn', place: 'Parking Garage', time: 'Before Dawn', clear: 'You Made It Out', finale: (...a) => DAWN.finale(...a), build: buildDawn, boss: { rig: 'boss', name: 'The Marauder', hint: 'Shoot The Red Ring' },
     beat: (b, G) => DAWN.beat(b, G), step: dt => DAWN.step(dt), reset: () => DAWN.reset(), shot: (o, d, s) => DAWN.shot(o, d, s), armour: (...a) => DAWN.armour(...a),
     route: [
       { p: [0, 34.6] },
