@@ -88,6 +88,7 @@ function bake(t, max, shadow) {
     if (geo.attributes.uv) g.setAttribute('uv', geo.attributes.uv); g.setAttribute('aAnim', anim); g.setAttribute('aFx', fx);
     tris += (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
     const src = sm.material, mat = src.clone(), base = src.onBeforeCompile;
+    if (mat.defines) mat.defines.JSS_RAW = '';  /* no surface wear (jss-look): a body posed from a texture would have it swim */
     mat.onBeforeCompile = (sh, r) => { if (base) base.call(src, sh, r); vat(sh, tPos, tNrm, true) };
     mat.customProgramCacheKey = () => 'horde-vat2' + (base ? base.toString().length : '');
     const im = new THREE.InstancedMesh(g, mat, max); im.frustumCulled = false; im.receiveShadow = false; im.count = 0;
@@ -160,7 +161,7 @@ export function drawHorde(dt) {
     if (!e.seen || L.n >= L.max) { culled++; continue }
     L.ims[0].setMatrixAt(L.n, e.hm); L.anim.setXYZW(L.n, I.row, I.n, e.hf, I.loop ? 1 : 0); L.fx.setX(L.n, e.fl > 0 ? 1 : 0); L.n++ }
   let far = 0, near = 0;
-  for (const T of Object.values(TYPES)) for (const L of [T.far, T.near]) { if (!L) continue; for (const im of L.ims) im.count = L.n;
+  for (const T of Object.values(TYPES)) for (const L of [T.far, T.near]) { if (!L) continue; for (const im of L.ims) { im.count = L.n; if (!TOUCH) im.visible = L.n > 0 }
     L.ims[0].instanceMatrix.needsUpdate = true; L.anim.needsUpdate = true; L.fx.needsUpdate = true; if (L === T.far) far += L.n; else near += L.n }
   HSTAT.far = far; HSTAT.near = near; HSTAT.culled = culled;
 }

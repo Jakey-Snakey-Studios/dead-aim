@@ -17,14 +17,13 @@ export function hnBeat(b) {
   HN.wave = b.wave; sl.textContent = 'Horde Night'; st.textContent = 'Wave ' + b.wave + ' Of ' + HN.waves;
 }
 /* The horde crowds right onto the camera, where a zombie is under the gun and can't be hit, and the wave never ends (found by the
-   QA bot: one swiped for 25 s at 0.7 m). One that stays within 2.5 m for 5 s without losing health walks back in 7 m in front */
+   QA bot: one swiped for 25 s at 0.7 m). One that stays within 2.5 m for 5 s without losing health backs off for a second (0.20.0; it used to jump to 7 m away) */
 function standOff(dt) {
   const f = cam.matrixWorld.elements, fx = -f[8], fz = -f[10], fl = Math.hypot(fx, fz) || 1;
   for (const e of EN) { if (!e.alive || e.type === 'boss' || e.state === 'rise') continue;
     if (Math.hypot(e.x - P.x, e.z - P.z) > 2.5 || e.hp !== e.hnHp) { e.hnT = 0; e.hnHp = e.hp; continue }
     if ((e.hnT = (e.hnT || 0) + dt) < 5) continue;
-    const a = (Math.random() - 0.5) * 0.8, ux = fx / fl, uz = fz / fl, c = Math.cos(a), s = Math.sin(a);
-    e.x = P.x + (ux * c - uz * s) * 7; e.z = P.z + (ux * s + uz * c) * 7; e.vx = e.vz = 0; e.hnT = 0; if (e.c && e.c.root) e.c.root.position.set(e.x, 0, e.z) } }
+    e.back = 1.3; e.hnT = 0 } }
 export function hnStep(dt) {
   standOff(Math.min(0.1, dt || 0));
   const now = performance.now(), d = HN.last ? now - HN.last : 0; HN.last = now;

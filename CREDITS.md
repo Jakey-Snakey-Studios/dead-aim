@@ -156,6 +156,7 @@ Reduced, joined and compressed by tools/tunnel.mjs (assets/tunnel):
 - "Work Light" by HippoStance, CC BY 4.0: https://sketchfab.com/3d-models/278dd26f90d544a8941d347bef0ebf40
 - "Pirate Ship Lantern" by Stuffin3D.com, CC0: https://sketchfab.com/3d-models/8f9b3f3f495b482c9954c145c2e32e0e
 - Water splashes (sfx/splash1, splash2): "Water Splash And Sand Footsteps" by peludo, CC0: https://opengameart.org/content/water-splash-and-sand-footsteps
+- Blue noise tile (assets/light/noise.png): Christoph Peters, CC0.
 
 ## Mercy General (0.29.0, test page)
 Reduced, joined and compressed by tools/hospital.mjs (assets/hospital):

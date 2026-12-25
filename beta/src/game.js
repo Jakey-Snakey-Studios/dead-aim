@@ -17,8 +17,10 @@ import { loadProbe, finishLook, bulletHole, LOOK } from './look.js';
 import { voxRay } from './shape.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
-export const VERSION = '0.28.0';
+export const VERSION = '0.29.0';
 export const CHANGES = [
+  ['0.29.0 Mercy General', 'A new Level 5: a hospital with the lights on, in five stops', 'Shoot through the ward curtains: you can see who is standing behind them', 'The Screamer calls more of them. Hit it before it gets its breath', 'Hold the lift as its doors open on one floor after another', 'A new boss, the Surgeon: shoot what he throws, and drop the lamp on him', 'The first Checkpoint fight starts closer again'],
+  ['0.28.1 Softer Nights', 'Street lamps glow without the hard white glare', 'Moon shadows hold still while you move'],
   ['0.28.0 The Flooded Line', 'A new Level 4: out of the station into a dead, flooded tunnel, in five stops', 'The drowned lie under the water. Rings give them away: shoot early, or they stand up in front of you', 'Shoot the flare box to light the pump room', 'Fight through a stranded subway car, then hold the junction until the runaway train comes through', 'A new boss, the Motorman: shoot his lantern', 'The first Checkpoint fight starts closer'],
   ['0.27.0 Close Quarters', 'The station stairs are open to the ceiling: you see all of them coming, their feet land on the steps, and bodies lie along the stairs', 'Off the train they walk up the car, turn at the door and come out through the middle of it', 'You step in toward every fight, so they are closer and bigger', 'Normal is harder: zombies take more hits, come faster and in greater numbers, and up to three can swing at once. Easy is as it was', 'Bodies stay in one piece. Headshots still take the head; the heavy guns can still tear one apart up close', 'Cars, crates and lights no longer cut into each other, and nothing blocks the garage fight', 'New bullet impacts from real recordings: bodies, heads, wood, metal and stone each sound different, and you hear them after the shot'],
   ['0.26.1 Shared Look', 'The same finish as Steel Badge on a PC: contact shadows, uneven wear on surfaces and a sharper picture', 'The auto shotgun can be seen in the station'],

@@ -1,11 +1,13 @@
 // The level: Hollis & 9th, a night crossroads. Static props are merged per material at load (bake);
 // collision is a list of rotated boxes plus a 1 m nav grid with a flow field toward the player.
-import { initAlive } from './alive.js';
-import { THREE, S, TOUCH, DESK, HIFX, ARENA, rnd, clamp, PBR, tex, glowTex, load, opt, _v, _m4, CLOCK, shake, later } from './core.js';
+import { initAlive, aliveOn } from './alive.js';
+import { FLOOR, THREE, S, TOUCH, DESK, HIFX, ARENA, rnd, clamp, PBR, tex, glowTex, load, opt, _v, _m4, CLOCK, shake, later } from './core.js';
+import { batchStill, shadowOnly, prune } from './batch.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FX, explosion, flash, carBlast } from './fx.js';
 import { snd } from './audio.js';
-import { streetLook, stepLook } from './look.js';
+import { shapeOf } from './shape.js';
+import { streetLook, stepLook, lookOn } from './look.js';
 
 export const W = { parts: [], boxes: [], cars: [], bars: [], fires: [], lamps: [], spawns: [], props: [], lampP: [], hydP: [], booms: [], dirty: true };
 const STATIC = new THREE.Group(); S.add(STATIC);
@@ -19,10 +21,10 @@ export function addBox(cx, cz, hx, hz, ry = 0, h = 1.2, obj = null, climb = fals
 export function squareUp(o) { o.updateMatrixWorld(true); const P = [], v = new THREE.Vector3(); o.traverse(m => { if (!m.isMesh) return; const a = m.geometry.attributes.position, st = Math.max(1, (a.count / 900) | 0); for (let i = 0; i < a.count; i += st) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); P.push(v.x, v.z) } });
   let best = 0, ba = 1e9; for (let d = -45; d < 45; d++) { const c = Math.cos(d * Math.PI / 180), s = Math.sin(d * Math.PI / 180); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < P.length; i += 2) { const x = P[i] * c + P[i + 1] * s, z = -P[i] * s + P[i + 1] * c; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z } const A = (x1 - x0) * (z1 - z0) + Math.abs(d) * 1e-4; if (A < ba) { ba = A; best = d } }
   o.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), best * Math.PI / 180)); o.updateMatrixWorld(true); return best }
-function boxOf(o, pad = 0.05, h = null, obj = null) { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); return addBox((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) / 2 + pad, (b.max.z - b.min.z) / 2 + pad, 0, h ?? (b.max.y - b.min.y), obj) }
+function boxOf(o, pad = 0.05, h = null, obj = null) { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); return shapeOf(o, addBox((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) / 2 + pad, (b.max.z - b.min.z) / 2 + pad, 0, h ?? (b.max.y - b.min.y), obj)) }
 // push a circle out of every box it overlaps
-export function collide(p, r) {
-  for (const b of W.boxes) { if (!b.on || b.climb) continue;
+export function collide(p, r, over = 0) {  /* over: he is big enough to step over anything lower than this */
+  for (const b of W.boxes) { if (!b.on || b.climb || b.h < over) continue;
     const dx = p.x - b.cx, dz = p.z - b.cz; if (Math.abs(dx) > b.hx + b.hz + r + 1 || Math.abs(dz) > b.hx + b.hz + r + 1) continue;  // 0.29.0: out of reach on either axis is enough (was both: every box got the full test)
     const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
     const qx = clamp(lx, -b.hx, b.hx), qz = clamp(lz, -b.hz, b.hz); let ex = lx - qx, ez = lz - qz, d = Math.hypot(ex, ez);
@@ -44,6 +46,8 @@ export function rayCover(x, z, dx, dz, len, y = 1.1) {
   }
   return best ? { t: bt, box: best } : null;
 }
+/* 0.21.0 the wall over a doorway, a window or a stair opening: nothing walks into it, but it stops a round. Each: level, axis it faces, its plane, from, to, bottom, top */
+export const LINTEL = []; export const lintel = (lv, axis, c, a, b, y0, y1) => LINTEL.push({ lv, axis, c, a, b, y0, y1 });
 export const los = (ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz); return !rayCover(ax, az, dx / d, dz / d, d, 1.2) };
 
 // ---------- nav grid and flow field (1 m cells, BFS from the player) ----------
@@ -58,52 +62,67 @@ function rebuildBlock() {
       if (Math.abs(lx) < b.hx + 0.35 && Math.abs(lz) < b.hz + 0.35) BLOCK[cell(x + 0.5, z + 0.5)] = 1 } }
   W.dirty = false;
 }
-let flowAt = -1;
+/* 0.23.2 the field only changes when you cross into another metre of ground or something in the way moves, so it is worked out only then. The queue goes round
+   (a corner reached twice used to run it off its end, and one refresh took 3 to 5 ms: every eighth frame was a slow one) */
+let flowC = -1; const INQ = new Uint8Array(N * N), STEP = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 export function flow(px, pz) {
-  if (W.dirty) rebuildBlock();
-  DIST.fill(1e9); let h = 0, t = 0; const s = cell(px, pz); DIST[s] = 0; Q[t++] = s;
-  while (h < t) { const c = Q[h++], cx = c % N, cz = (c / N) | 0, d = DIST[c];
-    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dz) continue; const x = cx + dx, z = cz + dz; if (x < 0 || z < 0 || x >= N || z >= N) continue;
-      const n = x + z * N; if (BLOCK[n]) continue; if (dx && dz && (BLOCK[cx + dx + cz * N] || BLOCK[cx + (cz + dz) * N])) continue;
-      const nd = d + (dx && dz ? 1.414 : 1); if (nd < DIST[n]) { DIST[n] = nd; Q[t++] = n } } }
-  flowAt = CLOCK.t;
+  const s = cell(px, pz); if (!W.dirty && s === flowC) return; if (W.dirty) rebuildBlock(); flowC = s;
+  const L = N * N; DIST.fill(1e9); INQ.fill(0); let h = 0, t = 1, n = 1; DIST[s] = 0; Q[0] = s; INQ[s] = 1;
+  while (n > 0) { const c = Q[h]; if (++h === L) h = 0; n--; INQ[c] = 0; const cx = c % N, cz = (c / N) | 0, d = DIST[c];
+    for (let i = 0; i < 8; i++) { const dx = STEP[i][0], dz = STEP[i][1], x = cx + dx, z = cz + dz; if (x < 0 || z < 0 || x >= N || z >= N) continue;
+      const m = x + z * N, nd = Math.fround(d + (dx && dz ? 1.414 : 1)); if (nd >= DIST[m] || BLOCK[m]) continue; if (dx && dz && (BLOCK[x + cz * N] || BLOCK[cx + z * N])) continue;
+      DIST[m] = nd; if (!INQ[m]) { INQ[m] = 1; Q[t] = m; if (++t === L) t = 0; n++ } } }
 }
 // direction to walk from (x,z): toward the lowest-distance neighbour
 const OUT = { x: 0, z: 0, d: 0 };
 export function flowDir(x, z) {
-  const c = cell(x, z), cx = c % N, cz = (c / N) | 0; let best = DIST[c], bx = 0, bz = 0;
-  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const X = cx + dx, Z = cz + dz; if (X < 0 || Z < 0 || X >= N || Z >= N) continue; const d = DIST[X + Z * N]; if (d < best) { best = d; bx = dx; bz = dz } }
-  const l = Math.hypot(bx, bz) || 1; OUT.x = bx / l; OUT.z = bz / l; OUT.d = DIST[c]; return OUT;
+  /* 0.20.0 every neighbour nearer to you pulls, the nearest hardest, so the way round a corner is a curve and not a string of 45 degree turns */
+  const c = cell(x, z), cx = c % N, cz = (c / N) | 0, d0 = DIST[c]; let bx = 0, bz = 0;
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const X = cx + dx, Z = cz + dz; if ((!dx && !dz) || X < 0 || Z < 0 || X >= N || Z >= N) continue; const d = DIST[X + Z * N]; if (d >= d0) continue; if (dx && dz && (DIST[cx + dx + cz * N] > 1e8 || DIST[cx + (cz + dz) * N] > 1e8)) continue; const k = Math.min(3, d0 - d) ** 2 / (dx && dz ? 1.414 : 1); bx += dx * k; bz += dz * k }
+  const l = Math.hypot(bx, bz) || 1; OUT.x = bx / l; OUT.z = bz / l; OUT.d = d0; return OUT;
 }
 export const blocked = (x, z) => BLOCK[cell(x, z)] === 1;
+export const walkDist = (x, z) => DIST[cell(x, z)];
+/* 0.20.0 can a body walk straight from a to b? Sight goes over a planter or a bench; feet do not */
+export function clearWalk(ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, n = Math.ceil(Math.hypot(dx, dz) / 0.45); for (let i = 1; i <= n; i++) if (BLOCK[cell(ax + dx * i / n, az + dz * i / n)]) return false; return true }
 
 // ---------- helpers ----------
 // 0.34.0: split the car pack into cars. Each body node takes the four wheels nearest it, and the group is moved into the body's
 // long axis along x (found from its wheels), keeping the pack's real size and upright turn. The sports car is left out (it reads as a toy on this street).
 // The pack's bright showroom paint is pulled toward grey and darkened a touch so the cars sit in the night street.
-const CARNAMES = ['Sedan_Body', 'Hatchback_Body', 'Compact_Body', 'SUV_Body', 'Wagon_Body', 'Pickup_Body', 'minivan_body', 'Offroad_Body', 'Coupe_Body'];
-let carGrade = null;
-function splitCars(g) {
-  const sc = g.scene; sc.updateMatrixWorld(true); const bodies = [], wheels = [], cv = o => new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
-  sc.traverse(o => { if (CARNAMES.includes(o.name)) bodies.push(o); else if (/^Wheel_[A-H]\d*(_1)?$/.test(o.name)) wheels.push(o) });
-  const bc = bodies.map(cv), own = bodies.map(() => []);
-  for (const w of wheels) { const c = cv(w); let bi = -1, bd = 3.6; bc.forEach((b, i) => { const d = Math.hypot(b.x - c.x, b.z - c.z); if (d < bd) { bd = d; bi = i } }); if (bi >= 0) own[bi].push(w) }
-  return bodies.map((b, i) => { const p = bc[i], wc = own[i].map(cv);
-    // the car's long axis from its wheels (principal axis of the four wheel centres); turn it onto x and centre it
-    let sxx = 0, szz = 0, sxz = 0; const mx = wc.reduce((a, c) => a + c.x, 0) / (wc.length || 1), mz = wc.reduce((a, c) => a + c.z, 0) / (wc.length || 1);
-    for (const c of wc) { sxx += (c.x - mx) ** 2; szz += (c.z - mz) ** 2; sxz += (c.x - mx) * (c.z - mz) }
-    const yaw = 0.5 * Math.atan2(2 * sxz, sxx - szz), inv = new THREE.Matrix4().makeRotationY(yaw).multiply(new THREE.Matrix4().makeTranslation(-p.x, 0, -p.z)), grp = new THREE.Group();
-    for (const n of [b, ...own[i]]) { const k = n.clone(true); new THREE.Matrix4().multiplyMatrices(inv, n.matrixWorld).decompose(k.position, k.quaternion, k.scale); grp.add(k) }
-    grp.traverse(m => { if (!m.isMesh) return; m.material = m.material.clone(); if (/_Body_0$/i.test(m.name)) {
-      m.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{float l=dot(diffuseColor.rgb,vec3(0.3,0.59,0.11));diffuseColor.rgb=mix(vec3(l),diffuseColor.rgb,0.38)*0.62;}') };
-      m.material.customProgramCacheKey = () => 'cargrade' } });
-    return { scene: grp } });
-}
+/* 0.20.0 (Jacob: "vehicles, lamp posts, explosives ... to match the overall graphics quality"): the plain car pack with solid beige windows is gone. Six cars and trucks by Daniel
+   Zhabotinsky and a post van by Comrade1280, each with its own paint, grime, clear glass, lights and cabin (assets/cars, built by tools/models/vehicles.mjs) */
+const PAINT = { illinois: 0x16181a, negotiator: 0x16382a, wagon: 0x24505a, town: 0x9a9a96, pickup: 0x9a6418, van: 0x7a1420, postvan: 0xb8b4aa };
+const WHEEL = /^Wheel_[A-D](_\d+)?$/;
+function carKitsOf(...files) { const out = {}; for (const g of files) if (g) { g.scene.updateMatrixWorld(true); for (const c of [...g.scene.children, ...g.scene.children.flatMap(q => q.children)]) { const k = (/^car_([a-z]+)/.exec(c.name) || [])[1]; if (!k || out[k]) continue;
+    c.traverse(m => { if (!m.isMesh) return; m.material = m.material.clone(); if (/bodymat|postvan$|citybus$|^Carrosserie|^Porte/i.test(m.material.name)) {
+      m.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{float l=dot(diffuseColor.rgb,vec3(0.3,0.59,0.11));diffuseColor.rgb=mix(vec3(l),diffuseColor.rgb,0.9)*0.42+0.006;}') };  /* wet night: a little less colour, no pure black */
+      m.material.customProgramCacheKey = () => 'cargrade2' } m.material.userData.wet = m.material.userData.metal = true });  /* keeps its shine: wet paint and chrome */
+    out[k] = { scene: c, key: k } } } return out }
+/* 0.20.0 the street light keeps its shape and gets a surface: galvanised steel with rain streaks and rust low down, on a concrete footing, with smooth sides */
+function steelLamp(g) { if (!g) return; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (!o.isMesh) return; const m = o.material = o.material.clone(); o.geometry.computeBoundingBox(); m.color.setHex(0xffffff); m.roughness = 0.55; m.metalness = 0.35; m.side = THREE.DoubleSide;  /* a fallen one shows the inside of its base */
+    const uL = { value: o.matrixWorld.clone() }; m.onBeforeCompile = sh => { sh.uniforms.uL = uL; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uL;varying vec3 vLp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLp=(uL*vec4(position,1.)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vLp;float lh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}float ln(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(lh(i),lh(i+vec2(1.,0.)),f.x),mix(lh(i+vec2(0.,1.)),lh(i+vec2(1.,1.)),f.x),f.y);}`)
+        .replace('#include <map_fragment>', `{float a=atan(vLp.z,vLp.x-.75)*3.,g=ln(vec2(a*2.,vLp.y*9.))*.5+ln(vec2(a*7.,vLp.y*31.))*.5,st=ln(vec2(a*5.,vLp.y*.7)),r=smoothstep(.45,.8,g+.35*(1.-smoothstep(.4,2.2,vLp.y)))*(.35+.65*st);
+vec3 steel=vec3(.21,.225,.23)*(.75+.5*g)*(.7+.45*st),rust=vec3(.17,.075,.035)*(.6+.8*g),con=vec3(.2,.19,.175)*(.65+.7*g);diffuseColor.rgb=mix(mix(steel,rust,r*.8),con,1.-smoothstep(.4,.42,vLp.y));}`) }; m.customProgramCacheKey = () => 'steellamp'; m.map = null; m.normalMap = null }) }
 function prep(o, cast = true) { o.traverse(m => { if (m.isMesh) { m.castShadow = cast; m.receiveShadow = true } }); return o }
 function place(g, x, y, z, ry = 0, s = 1, parent = STATIC) { const o = prep(g.scene.clone(true), false); o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s); parent.add(o); return o }
 /* 0.14.1: height of the kit road or sidewalk under a point (road 0.09, walks 0.24), so street furniture and cars stand on it instead of sinking in */
 const _gr = new THREE.Raycaster(); let GM = [];
 function gy(x, z) { if (!GM.length) return 0; _gr.set(new THREE.Vector3(x, 3, z), new THREE.Vector3(0, -1, 0)); _gr.far = 4; const h = _gr.intersectObjects(GM, false)[0]; return h ? h.point.y : 0 }
+/* the ground under everybody's feet, looked up once for each half metre and remembered */
+/* 0.23.2 the table is filled in one go while loading: each miss used to test every triangle of the street, and a fight on fresh ground could stop the game for 60 ms */
+let GH = null; const GW = 400;
+function groundTable() { const T = GH = new Float32Array(GW * GW), got = new Uint8Array(GW * GW), v = [0, 1, 2].map(() => new THREE.Vector3());
+  for (const m of GM) { const g = m.geometry, P = g.attributes.position, X = g.index, n = X ? X.count : P.count, sd = [].concat(m.material)[0].side, up = m.matrixWorld.determinant() < 0 ? -1 : 1;
+    for (let t = 0; t + 2 < n; t += 3) { for (let c = 0; c < 3; c++) v[c].fromBufferAttribute(P, X ? X.getX(t + c) : t + c).applyMatrix4(m.matrixWorld); const [a, b, c] = v;
+      const D = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z); if (Math.abs(D) < 1e-12 || (sd === THREE.FrontSide && D * up < 0) || (sd === THREE.BackSide && D * up > 0)) continue;  /* D over zero: it faces the sky */
+      const x0 = Math.max(0, Math.ceil(Math.min(a.x, b.x, c.x) * 2 - 0.5) + 200), x1 = Math.min(GW - 1, Math.floor(Math.max(a.x, b.x, c.x) * 2 - 0.5) + 200), z0 = Math.max(0, Math.ceil(Math.min(a.z, b.z, c.z) * 2 - 0.5) + 200), z1 = Math.min(GW - 1, Math.floor(Math.max(a.z, b.z, c.z) * 2 - 0.5) + 200);
+      for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const x = (i - 199.5) / 2, z = (j - 199.5) / 2, u = ((z - a.z) * (c.x - a.x) - (x - a.x) * (c.z - a.z)) / D, w = ((b.z - a.z) * (x - a.x) - (b.x - a.x) * (z - a.z)) / D; if (u < 0 || w < 0 || u + w > 1) continue;
+        const y = a.y + u * (b.y - a.y) + w * (c.y - a.y), q = j * GW + i; if (y > 3 || y < -1 || got[q] && y <= T[q]) continue; got[q] = 1; T[q] = y } } } }
+FLOOR.y = (x, z) => { if (!GM.length || LV.cur && LV.cur !== 'block') return 0; if (!GH) groundTable(); const fx = x * 2 - 0.5, fz = z * 2 - 0.5, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, at = (a, b) => a < -200 || b < -200 || a > 199 || b > 199 ? 0 : GH[(b + 200) * GW + a + 200];
+  return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v };
 function piece(g, name, x, y, z, ry, parent) { const src = g.scene.getObjectByName(name); if (!src) return null; const o = src.clone(true); o.position.set(x, y, z); o.rotation.set(src.rotation.x, src.rotation.y + ry, src.rotation.z); prep(o, false); parent.add(o); return o }
 function fitTo(o, len, axis = 'h') { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o), s = b.getSize(_v); const k = len / (axis === 'y' ? s.y : Math.max(s.x, s.z)); o.scale.multiplyScalar(k); o.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(o); o.position.y -= b2.min.y; return o }
 /* 0.14.1: a copied material keeps the street-light patch and its glow map slot, so it reuses the car's own shader. It used to build new ones on the spot: a half-second freeze when the first car caught fire */
@@ -119,21 +138,64 @@ const GN = `uniform sampler2D tNoise;float gf(vec2 p){return texture2D(tNoise,p*
 // 0.30.0 street light: every lamp bakes into one light map laid over the block (96 m, 256 texels), with shadows cast by
 // the buildings, cars and walls. Every lit material reads it (patched into three's shared shader chunks), so the ground,
 // the walls, the cast and the horde all pick up the same warm pools; puddles catch it as a wet sheen.
-const LF = { N: 256, X0: -48, S: 96, K: 4, on: [] };
+export const LF = { N: 256, X0: -48, S: 96, K: 4, on: [] };
 LF.tex = new THREE.DataTexture(new Uint8Array(LF.N * LF.N * 4), LF.N, LF.N); LF.tex.magFilter = LF.tex.minFilter = THREE.LinearFilter; LF.tex.generateMipmaps = false; LF.tex.needsUpdate = true;
-{ const u = { value: [LF.tex] }; // an array value, so every material's uniform copy still points at the one texture
-  for (const k of ['standard', 'physical', 'lambert', 'phong', 'toon']) if (THREE.ShaderLib[k]) THREE.ShaderLib[k].uniforms.lampTex = u;
+/* 0.21.0 (Jacob: "why does everything look so flat?"): the lamp field knew how bright a spot was but not where its light came from, so
+   every face of a wall, a car or a zombie took the same light. A second map holds the way to the light (x, up, z) and how closed in the
+   ground is (alpha). With it one cheap block of shader gives every surface in the game, on every device, a lit side and a shaded side, a
+   highlight, dark corners, and relief taken from its own picture. LK: lamp height, highlight, relief, fill (set per level) */
+LF.dir = new THREE.DataTexture(new Uint8Array(LF.N * LF.N * 4).fill(255), LF.N, LF.N); LF.dir.magFilter = LF.dir.minFilter = THREE.LinearFilter; LF.dir.generateMipmaps = false; LF.dir.needsUpdate = true;
+const LK = new THREE.Vector4(5.2, HIFX ? 0 : 1, 1, 0.3);
+{ const u = { value: [LF.tex, LF.dir] }, uk = { value: [LK] }; // an array value, so every material's uniform copy still points at the one texture
+  for (const k of ['standard', 'physical', 'lambert', 'phong', 'toon']) if (THREE.ShaderLib[k]) { THREE.ShaderLib[k].uniforms.lampTex = u; THREE.ShaderLib[k].uniforms.lampK = uk }
   const C = THREE.ShaderChunk;
+  /* 0.23.3 a lamp out of reach adds exactly nothing, so its share of the work is skipped, spot by spot */
+  { const w = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );', p = C.lights_fragment_begin.split('#pragma unroll_loop_start');
+    C.lights_fragment_begin = p.map(s => /getPointLightInfo|getSpotLightInfo/.test(s) ? s.replace(w, 'if ( directLight.visible ) { ' + w + ' }') : s).join('#pragma unroll_loop_start') }
   C.shadowmap_pars_vertex = '#define LAMP_FIELD\nvarying vec3 vLampW;\n' + C.shadowmap_pars_vertex;
   C.worldpos_vertex += '\n#ifdef LAMP_FIELD\n{vec4 lw=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nlw=instanceMatrix*lw;\n#endif\nvLampW=(modelMatrix*lw).xyz;}\n#endif\n';
-  C.lights_pars_begin = 'varying vec3 vLampW;\nuniform sampler2D lampTex[1];\n' + C.lights_pars_begin;
+  C.lights_pars_begin = 'varying vec3 vLampW;\nuniform sampler2D lampTex[2];uniform vec4 lampK[1];\n' + C.lights_pars_begin;
+  /* relief from the picture: darker is deeper (mortar, seams, cloth folds). No extra texture; gone past 16 m, where it would shimmer */
+  C.normal_fragment_maps += `
+#if defined(USE_MAP) && !defined(USE_NORMALMAP) && !defined(USE_BUMPMAP) && !defined(NO_RELIEF)
+{float rd=length(vViewPosition),rk=lampK[0].z*smoothstep(16.0,4.0,rd);if(rk>0.01){float rh=sqrt(max(dot(diffuseColor.rgb,vec3(0.3,0.6,0.1)),0.0));
+vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);
+vec2 dh=clamp(vec2(dFdx(rh),dFdy(rh)),-0.12,0.12)*0.022*rk;vec3 gr=sign(dt)*(dh.x*r1+dh.y*r2);normal=normalize(max(abs(dt),1e-9)*normal+gr);}}
+#endif
+`;
   C.lights_fragment_end += `
-{vec3 lf=texture2D(lampTex[0],(vLampW.xz+${(-LF.X0).toFixed(1)})/${LF.S.toFixed(1)}).rgb;lf*=lf*${LF.K.toFixed(1)};
-vec3 lnW=inverseTransformDirection(normal,viewMatrix);
-lf*=(0.3+0.7*clamp(lnW.y*0.5+0.5,0.0,1.0))*clamp(1.0-(vLampW.y-4.5)/3.5,0.0,1.0);
-reflectedLight.indirectDiffuse+=diffuseColor.rgb*lf;
+{vec3 lnW=inverseTransformDirection(normal,viewMatrix);
+vec2 luv=(vLampW.xz+lnW.xz*0.45+${(-LF.X0).toFixed(1)})/${LF.S.toFixed(1)};
+vec3 lf=texture2D(lampTex[0],luv).rgb;lf*=lf*${LF.K.toFixed(1)};vec4 ld=texture2D(lampTex[1],luv);
+vec3 lD=ld.xyz*2.0-1.0;float lH=lampK[0].x,up=max(lD.y,0.12),one=clamp(length(lD),0.0,1.0);
+/* the spot on the ground knows its lamp; from up here the same lamp is nearer and lower */
+vec2 lh=lD.xz/up*lH;float hh=dot(lh,lh);vec3 lv=vec3(lh.x,lH-vLampW.y,lh.y);float l2=max(dot(lv,lv),0.6),g2=hh+lH*lH;vec3 lw=lv*inversesqrt(l2);
+float cg=max(lH*inversesqrt(g2),0.3),nl=max(dot(lnW,lw),0.0);
+float dirK=min(nl/cg*min(g2/l2,2.6),3.2);
+float ao=mix(ld.a,1.0,smoothstep(0.0,1.7,vLampW.y)*(1.0-0.35*step(abs(lnW.y),0.5)));
+float fill=lampK[0].w*(0.8+0.2*lnW.y);
+vec3 lE=lf*mix(fill+0.55,dirK*0.86+fill*0.5,one)*(1.0-smoothstep(lH+1.0,lH+5.5,vLampW.y));
+reflectedLight.indirectDiffuse*=ao;reflectedLight.directDiffuse*=mix(1.0,ao,0.6);reflectedLight.indirectDiffuse+=diffuseColor.rgb*lE*ao;
+#ifdef CAST
+/* light off the walls and floor behind you reaches the side of a body that faces you: without it anyone with a lamp at his back was a black shape with a chalk outline */
+{float fv=max(dot(lnW,normalize(cameraPosition-vLampW)),0.0);reflectedLight.indirectDiffuse+=diffuseColor.rgb*(lf*0.65+vec3(0.18,0.185,0.2))*(0.2+0.8*fv)*(1.0-0.45*dirK/3.2);}
+#endif
 #ifdef STANDARD
-float lwet=pow(1.0-roughnessFactor,6.0);reflectedLight.indirectSpecular+=lf*lwet*max(lnW.y,0.0)*${HIFX ? '0.1' : '1.2'};
+if(lampK[0].y>0.0){vec3 lV=normalize(cameraPosition-vLampW),hv=normalize(lw+lV);float r1=max(roughnessFactor,0.12),a1=r1*r1,a2=a1*a1,nh=max(dot(lnW,hv),0.0),dd=nh*nh*(a2-1.0)+1.0,nv=max(dot(lnW,lV),0.0);
+vec3 f0=mix(vec3(0.04),diffuseColor.rgb*1.4+0.12,metalnessFactor);float fr=pow(1.0-nv,5.0);
+reflectedLight.directSpecular+=lf*min(g2/l2,2.6)*nl*min(a2/(dd*dd)*0.25/max(0.12,nv+0.25),6.0)*
+#ifdef CAST
+f0*0.8
+#else
+(f0+(1.0-f0)*pow(1.0-max(dot(hv,lV),0.0),5.0))
+#endif
+*one*ao*lampK[0].y;
+#if !defined(USE_ENVMAP) && !defined(CAST)
+/* what a night street puts in a shiny surface: dark ground, a lit band along the horizon, cold sky */
+vec3 rv=reflect(-lV,lnW);float gl=1.0-r1;gl*=gl;vec3 ev=mix(vec3(0.012,0.011,0.010),vec3(0.03,0.042,0.065),smoothstep(-0.05,0.35,rv.y))+(lf*0.55+0.012)*exp(-abs(rv.y-0.06)*7.0);
+reflectedLight.indirectSpecular+=ev*(f0+(1.0-f0)*fr*gl)*(gl*2.2+metalnessFactor*0.5)*ao*lampK[0].y;
+#endif
+}
 #endif
 }
 ` }
@@ -147,19 +209,24 @@ if (HIFX) { const u = { value: LSP.v }; for (const k of ['standard', 'physical']
 #ifdef STANDARD
 {vec3 lnS=inverseTransformDirection(normal,viewMatrix),Vw=normalize(cameraPosition-vLampW);
 float wao=mix(1.0,0.42+0.58*smoothstep(0.0,1.6,vLampW.y),(1.0-abs(lnS.y))*step(vLampW.y,1.6));reflectedLight.directDiffuse*=wao;reflectedLight.indirectDiffuse*=wao;float ra=max(roughnessFactor,0.03);ra*=ra;vec3 acc=vec3(0.0);
-for(int i=0;i<${LSP.N};i++){vec4 L=lampSp[i];if(L.w<=0.0)continue;vec3 Ld=L.xyz-vLampW;float d2=max(dot(Ld,Ld),0.25);vec3 l=Ld*inversesqrt(d2);vec3 h=normalize(l+Vw);
+vec3 lfo=texture2D(lampTex[0],(vLampW.xz+${(-LF.X0).toFixed(1)})/${LF.S.toFixed(1)}).rgb;float gk=smoothstep(0.02,0.16,dot(lfo,vec3(0.333)))*smoothstep(0.55,0.12,roughnessFactor);
+/* 0.23.3 rough or unlit ground takes no highlight: brick and concrete used to work out all 24 lamps and throw the answer away */
+if(gk>0.0)for(int i=0;i<${LSP.N};i++){vec4 L=lampSp[i];if(L.w<=0.0)continue;vec3 Ld=L.xyz-vLampW;float d2=max(dot(Ld,Ld),0.25);if(d2>=900.0)continue;vec3 l=Ld*inversesqrt(d2);vec3 h=normalize(l+Vw);
 float nl=max(dot(lnS,l),0.0),nh=max(dot(lnS,h),0.0),a2=min(1.0,ra+0.05*inversesqrt(d2));float en=ra/a2;a2*=a2;float dd=nh*nh*(a2-1.0)+1.0;
 float F=0.04+0.96*pow(1.0-max(dot(h,Vw),0.0),5.0);acc+=L.w*(a2/(3.14159*dd*dd))*en*en*F*nl/d2*smoothstep(900.0,100.0,d2);}
-vec3 lfo=texture2D(lampTex[0],(vLampW.xz+${(-LF.X0).toFixed(1)})/${LF.S.toFixed(1)}).rgb;
-reflectedLight.directSpecular+=acc*vec3(1.0,0.62,0.3)*smoothstep(0.02,0.16,dot(lfo,vec3(0.333)))*smoothstep(0.55,0.12,roughnessFactor);}
+reflectedLight.directSpecular+=acc*vec3(1.0,0.62,0.3)*gk;}
 #endif
 ` }
 const SODIUM = [1.0, 0.62, 0.3];
 // the bake: a heightfield of every solid box, then each texel adds the lamps it can see (a short march toward each head).
 // 0.33.1: given a spot (a lamp that just fell), only the texels its light reached are rebaked: the whole map cost 50-70 ms on
 // a desktop, a visible hitch on an iPad. The window carries a margin so the spread and blur at its edge match the full bake
-export function bakeLamps(at = null) { if (!W.lampHeads) return; const { N, X0, S: SZ, K } = LF, cs = SZ / N, hf = new Float32Array(N * N), D = new Float32Array(N * N * 3), heads = W.lampHeads;
-  const C = LF.cfg || {}, R = C.R ?? 11.5, I = C.I ?? 80, COL = C.col || SODIUM, M = 7, full = !at, wi = v => Math.floor((v - X0) / cs);
+/* 0.23.2 work that may take its time: a couple of milliseconds a frame, oldest first. Putting out one street light used to hold a frame for 30 ms or more */
+const JOBS = [], finish = g => { while (!g.next().done); };
+function stepJobs() { const t = performance.now(); while (JOBS.length && performance.now() - t < 2) if (JOBS[0].next().done) JOBS.shift() }
+export function bakeLamps(at = null) { const g = lampBake(at); if (at) JOBS.push(g); else { JOBS.length = 0; finish(g) } }
+function* lampBake(at) { if (!W.lampHeads) return; const { N, X0, S: SZ, K } = LF, cs = SZ / N, hf = new Float32Array(N * N), D = new Float32Array(N * N * 3), LC = W.lampCol, sum = c => c[0] + c[1] + c[2], V = new Float32Array(N * N * 3), heads = W.lampHeads;
+  const C = LF.cfg || {}, R = C.R ?? 11.5, I = C.I ?? 80, COL0 = C.col || SODIUM, S0 = sum(COL0), M = 7, full = !at, wi = v => Math.floor((v - X0) / cs);
   const o0 = full ? 0 : Math.max(0, wi(at[0] - R) - 1), o1 = full ? N - 1 : Math.min(N - 1, wi(at[0] + R) + 1), p0 = full ? 0 : Math.max(0, wi(at[1] - R) - 1), p1 = full ? N - 1 : Math.min(N - 1, wi(at[1] + R) + 1); // texels written
   const a0 = Math.max(0, o0 - M), a1 = Math.min(N - 1, o1 + M), b0 = Math.max(0, p0 - M), b1 = Math.min(N - 1, p1 + M);                                       // texels computed
   const RT = Math.ceil(R / cs) + 1, h0 = Math.max(0, a0 - RT), h1 = Math.min(N - 1, a1 + RT), g0 = Math.max(0, b0 - RT), g1 = Math.min(N - 1, b1 + RT); // heightfield the marches read
@@ -168,20 +235,27 @@ export function bakeLamps(at = null) { if (!W.lampHeads) return; const { N, X0, 
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const dx = X0 + (i + 0.5) * cs - b.cx, dz = X0 + (j + 0.5) * cs - b.cz, lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
       if (Math.abs(lx) <= b.hx && Math.abs(lz) <= b.hz && b.h > hf[j * N + i]) hf[j * N + i] = b.h } }
   for (let l = 0; l < heads.length / 3; l++) { if (LF.on[l] === false) continue; const hx = heads[l * 3], hy = heads[l * 3 + 1], hz = heads[l * 3 + 2];
+    /* 0.23.0 a lamp may have its own colour and strength: [r, g, b, times the level's strength] */
+    const lc = LC && LC[l], COL = lc ? lc.slice(0, 3).map(v => v * S0 / sum(lc.slice(0, 3))) : COL0, IK = I * (lc ? lc[3] ?? 1 : 1);
     const i0 = Math.max(a0, Math.floor((hx - R - X0) / cs)), i1 = Math.min(a1, Math.ceil((hx + R - X0) / cs)), j0 = Math.max(b0, Math.floor((hz - R - X0) / cs)), j1 = Math.min(b1, Math.ceil((hz + R - X0) / cs)); if (i0 > i1 || j0 > j1) continue;
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * N + i; if (hf[q] > 0) continue;
+    for (let j = j0; j <= j1; j++, yield) for (let i = i0; i <= i1; i++) { const q = j * N + i; if (hf[q] > 0) continue;
       const x = X0 + (i + 0.5) * cs, z = X0 + (j + 0.5) * cs, dx = hx - x, dz = hz - z, h2 = dx * dx + dz * dz; if (h2 > R * R) continue;
-      const dy = hy - 0.3, d2 = h2 + dy * dy, w = 1 - (h2 / (R * R)) ** 2, cos = dy / Math.sqrt(d2); let e = I * cos * cos * cos * w * w / d2;
+      const dy = hy - 0.3, d2 = h2 + dy * dy, w = 1 - (h2 / (R * R)) ** 2, cos = dy / Math.sqrt(d2); let e = IK * cos * cos * cos * w * w / d2;
       const n = Math.ceil(Math.sqrt(h2) / (cs * 1.2)); for (let k = 1; k < n; k++) { const t = k / n, y = 0.3 + dy * t, ii = Math.floor((x + dx * t - X0) / cs), jj = Math.floor((z + dz * t - X0) / cs);
         if (hf[jj * N + ii] > y) { e = 0; break } }
-      if (e > 0) { D[q * 3] += e * COL[0]; D[q * 3 + 1] += e * COL[1]; D[q * 3 + 2] += e * COL[2] } } }
+      if (e > 0) { D[q * 3] += e * COL[0]; D[q * 3 + 1] += e * COL[1]; D[q * 3 + 2] += e * COL[2]; const l1 = e / Math.sqrt(d2); V[q * 3] += dx * l1; V[q * 3 + 1] += dy * l1; V[q * 3 + 2] += dz * l1 } } }
   // solid texels take the light of the open ground beside them (so a wall facing a lamp is lit at its foot)
   const c0 = Math.max(1, a0), c1 = Math.min(N - 2, a1), d0 = Math.max(1, b0), d1 = Math.min(N - 2, b1);
-  for (let pass = 0; pass < 3; pass++) { const src = D.slice(); for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) { const q = j * N + i; if (!hf[q]) continue;
+  for (let pass = 0; pass < 3; pass++) { const src = D.slice(), sv = V.slice(); for (let j = d0; j <= d1; j++, yield) for (let i = c0; i <= c1; i++) { const q = j * N + i; if (!hf[q]) continue; let bo = -1, bv = D[q * 3]; for (const o of [q - 1, q + 1, q - N, q + N]) if (src[o * 3] > bv) { bv = src[o * 3]; bo = o } if (bo >= 0) for (let c = 0; c < 3; c++) V[q * 3 + c] = sv[bo * 3 + c];
     for (const o of [q - 1, q + 1, q - N, q + N]) for (let c = 0; c < 3; c++) if (src[o * 3 + c] > D[q * 3 + c]) D[q * 3 + c] = src[o * 3 + c] } }
   // soften the shadow edges (two box-blur passes)
-  for (let pass = 0; pass < 2; pass++) { const src = D.slice(); for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) for (let c = 0; c < 3; c++) { let s = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) s += src[((j + v) * N + i + u) * 3 + c]; D[(j * N + i) * 3 + c] = s / 9 } }
-  const px = LF.tex.image.data; for (let j = p0; j <= p1; j++) for (let i = o0; i <= o1; i++) { const q = j * N + i; for (let c = 0; c < 3; c++) px[q * 4 + c] = Math.round(Math.sqrt(Math.min(1, D[q * 3 + c] / K)) * 255); px[q * 4 + 3] = 255 }
+  for (let pass = 0; pass < 2; pass++) { const src = D.slice(); for (let j = d0; j <= d1; j++, yield) for (let i = c0; i <= c1; i++) for (let c = 0; c < 3; c++) { let s = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) s += src[((j + v) * N + i + u) * 3 + c]; D[(j * N + i) * 3 + c] = s / 9 } const sv = V.slice(); for (let j = d0; j <= d1; j++, yield) for (let i = c0; i <= c1; i++) for (let c = 0; c < 3; c++) { let s = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) s += sv[((j + v) * N + i + u) * 3 + c]; V[(j * N + i) * 3 + c] = s / 9 } }
+  const px = LF.tex.image.data; for (let j = p0; j <= p1; j++, yield) for (let i = o0; i <= o1; i++) { const q = j * N + i; for (let c = 0; c < 3; c++) px[q * 4 + c] = Math.round(Math.sqrt(Math.min(1, D[q * 3 + c] / K)) * 255); px[q * 4 + 3] = 255 }
+  { const pd = LF.dir.image.data, kn = []; for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) { const r = Math.hypot(u, v); if (r <= 3.2) kn.push([v * N + u, Math.exp(-r * r / 4.5)]) } let kw = 0; for (const k of kn) kw += k[1];
+    for (let j = p0; j <= p1; j++, yield) for (let i = o0; i <= o1; i++) { const q = j * N + i, L = Math.hypot(V[q * 3], V[q * 3 + 1], V[q * 3 + 2]), E = (D[q * 3] + D[q * 3 + 1] + D[q * 3 + 2]) / S0 || 0; const k = E > 1e-5 ? Math.min(1, L / E) / (L || 1) : 0;
+      for (let c = 0; c < 3; c++) pd[q * 4 + c] = Math.round((k ? V[q * 3 + c] * k : c === 1 ? 0.6 : 0) * 127.5 + 127.5);
+      let s = 0; if (i > 2 && j > 2 && i < N - 3 && j < N - 3) for (const [o, w] of kn) if (hf[q + o] > 0.6) s += w * Math.min(1, hf[q + o] / 1.4); pd[q * 4 + 3] = Math.round(255 * (1 - 0.72 * Math.min(1, s / kw * 1.5))) }
+    LF.dir.needsUpdate = true; let hy = 0; for (let l = 0; l < heads.length / 3; l++) hy += heads[l * 3 + 1]; if (heads.length) LK.x = clamp(hy / (heads.length / 3), 2, 8) }
   LF.tex.needsUpdate = true; W.lampTex = LF.tex; W.LF = LF }
 // 0.30.0: a thin ground mist drifting through the block, lit by the same street-light map (one transparent plane)
 function mist() {
@@ -226,40 +300,45 @@ function kitPrep(g) { if (!g) return g; g.scene.traverse(o => { if (o.isMesh && 
    cornice. Two styles alternate (red brick over dark metal shopfronts; pale brick over green-trim shopfronts). One window in five
    is lit (the kit's own room-behind-glass picture made emissive); glass panes are dropped (hundreds of blended draws for a pane
    you can't see at night). Every third street-floor module is a breakable storefront, as before. */
-let KF = null;
+let KF = null; const _ko = new THREE.Vector3();
 function kitFaceMats(g) { if (KF) return KF; const lit = [], seen = new Set(); let fake = null;
   g.scene.traverse(o => { if (!o.isMesh) return; const m = o.material; if (seen.has(m)) return; seen.add(m); if (m.name === 'MI_FakeInterior') fake = m; m.side = THREE.FrontSide });
   if (fake) for (const c of [0xffb070, 0xa8c8ff]) { const l = fake.clone(); l.emissive = new THREE.Color(c); l.emissiveMap = fake.map; l.emissiveIntensity = 1.1; lit.push(l) }
   if (fake) fake.color.multiplyScalar(0.35);  /* unlit rooms read dark at night */
   return KF = { lit, fake } }
-function kitPiece(g, name, x, y, z, ry, gp, litM) { const o = piece(g, name, x, y, z, ry, gp); if (!o) return null;
+/* 0.21.0 each piece of this kit carries its own offset (its middle, 1.5 m up). piece() dropped it, so every wall stood 1.5 m deep in the pavement: squat shopfronts, doors cut in half */
+const _kv = new THREE.Vector3(), _ky = new THREE.Vector3(0, 1, 0);
+function kitPiece(g, name, x, y, z, ry, gp, litM, sx = 1, sy = 1) { const o = piece(g, name, x, y, z, ry, gp); if (!o) return null;
+  const s0 = g.scene.getObjectByName(name); o.position.add(_kv.copy(s0.position).multiply(_ko.set(sx, sy, 1)).applyAxisAngle(_ky, ry)); if (sx !== 1 || sy !== 1) o.scale.set(o.scale.x * sx, o.scale.y * sy, o.scale.z);
   const drop = []; o.traverse(m => { if (!m.isMesh) return; const n = m.material.name; if (n === 'MI_Glass') drop.push(m); else if (litM && n === 'MI_FakeInterior') m.material = litM });
   for (const m of drop) m.parent.remove(m); return o }
-function kitFace(g, gp, sx, sz, ux, uz, ry, nx, nz, len, floors, k0, red) { const F = kitFaceMats(g), n = Math.floor(len / 2), off = (len - n * 2) / 2, fz = kitFront(g);
+function kitFace(g, gp, sx, sz, ux, uz, ry, nx, nz, len, floors, k0, red, solid = false, open = null) { const F = kitFaceMats(g), n = Math.floor(len / 2), off = (len - n * 2) / 2, fz = kitFront(g);
   const S1 = red ? { shop: 'Metal_FirstFloor_Window', wall: 'Metal_FirstFloor_Wall', win: ['Brick_Window_Trim_Single', 'Brick_Window_Trim_Single', 'Brick_Window_Square_Single'], top: 'Cornice_Trim_Center' }
     : { shop: 'Trim_FirstFloor_Window001', wall: 'Trim_FirstFloor_Wall', win: ['Brick_Window_Square_Single', 'Brick_Window_Trim_Single', 'Brick_Window_Square_Single'], top: 'Cornice_Brick_Center' };
   for (let i = 0; i < n; i++) { const a = off + i * 2 + 1, x = sx + ux * a, z = sz + uz * a, h = (i * 7 + k0 * 13) % 11;
-    const door = i % 6 === 3, breakable = !door && i % 3 === 1, g0 = breakable ? new THREE.Group() : gp; if (breakable) { S.add(g0); W.fronts.push(g0) }
-    if (door) { kitPiece(g, 'DoorFrame_Trim', x, 0, z, ry, gp); kitPiece(g, 'Door_2', x + ux * 0.5, 0, z + uz * 0.5, ry, gp); kitPiece(g, 'Door_2', x + ux * 0.5, 0, z + uz * 0.5, ry + Math.PI, gp) }
-    else kitPiece(g, h === 5 ? S1.wall : S1.shop, x, 0, z, ry, g0, h % 4 === 1 ? F.lit[0] : null);
-    if (!door && !breakable && (h === 5 || h === 8)) shutter(gp, x + nx * fz, z + nz * fz, ry, (i + k0) % 2);
+    const door = i % 6 === 3, breakable = !solid && !door && i % 3 === 1; const gap = open && open(x, z);  /* open: leave the street floor out here (a gateway) */ const g0 = breakable ? new THREE.Group() : gp; if (breakable) { S.add(g0); W.fronts.push(g0) }
+    if (gap) { } else if (door) { kitPiece(g, 'DoorFrame_Trim', x, 0, z, ry, gp); kitPiece(g, 'Door_2', x + ux * 0.5, 0, z + uz * 0.5, ry, gp) }
+    else kitPiece(g, h === 5 || h === 8 ? S1.wall : !breakable && h % 3 === 0 ? 'Brick_Plain_3' : S1.shop, x, 0, z, ry, g0, h % 3 === 1 || h === 6 ? F.lit[0] : null);  /* 0.21.0 a street of dark glass bays read as a building with no ground floor: brick, lit shops and pulled shutters in turn */
+    if (!gap && !door && !breakable && (h === 5 || h === 8)) shutter(gp, x + nx * fz, z + nz * fz, ry, (i + k0) % 2);
     if (breakable) storefront(g0, x - nx * 0.4, z - nz * 0.4, ry, nx, nz);
     kitPiece(g, 'Brick_Ornament_Horizontal', x, 3, z, ry, gp);
     for (let f = 1; f <= floors; f++) { const k = (i + f * 2 + k0) % 3, lit = (i * 5 + f * 3 + k0 * 7) % 5 === 0;
       kitPiece(g, (i + f + k0) % 9 === 4 ? 'Brick_Plain_3' : S1.win[k], x, f * 3, z, ry, gp, lit ? F.lit[(i + f) % 2] : null) }
     kitPiece(g, S1.top, x, floors * 3 + 3, z, ry, gp) }
+  /* the strip left over at each end of a wall was an open black slot at every corner */
+  if (off > 0.02) for (const a of [off / 2, len - off / 2]) for (let f = 0; f <= floors; f++) kitPiece(g, 'Brick_Plain_3', sx + ux * a, f * 3, sz + uz * a, ry, gp, null, off / 2);
   if (DR) { const ae = off + 2 * (2 + (k0 * 5) % Math.max(1, n - 5)) + 1; fireEscape(gp, sx + ux * ae + nx * fz, sz + uz * ae + nz * fz, ry, 1, floors, true);
     for (const a of [0.15, len - 0.15]) downpipe(gp, sx + ux * a + nx * fz, sz + uz * a + nz * fz, ry, floors * 3 + 3) } }
 let KFZ = null; /* how far the kit's wall modules stand out from their origin (their street face) */
-function kitFront(g) { if (KFZ !== null) return KFZ; const s = g.scene.getObjectByName('Brick_Window_Square_Single'); if (!s) return KFZ = 0; const o = s.clone(true); o.position.set(0, 0, 0); o.updateMatrixWorld(true); return KFZ = new THREE.Box3().setFromObject(o).max.z }
+function kitFront(g) { if (KFZ !== null) return KFZ; const s = g.scene.getObjectByName('Brick_Window_Square_Single'); if (!s) return KFZ = 0; const o = s.clone(true); o.updateMatrixWorld(true); return KFZ = new THREE.Box3().setFromObject(o).max.z }
 /* 0.11.0 the streets beyond the block, desktop only: the kit's three finished buildings (5 to 9 storeys) line every arm from the
    block's edge into the haze, fronts on the sidewalk, so looking down a street shows a city instead of black boxes and sky.
    Outside the play area (spawns stay inside 38.5 m), so nothing walks into them; they cast no shadow (outside the moon's box). */
 function canyon(g, gf) { if (!g) return; const F = gf ? kitFaceMats(gf) : { lit: [] }, IN = {}, names = ['Building_Medium_2001', 'Building_Large_2', 'Building_Small_1'];
   /* 0.14.1 the facade kit's room panels ship without a picture and read as blank white boards: they borrow this kit's room pictures */
   g.scene.traverse(o => { if (o.isMesh && /^MI_FakeInterior_[234]$/.test(o.material.name)) IN[o.material.name.slice(-1)] = o.material.map });
-  [[F.lit[0], IN[2]], [F.lit[1], IN[4]], [F.fake, IN[3]]].forEach(([m, t]) => { if (!m || !t || m.map) return; m.map = t; if (m !== F.fake) { m.emissiveMap = t; m.emissiveIntensity = 0.8 } m.needsUpdate = true });
-  g.scene.traverse(o => { if (!o.isMesh) return; const m = o.material; m.side = THREE.FrontSide; if (/^MI_FakeInterior_[24]$/.test(m.name) && m.map) { if (!m.userData.lit) { m.userData.lit = 1; m.emissive = new THREE.Color(m.name.endsWith('2') ? 0xffb070 : 0xa8c8ff); m.emissiveMap = m.map; m.emissiveIntensity = 0.8; m.needsUpdate = true } } else if (/FakeInterior/.test(m.name) && !m.userData.dim) { m.color.multiplyScalar(0.35); m.userData.dim = 1 } });
+  [[F.lit[0], IN[2]], [F.lit[1], IN[3]], [F.fake, IN[4]]].forEach(([m, t]) => { if (!m || !t || m.map) return; m.map = t; if (m !== F.fake) { m.emissiveMap = t; m.emissiveIntensity = 0.55 } m.needsUpdate = true });
+  g.scene.traverse(o => { if (!o.isMesh) return; const m = o.material; m.side = THREE.FrontSide; if (/^MI_FakeInterior_[23]$/.test(m.name) && m.map) { if (!m.userData.lit) { m.userData.lit = 1; m.emissive = new THREE.Color(m.name.endsWith('2') ? 0xffb070 : 0xa8c8ff); m.emissiveMap = m.map; m.emissiveIntensity = 0.8; m.needsUpdate = true } } else if (/FakeInterior/.test(m.name) && !m.userData.dim) { m.color.multiplyScalar(0.35); m.userData.dim = 1 } });
   let q = 0;
   for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const sv of [-1, 1]) { let u = E + 2;
     while (u < 80) { const name = names[q++ % 3], src = g.scene.getObjectByName(name); if (!src) break;
@@ -269,7 +348,8 @@ function canyon(g, gf) { if (!g) return; const F = gf ? kitFaceMats(gf) : { lit:
       const uc = u + wAlong / 2, front = sv * (SW + 0.4);
       if (ax) o.position.set(ax * uc - ca, 0, front - face); else o.position.set(front - face, 0, az * uc - ca);
       o.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = true } }); STATIC.add(o);
-      const at = s => ax ? [ax * s, front] : [front, az * s], hb = b.max.y;
+      o.position.y = -b.min.y;  /* these stood half sunk as well */
+      const at = s => ax ? [ax * s, front] : [front, az * s], hb = b.max.y - b.min.y;
       if (DR && q % 3 === 1 && u < 62) { const [X, Z] = at(uc + wAlong * 0.18 * (q % 2 ? 1 : -1)); fireEscape(STATIC, X, Z, ry, 1, Math.min(6, Math.floor((hb - 3.5) / 3)), false) }
       if (DR && u < 70) { const [X, Z] = at(u + 0.2); downpipe(STATIC, X, Z, ry, hb - 0.6) }
       u += wAlong + 0.6 } } }
@@ -302,6 +382,17 @@ function grime(m, { dn = null, da = null, pc = 0.64, wr = 0.32, wd = 0, cracks =
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (dn ? 'roughnessFactor*=mix(0.7,1.3,gDN.b);' : '') + (wet ? 'roughnessFactor=mix(roughnessFactor,' + wr.toFixed(2) + ',pW);' : '')) };
   m.customProgramCacheKey = () => 'grime_' + key;
 }
+/* 0.24.0 a vehicle on fire: soot over the burning end, streaked up from its windows, and a fire you can see through the glass.
+   at: [x, z] of the fire, ax: [x, z] along the vehicle toward the burning end, sill: height of the windows */
+export const BLAZE_T = { value: 0 };
+export function charred(m, at, ax, sill, glass = false) { const f = v => v.toFixed(4);
+  m.onBeforeCompile = sh => { sh.uniforms.tNoise = { value: NOISE }; sh.uniforms.bzT = BLAZE_T;
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vGW;\nvoid main() {').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vGW;uniform float bzT;' + GN + '\nvoid main() {')
+      .replace('#include <map_fragment>', `#include <map_fragment>\nfloat bU=dot(vGW.xz-vec2(${f(at[0])},${f(at[1])}),vec2(${f(ax[0])},${f(ax[1])})),bN=gf(vec2(bU*0.9,vGW.y*0.55)+7.0),bS=gf(vec2(bU*3.1,vGW.y*0.7)+3.0);float bE=smoothstep(-5.4,-0.6,bU+(bN-0.5)*4.0),bUp=smoothstep(${f(sill - 0.5)},${f(sill + 0.5)},vGW.y+(bS-0.5)*1.3);float bK=clamp(bE*(0.62+0.6*bUp)+0.35*bUp*smoothstep(0.45,0.7,bS),0.0,1.0);diffuseColor.rgb=mix(diffuseColor.rgb*(1.0-0.25*bN),vec3(0.013,0.011,0.010)*(0.6+0.9*bS),bK*0.96);${glass ? 'diffuseColor.a=mix(diffuseColor.a,0.82,bE);' : ''}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(max(roughnessFactor,'+(glass?'0.2':'0.72')+'),0.95,bK);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (glass ? `{float bF=gf(vec2(bU*1.3,vGW.y*0.9-bzT*0.55))*0.6+gf(vec2(bU*3.3+5.0,vGW.y*1.7-bzT*1.3))*0.4;bF=smoothstep(0.34,0.72,bF+0.12-0.16*(vGW.y-${f(sill)}))*smoothstep(-3.4,-0.6,bU);totalEmissiveRadiance+=mix(vec3(0.5,0.05,0.004),vec3(2.6,0.9,0.16),bF)*bF*1.5;}` : '')) };
+  m.customProgramCacheKey = () => 'charred' + (glass ? 'G' : '') + at + ax; m.userData.keep = true; m.needsUpdate = true; return m }
 // 0.31.0 road paint: worn and chipped in world space (no two stripes wear alike), never a flat slab
 function roadPaint(col, key) { const m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 });
   m.onBeforeCompile = sh => { sh.uniforms.tNoise = { value: NOISE };
@@ -310,24 +401,29 @@ function roadPaint(col, key) { const m = new THREE.MeshStandardMaterial({ color:
       .replace('#include <map_fragment>', 'float pw=gf(vGW.xz*1.9+11.0)*0.55+gf(vGW.xz*6.1+3.0)*0.45;if(pw>0.6)discard;diffuseColor.rgb*=(0.55+0.45*gf(vGW.xz*0.8+5.0))*mix(1.0,0.62,smoothstep(0.44,0.6,pw));') };
   m.customProgramCacheKey = () => 'mark_' + key; return m }
 // merge every static mesh per material, chunked so frustum culling still helps
-function bake(root, chunk = 40) {
+const bake = (root, chunk) => finish(bakeG(root, chunk));
+function* bakeG(root, chunk = 40) {
   // geometry goes into root's local space (baking straight to world space double-moved every live car's body)
   root.updateMatrixWorld(true); const groups = new Map(), drop = [], inv = root.matrixWorld.clone().invert(), _lm = new THREE.Matrix4();
-  root.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.userData.dyn || Array.isArray(o.material) || (o.material.transparent && o.material.name !== 'MI_StreetDecals')) return;
+  const all = []; root.traverse(o => all.push(o)); for (const o of all) { if (!o.isMesh || o.isInstancedMesh || o.userData.dyn || Array.isArray(o.material) || (o.material.transparent && o.material.name !== 'MI_StreetDecals')) continue; yield;
     const g0 = o.geometry; g0.computeBoundingBox(); const c = g0.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(o.matrixWorld);
     let g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv', 'color']) { const a = g0.attributes[k]; if (!a) continue; const n = a.count, sz = a.itemSize, f = new Float32Array(n * sz);
-      for (let i = 0; i < n; i++) { f[i * sz] = a.getX(i); if (sz > 1) f[i * sz + 1] = a.getY(i); if (sz > 2) f[i * sz + 2] = a.getZ(i) } g.setAttribute(k, new THREE.BufferAttribute(f, sz)) }
-    if (g0.index) g.setIndex(Array.from(g0.index.array)); g.applyMatrix4(_lm.multiplyMatrices(inv, o.matrixWorld)); if (g.index) g = g.toNonIndexed();
+      if (a.isBufferAttribute && !a.normalized && a.array.length === n * sz) f.set(a.array); else for (let i = 0; i < n; i++) { f[i * sz] = a.getX(i); if (sz > 1) f[i * sz + 1] = a.getY(i); if (sz > 2) f[i * sz + 2] = a.getZ(i) } g.setAttribute(k, new THREE.BufferAttribute(f, sz)) }
+    if (g0.index) g.setIndex(Array.from(g0.index.array)); g.applyMatrix4(_lm.multiplyMatrices(inv, o.matrixWorld)); if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));  /* 0.22.0 corners stay shared between triangles: about a third of the points to work out, and of the memory */
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); if (!g.attributes.normal) g.computeVertexNormals();
     const key = o.material.uuid + '|' + o.castShadow + '|' + Math.floor(c.x / chunk) + '|' + Math.floor(c.z / chunk);
-    if (!groups.has(key)) groups.set(key, { m: o.material, cast: o.castShadow, gs: [] }); groups.get(key).gs.push(g); drop.push(o) });
+    if (!groups.has(key)) groups.set(key, { m: o.material, cast: o.castShadow, gs: [] }); groups.get(key).gs.push(g); drop.push(o) }
   for (const o of drop) o.parent.remove(o);
+  prune(root);
+  /* 0.22.0 cutting the street into squares only pays for heavy materials. A light one was up to sixteen draws for a few thousand corners: now it is one or four */
+  { const tot = new Map(), n = G => G.gs.reduce((a, g) => a + g.attributes.position.count, 0), mk = k => k.split('|').slice(0, 2).join('|'); for (const [k, G] of groups) tot.set(mk(k), (tot.get(mk(k)) || 0) + n(G));
+    for (const [k, G] of [...groups]) { const [u, c, x, z] = k.split('|'), t = tot.get(mk(k)); if (t > (HIFX ? 160000 : 40000)) continue; const q = t < (HIFX ? 45000 : 12000) ? [u, c, 0, 0] : [u, c, +x < 0 ? -1 : 0, +z < 0 ? -1 : 0], nk = q.join('|'); if (nk === k) continue; groups.delete(k); const T = groups.get(nk); if (T) T.gs.push(...G.gs); else groups.set(nk, G) } }
   /* 0.14.1: one shadow shape per block instead of one per material (shadows only need the outline). It draws in the shadow pass and is empty in the picture itself */
   const sh = new Map(); for (const [key, G] of groups) { if (!G.cast || G.m.alphaTest > 0 || G.m.alphaMap || G.m.shadowSide != null) continue; const k = G.m.side + key.slice(key.indexOf('|')); if (!sh.has(k)) sh.set(k, []); sh.get(k).push(G) }
-  for (const l of sh.values()) { if (l.length < 2) continue; let n = 0; for (const G of l) for (const g of G.gs) n += g.attributes.position.count; const P = new Float32Array(n * 3); let at = 0; for (const G of l) { G.cast = false; for (const g of G.gs) { P.set(g.attributes.position.array, at); at += g.attributes.position.count * 3 } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: l[0].m.side, colorWrite: false, depthWrite: false })); mesh.name = 'shadow-shape'; mesh.castShadow = true; mesh.matrixAutoUpdate = false; mesh.userData.shadowOnly = true; mesh.raycast = () => {};
+  for (const l of sh.values()) { if (l.length < 2) continue; let n = 0; for (const G of l) for (const g of G.gs) n += g.attributes.position.count; const P = new Float32Array(n * 3), X = []; let at = 0; for (const G of l) { G.cast = false; for (const g of G.gs) { P.set(g.attributes.position.array, at); const v0 = at / 3; for (const i of g.index.array) X.push(v0 + i); at += g.attributes.position.count * 3 } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(X); g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: l[0].m.side, colorWrite: false, depthWrite: false })); mesh.name = 'shadow-shape'; mesh.castShadow = true; mesh.matrixAutoUpdate = false; mesh.userData.shadowOnly = true; mesh.raycast = () => {};
     mesh.onBeforeRender = () => { g.drawRange.count = 0 }; mesh.onBeforeShadow = () => { g.drawRange.count = Infinity }; mesh.onAfterRender = () => { g.drawRange.count = Infinity }; root.add(mesh) }
-  for (const { m, cast, gs } of groups.values()) { const g = mergeGeometries(gs, false); if (!g) continue; g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; root.add(mesh) }
+  for (const { m, cast, gs } of groups.values()) { yield; const g = mergeGeometries(gs, false); if (!g) continue; g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; root.add(mesh) }
 }
 
 // ---------- lights ----------
@@ -352,13 +448,15 @@ export function lights() {
 }
 export function aimTorch(px, pz, ax, az, on) { const t = W.torch; if (!t) return; const l = Math.hypot(ax, az) || 1;
   t.intensity = on ? 44 : 0; if (W.heroL) W.heroL.position.set(px, 3.2, pz); t.position.set(px + ax / l * 0.5, 2.1, pz + az / l * 0.5); t.target.position.set(px + ax / l * 7, 0, pz + az / l * 7) }
-export function stepWorld(dt, px, pz) { stepLook(dt);
-  if (W.moon) { W.moon.position.set(px - 14, 30, pz + 10); W.moon.target.position.set(px, 0, pz) }
+export function stepWorld(dt, px, pz) { stepLook(dt); stepJobs();
+  if (W.moon) { const d = W.moonDir; if (d) W.moon.position.set(px + d[0], d[1], pz + d[2]); else W.moon.position.set(px - 14, 30, pz + 10); W.moon.target.position.set(px, 0, pz) }
   if (W.mistT) W.mistT.value += dt;
   // fires: flames and smoke rising, flicker, nearest ones lit
-  for (const f of W.fires) { f.t += dt; f.acc += dt;
+  FX.blazing = W.blaze; if (FX.on) FX.keepFires(W.fires);
+  if (W.blaze) { BLAZE_T.value += dt; FX.blaze(W.blaze, dt, px, pz) }
+  for (const f of W.fires) { f.t += dt; f.acc += dt; if (f.lit) continue;  /* only the light of a bigger fire (W.blaze) */ if (FX.on) FX.burn(f, Math.hypot(f.x - px, f.z - pz) <= 32);
     if (f.acc > (TOUCH ? 0.11 : 0.06)) { f.acc = 0; const d = Math.hypot(f.x - px, f.z - pz); if (d > 32) continue;
-      FX.fire.add({ x: f.x + rnd(-.5, .5) * f.s, y: f.y, z: f.z + rnd(-.4, .4) * f.s, vy: rnd(1.2, 2.4), vx: rnd(-.2, .2), vz: rnd(-.2, .2), life: rnd(0.5, 0.8), s0: rnd(0.8, 1.2) * f.s, s1: 0.3, c: [1, 0.75, 0.45], a0: 0.9, a1: 0, vr: rnd(-1, 1) });
+      if (!FX.on) FX.fire.add({ x: f.x + rnd(-.5, .5) * f.s, y: f.y, z: f.z + rnd(-.4, .4) * f.s, vy: rnd(1.2, 2.4), vx: rnd(-.2, .2), vz: rnd(-.2, .2), life: rnd(0.5, 0.8), s0: rnd(0.8, 1.2) * f.s, s1: 0.3, c: [1, 0.75, 0.45], a0: 0.9, a1: 0, vr: rnd(-1, 1) });
       if (f.emb && Math.random() < 0.35) FX.lines.add({ p: [f.x + rnd(-1, 1), f.y + 0.5, f.z + rnd(-1, 1)], v: [rnd(-.6, .6), rnd(2, 4), rnd(-.6, .6)], len: 0.08, grav: -0.5, life: rnd(1, 1.8), w: 0.05, c: [1, 0.55, 0.2] });
       if (Math.random() < 0.4) FX.smoke.add({ x: f.x, y: f.y + 1, z: f.z, vy: rnd(1, 1.6), vx: rnd(.1, .5), vz: rnd(-.6, -.1), life: rnd(2.5, 3.5), s0: 1, s1: 3.5 * f.s, c: [0.78, 0.62, 0.5], a0: 0.28, a1: 0, fade: 0.2, vr: rnd(-.3, .3) }) } }
   const near = W.fires.slice().sort((a, b) => Math.hypot(a.x - px, a.z - pz) - Math.hypot(b.x - px, b.z - pz));
@@ -380,13 +478,15 @@ function boomBarrel(b, dmg, hooks) { if (b.dead) return; b.hp -= dmg; if (b.hp >
     explosion(b.x, b.z, 1.2); FX.scorch.add(b.x, b.z, 2.6); shake(0.35); hooks.blast(b.x, b.z, 5.2, 260, b, true) }) }
 export function resetBarrels() { for (const b of W.booms) { b.dead = false; b.lit = false; b.hp = b.max; b.o.visible = true; b.box.on = true; unfire(b) } W.dirty = true }
 function unfire(b) { if (!b.fire) return; const i = W.fires.indexOf(b.fire); if (i >= 0) W.fires.splice(i, 1); b.fire = null }
-function fuel(K, ok) { if (!K.barrel) return; const red = new Map();
+/* 0.20.0 real explosive drums (Poly Haven Barrel_01, the red one with the blast sign); they were traffic drums tinted red */
+function fuelAt(x, z, root) { const K = KIT.K; if (!K || !K.v_fuel_barrel) return; const o = place(K.v_fuel_barrel, x, 0, z, rnd(0, 6), 1.08, root); prep(o, true); o.traverse(m => { m.userData.dyn = true }); const b = { x, z, o, hp: 70, max: 70, boom: true, state: 0 }; b.box = boxOf(o, 0.02, 1.2, b); W.booms.push(b); W.props.push(b) }
+function fuel(K, ok) { if (!K.v_fuel_barrel) return;
   // clusters of three, so one going up sets off the other two (and any car beside them)
   const spots = []; let groups = 0;
   for (const [cx, cz] of [[-10.5, -10.8], [10.6, 10.9], [11.2, -24], [-24, 10.8], [24.5, 10.6], [-11, 30], [30, -10.7], [-30.5, -10.9], [10.8, 31], [-10.7, -31]]) { if (groups >= 5) break;
     const g = [[0, 0], [1.05, 0.25], [0.35, 1.0]].map(([dx, dz]) => [cx + dx, cz + dz]).filter(([x, z]) => ok(x, z, 0.45)); if (g.length >= 2) { spots.push(...g); groups++ } }
   for (const [x, z] of spots) {
-    const o = place(K.barrel, x, 0, z, rnd(0, 6), 1, S); o.traverse(m => { if (m.isMesh) { if (!red.has(m.material)) { const c = m.material.clone(); c.color.setHex(0xb3301f); c.emissive && c.emissive.setHex(0x1a0400); red.set(m.material, c) } m.material = red.get(m.material) } });
+    const o = place(K.v_fuel_barrel, x, gy(x, z) || 0.03, z, rnd(0, 6), 1.08, S); prep(o, true);
     const b = { x, z, o, hp: 70, max: 70, boom: true, state: 0 }; b.box = boxOf(o, 0.02, 1.2, b); W.booms.push(b); W.props.push(b) } }
 /* 0.5.0 car mechanics, after Scrap Dome's parked cars and wreck(): every hit jolts the car; at 70% it smokes, at 35% it catches fire and the car cooks off by itself (about 4 s, faster if you keep shooting); at zero a short fuse flares the fire,
    then the blast: fireball, white core, dust ring, shockwave, embers, the car thrown up and spun, a wheel torn off, panels flying,
@@ -398,31 +498,37 @@ export function damageCar(c, dmg, hooks) {
   if (c.hp < c.max * 0.35 && c.stage < 2) { c.stage = 2; burn(c.o, 0.72); const [fx, fz] = carFront(c); FX.scorch.add(fx, fz, 2);
     W.fires.push(c.fire = { x: fx, z: fz, y: 1.05, t: 0, acc: 0, s: 0.75 }); snd('crumble', { vol: 0.3, x: c.x, z: c.z }) }
   if (c.hp > 0) return;
-  c.fuse = rnd(0.3, 0.45); if (c.fire) c.fire.s = 0.95; else { const [fx, fz] = carFront(c); W.fires.push(c.fire = { x: fx, z: fz, y: 1.05, t: 0, acc: 0, s: 0.95 }) }
+  JOBS.push(c.wreck = wreckG(c)); c.fuse = rnd(0.3, 0.45); if (c.fire) c.fire.s = 0.95; else { const [fx, fz] = carFront(c); W.fires.push(c.fire = { x: fx, z: fz, y: 1.05, t: 0, acc: 0, s: 0.95 }) }
 }
 const soot = m => { if (!m.isMesh || !m.material) return; if (m.material.transparent || m.material.opacity < 1 || /glass|window|optics/i.test(m.name + m.material.name)) { m.visible = false; m.parent.remove(m); return }
-    m.material = m.material.clone(); m.material.color.lerp(new THREE.Color(0x1c1916), 0.82); m.material.roughness = 0.95; m.material.metalness = 0.15; if (m.material.emissive) m.material.emissive.setRGB(0, 0, 0); m.material.onBeforeCompile = () => {}; m.material.customProgramCacheKey = () => 'soot' };
+    m.material = m.material.clone(); m.material.color.lerp(new THREE.Color(0x1c1916), 0.82); m.material.roughness = 0.95; m.material.metalness = 0.15; if (m.material.emissive) m.material.emissive.setRGB(0, 0, 0); /* 0.20.0 burnt through: char, bare rust and ash in patches, no clean paint left anywhere */
+    m.material.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSp=position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSp;float sh3(vec3 p){return fract(sin(dot(p,vec3(41.3,289.1,97.7)))*43758.5);}float sn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 e=vec2(1.,0.);return mix(mix(mix(sh3(i),sh3(i+e.xyy),f.x),mix(sh3(i+e.yxy),sh3(i+e.xxy),f.x),f.y),mix(mix(sh3(i+e.yyx),sh3(i+e.xyx),f.x),mix(sh3(i+e.yxx),sh3(i+e.xxx),f.x),f.y),f.z);}')
+        .replace('#include <map_fragment>', '#include <map_fragment>\n{float a=sn(vSp*3.1)*.4+sn(vSp*9.7)*.33+sn(vSp*27.)*.27,l=dot(diffuseColor.rgb,vec3(.33));vec3 c=mix(vec3(.010,.009,.008),vec3(.034,.018,.011),smoothstep(.42,.72,a));c=mix(c,vec3(.042,.040,.037),smoothstep(.5,.85,sn(vSp*13.+9.)*.5+sn(vSp*37.)*.5)*.6);diffuseColor.rgb=c*(.8+l*2.);}') }; m.material.customProgramCacheKey = () => 'soot2' };
 /* 0.15.2 one hidden mesh of each kind of wreck material, so its shaders are built while loading (the first car to blow up froze the game for half a second) */
 export function warmWrecks() { const G = new THREE.Group(), kits = new Set(), seen = new Set(); G.visible = false;
   for (const c of W.cars) { if (!c.kit || kits.has(c.kit)) continue; kits.add(c.kit);
     for (const flat of [true, false]) { const g = new THREE.Group(), o = prep(c.kit.scene.clone(true), true); g.add(o); const L = []; o.traverse(m => L.push(m)); L.forEach(soot); g.updateMatrixWorld(true); if (flat) bake(g, 99);
       const keep = []; g.traverse(m => { if (!m.isMesh) return; const q = m.material, k = [...Object.keys(q).map(p => { const v = q[p]; return v && v.isTexture ? p + v.channel + v.colorSpace + v.mapping : /uuid|name|rough|metal|opacity|Intensity|^version|^id$/.test(p) ? '' : typeof v === 'object' || typeof v === 'function' ? '' : p + v }), m.receiveShadow, m.castShadow, Object.entries(m.geometry.attributes).map(([n, v]) => n + v.itemSize)].join(); if (!seen.has(k)) { seen.add(k); keep.push(m) } }); for (const m of keep) { m.matrixAutoUpdate = true; G.add(m) } } }
   S.add(G) }
+/* a fresh copy of the car, one wheel torn off, sooted, glass gone, then merged again (same draw count as before). Out of sight, a little a frame */
+function* wreckG(c) { const w = c.o, hold = new THREE.Group(), tear = []; hold.position.copy(w.position); hold.quaternion.copy(w.quaternion); hold.scale.copy(w.scale);
+  const o = prep(c.kit.scene.clone(true), true); o.position.copy(c.own[0]); o.quaternion.copy(c.own[1]); o.scale.copy(c.own[2]); /* 0.23.2 the car's own centring too: a wagon's wreck lay 24 m off and the vans sank into the road */ hold.add(o); hold.updateMatrixWorld(true); yield;
+  const wheels = []; o.traverse(m => { if (WHEEL.test(m.name) && !wheels.some(q => q.getObjectById(m.id))) wheels.push(m) }); const wh = wheels.length ? wheels[Math.floor(Math.random() * wheels.length)] : null;
+  const meshes = []; o.traverse(m => meshes.push(m)); for (const m of meshes) { soot(m); yield }
+  hold.updateMatrixWorld(true);
+  if (wh) { const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(); wh.getWorldPosition(p); wh.getWorldQuaternion(q); wh.getWorldScale(sc);
+    wh.parent.remove(wh); wh.position.copy(p); wh.quaternion.copy(q); wh.scale.copy(sc); wh.traverse(m => { if (m.isMesh) { m.castShadow = true; m.userData.dyn = true } }); tear.push({ wh, p }) }
+  yield* bakeG(hold, 99); c.wk = { hold, tear } }
 function boomCar(c) { const hooks = c.hooks; c.fuse = 0; c.jolt = 0; c.dead = true; c.stage = 3;
-  // the wreck: a fresh copy of the car, one wheel torn off, sooted, glass gone, then merged again (same draw count as before)
-  const w = c.o; for (const m of w.children.slice()) { w.remove(m); if (m.isMesh) m.geometry.dispose() }
-  const o = prep(c.kit.scene.clone(true), true); o.rotation.y = c.iry; w.add(o); o.updateMatrixWorld(true);
-  const wheels = []; o.traverse(m => { if (/^Wheel_[A-H]\d*(_1)?$/.test(m.name) && !wheels.some(q => q.getObjectById(m.id))) wheels.push(m) });
-  const tear = wheels.length ? [wheels[Math.floor(Math.random() * wheels.length)]] : [];
-  const meshes = []; o.traverse(m => meshes.push(m)); meshes.forEach(soot);
-  w.updateMatrixWorld(true);
-  for (const wh of tear) { const p = new THREE.Vector3(); wh.getWorldPosition(p); const q = new THREE.Quaternion(); wh.getWorldQuaternion(q); const sc = new THREE.Vector3(); wh.getWorldScale(sc);
-    wh.parent.remove(wh); wh.position.copy(p); wh.quaternion.copy(q); wh.scale.copy(sc); wh.traverse(m => { if (m.isMesh) { m.castShadow = true; m.userData.dyn = true } }); S.add(wh);
+  /* the wreck was built while the fuse burned (wreckG); whatever is left of it is done now */
+  const w = c.o, g = c.wreck || wreckG(c), wi = JOBS.indexOf(g); if (wi >= 0) JOBS.splice(wi, 1); finish(g); const { hold, tear } = c.wk; c.wreck = c.wk = null;
+  for (const m of w.children.slice()) { w.remove(m); if (m.isMesh) m.geometry.dispose() } for (const m of hold.children.slice()) w.add(m); w.updateMatrixWorld(true);
+  for (const { wh, p } of tear) { S.add(wh);
     const a = Math.atan2(p.z - c.z, p.x - c.x) + rnd(-0.5, 0.5), sp = rnd(4, 7); W.parts.push({ o: wh, vx: Math.cos(a) * sp, vy: rnd(7, 10), vz: Math.sin(a) * sp, wx: rnd(-14, 14), wz: rnd(-14, 14), t: 0, r: 0.35, land: 0 }) }
-  bake(w, 99);
   // the hulk is thrown up and spun, then lands low on its rims with a slight tilt
   c.vy = rnd(5.5, 7.5); c.wr = rnd(-2.2, 2.2); c.wp = rnd(-1.4, 1.4); c.y = 0; c.air = true;
-  c.box.h = 0.95; W.dirty = true;
+  c.box.h = 0.95; W.dirty = true; if (c.box.vox) c.box.vox = { ...c.box.vox, G: new Int32Array(c.box.vox.G.length) };  /* its glass is gone */
   const paint = (c.paint || new THREE.Color(0x5a5048)).clone().multiplyScalar(0.4), [fx, fz] = carFront(c);
   carBlast(c.x, c.z, 1.6); FX.scorch.add(c.x, c.z, 4);
   for (let i = 0; i < (TOUCH ? 5 : 9); i++) { const a = rnd(0, 6.28), sp = rnd(4, 10), big = i < 3;
@@ -433,19 +539,20 @@ function boomCar(c) { const hooks = c.hooks; c.fuse = 0; c.jolt = 0; c.dead = tr
   c.fire.s = 1.35; c.fire.emb = 1; c.fire.cool = 20; c.fire.x = c.x; c.fire.z = c.z; c.fire.y = 1.2;
 }
 /* a warm flash over the screen when a car goes up (the smart bomb's white flash, softer) */
-function vig() { const v = document.getElementById('vig'); if (!v) return; v.style.transition = 'none'; v.style.background = 'rgba(255,170,90,.38)'; v.style.opacity = '1';
-  requestAnimationFrame(() => requestAnimationFrame(() => { v.style.transition = 'background .45s ease-out, opacity .45s ease-out'; v.style.background = ''; v.style.opacity = '' })) }
+function vig() { screenFlash('255,170,90', 0.38, 450) }
+/* 0.25.0 it fades on its own clock: it used to wait for the next two frames, so a stalled page stayed orange */
+export function screenFlash(rgb, a, ms) { const v = document.getElementById('vig'); if (!v || !v.animate) return; const o = getComputedStyle(v).opacity; v.animate({ backgroundColor: [`rgba(${rgb},${a})`, `rgba(${rgb},0)`], opacity: [1, o] }, { duration: ms, easing: 'ease-out' }) }
 function stepCars(dt, px, pz) {
   for (const c of W.cars) {
     if (c.jolt > 0) { c.jolt = Math.max(0, c.jolt - dt * 0.5); c.o.rotation.z = Math.sin(CLOCK.t * 55) * c.jolt * (c.dead ? 0 : 1) + (c.rz || 0) }
     if (c.fuse > 0) { c.fuse -= dt; if (Math.random() < dt * 30) { const [fx, fz] = carFront(c); FX.fire.add({ x: fx + rnd(-.4, .4), y: 1, z: fz + rnd(-.4, .4), vy: rnd(3, 5), vx: rnd(-.5, .5), vz: rnd(-.5, .5), life: rnd(0.3, 0.5), s0: rnd(1, 1.6), s1: 0.4, c: [1, 0.8, 0.5], a0: 1, a1: 0 }) } if (c.fuse <= 0) boomCar(c); continue }
     if (!c.dead && c.stage === 2) { c.hp -= dt * 22; if (c.hp <= 0) damageCar(c, 1, c.hooks) }
     if (!c.dead && c.stage >= 1) { c.acc = (c.acc || 0) + dt; if (c.acc > (TOUCH ? 0.14 : 0.08)) { c.acc = 0; if (Math.hypot(c.x - px, c.z - pz) > 40) continue; const [fx, fz] = carFront(c, 0.3), dk = c.stage === 2;
-      (dk ? FX.smoke : FX.puff).add({ x: fx + rnd(-.3, .3), y: 1.1, z: fz + rnd(-.3, .3), vx: rnd(-.2, .3), vy: rnd(1, 1.8), vz: rnd(-.3, .2), life: rnd(2, 3), s0: 0.9, s1: dk ? 3.6 : 3.4, c: dk ? [0.2, 0.19, 0.18] : [0.72, 0.71, 0.69], a0: dk ? 0.6 : 0.5, a1: 0, fade: 0.06, vr: rnd(-.4, .4) }) } }
+      (dk || FX.on ? FX.smoke : FX.puff).add({ x: fx + rnd(-.3, .3), y: 1.1, z: fz + rnd(-.3, .3), vx: rnd(-.2, .3), vy: rnd(1, 1.8), vz: rnd(-.3, .2), life: rnd(2, 3), s0: 0.9, s1: dk ? 3.6 : 3.4, c: dk ? [0.2, 0.19, 0.18] : [0.72, 0.71, 0.69], a0: dk ? 0.6 : 0.5, a1: 0, fade: 0.06, vr: rnd(-.4, .4) }) } }
     if (c.air) { c.vy -= 22 * dt; c.y += c.vy * dt; c.o.rotation.z += c.wr * dt; c.o.rotation.x += c.wp * dt;
       if (c.y <= -0.12 && c.vy < 0) { if (c.vy < -4) { c.vy *= -0.25; c.wr *= 0.3; c.wp *= 0.3; dustCloud(c.x, c.z, 4, 1.4); snd('hitcar', { vol: 0.6, x: c.x, z: c.z }) } else { c.air = false; c.vy = 0; c.y = -0.12;
         c.rz = clamp(c.o.rotation.z, -0.09, 0.09); c.o.rotation.z = c.rz; c.o.rotation.x = clamp(c.o.rotation.x, -0.06, 0.06) } }
-      c.o.position.y = Math.max(-0.12, c.y) }
+      c.o.position.y = c.box.vy = Math.max(-0.12, c.y) }
   }
   for (let i = W.parts.length - 1; i >= 0; i--) { const p = W.parts[i], o = p.o; p.t += dt;
     if (p.t > 12) { o.position.y -= dt * 0.4; if (p.t > 14) { S.remove(o); W.parts.splice(i, 1) } continue }
@@ -470,7 +577,7 @@ function burst(x, z, n, col, size, power = 1, y = 0.6) {
   for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), sp = rnd(2, 6) * power;
     FX.chunks.add({ x: x + rnd(-0.5, 0.5), y: rnd(y * 0.5, y * 1.3), z: z + rnd(-0.5, 0.5), vx: Math.cos(a) * sp, vy: rnd(3, 7) * power, vz: Math.sin(a) * sp, s: [rnd(0.25, 0.6) * size, rnd(0.2, 0.45) * size, rnd(0.25, 0.6) * size], col, life: rnd(3, 4.5) }) }
 }
-function dustCloud(x, z, n, s, col = [0.6, 0.58, 0.55]) { for (let i = 0; i < n; i++) FX.puff.add({ x: x + rnd(-1, 1) * s, y: 0.5, z: z + rnd(-0.6, 0.6) * s, vy: rnd(0.4, 1.2), vx: rnd(-1, 1), vz: rnd(-1, 1), life: rnd(1.2, 2), s0: s, s1: s * 2.8, c: col, a0: 0.7, a1: 0, drag: 1.5, fade: 0.1 }) }
+function dustCloud(x, z, n, s, col = [0.6, 0.58, 0.55]) { for (let i = 0; i < n; i++) (FX.dust || FX.puff).add({ x: x + rnd(-1, 1) * s, y: 0.5, z: z + rnd(-0.6, 0.6) * s, vy: rnd(0.4, 1.2), vx: rnd(-1, 1), vz: rnd(-1, 1), life: rnd(1.2, 2), s0: s, s1: s * 2.8, c: col, a0: 0.7, a1: 0, drag: 1.5, fade: 0.1 }) }
 // one damage entry point for every destructible; big = from a blast
 export function hurtProp(p, dmg, big, hooks) {
   if (p.car) return damageCar(p, dmg, hooks);
@@ -506,7 +613,7 @@ function lamp(i, x, z, ry, hx, hz, top, px = x, pz = z) { const p = { x, z, hp: 
 const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz || 1, k = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l, 0, 1); return Math.hypot(x - a[0] - dx * k, z - a[1] - dz * k) };
 export function lampClear(p, dir) { const R = W.rail; if (!R) return 99; const sx = Math.sin(dir), sz = Math.cos(dir), along = p.ax * sx + p.az * sz, qx = p.ax - sx * along, qz = p.az - sz * along; let m = 99;
   for (let t = 0; t <= 1.0001; t += 0.1) { const pts = [[p.px + sx * 6.4 * t, p.pz + sz * 6.4 * t], [p.px + sx * 6.4 + qx * t, p.pz + sz * 6.4 + qz * t]];
-    for (const [x, z] of pts) for (let i = 0; i < R.length - 1; i++) m = Math.min(m, segD(x, z, R[i], R[i + 1])) } return m }
+    for (const [x, z] of pts) for (let i = 0; i < R.length - 1; i++) m = Math.min(m, segD(x, z, R[i], R[i + 1])); if (W.sight) for (const [x, z] of pts) for (const [a, b] of W.sight) m = Math.min(m, segD(x, z, a, b) + 0.2) /* 0.21.0 nor across what you look at from a stop */ } return m }
 function fallDir(p, want) { let best = want, bm = -1;
   for (let k = 0; k <= 12; k++) for (const sg of k ? [1, -1] : [1]) { const d = want + sg * k * Math.PI / 12, m = lampClear(p, d); if (m >= 2) return d; if (m > bm) { bm = m; best = d } }
   return best }
@@ -545,7 +652,7 @@ export async function buildLevel() {
   const KN = { apt: 'env_modular_urban_apartments_facade', fac: 'env_modular_factory_facade', bar: 'env_concrete_road_barrier_02', trash: 'env_metal_trash_can', stove: 'env_barrel_stove', ubox: 'env_utility_box_01' };
   await Promise.all([...Object.entries(KN).map(([k, n]) => load(O(n)).then(g => K[k] = g)),
     // 0.27.0: the alien drop ship and the sci-fi tanks are gone; real city wrecks from the Fleet library (CC BY 4.0, optimized to 512 px WebP + Draco)
-    ...[['bus', 'v_bus'], ['armored', 'v_armored'], ['ambulance', 'v_ambulance'], ['police', 'v_police']].map(([k, n]) => opt(X(n)).then(g => K[k] = g)),
+    ...[['armored', 'v_armored'], ['police', 'v_police']].map(([k, n]) => opt(X(n)).then(g => K[k] = g)),
     opt('assets/kit/barrier.glb').then(g => K.sand = g), opt('assets/kit/downtown_street.glb', DESK).then(g => K.street = kitPrep(g)), opt('assets/kit/downtown_facade.glb', DESK).then(g => K.dtf = kitPrep(g)), DESK ? opt('assets/kit/downtown_bldg.glb', true).then(g => K.dtb = kitPrep(g)) : null, DESK ? opt('assets/kit/downtown_dress.glb', true).then(dressPrep) : null, opt('assets/kit/hydrant.glb').then(g => K.hyd = g),
     // the shared Meshy street kit (real-world size, base on the ground): lights, furniture, parked cars (0.14.0)
     ...['streetlight', 'bench', 'busshelter', 'trashbin', 'cone', 'barrel'].map(n => load('assets/kit/' + n + '.glb').then(g => K[n] = g)),
@@ -553,10 +660,11 @@ export async function buildLevel() {
     ...['trashbag', 'cardboard_box_01', 'metal_jerrycan', 'utility_box_02', 'planter_box_02', 'exterior_aircon_unit', 'wooden_military_crate', 'dumpster', 'chainlink_fence', 'brick_pile', 'debris_pack'].map(n => opt('assets/ph/' + n + '.glb').then(g => K['ph_' + n] = g)),
     // 0.34.0 (Jacob: "some cars look not great"): the Meshy cars are gone; "Generic passenger car pack" by comrade1280
     // (Sketchfab, CC BY 4.0): nine real low-poly cars in one file, split into cars below
-    load('assets/kit/carpack.glb').then(g => K.carpack = g)]);
+    ...['cars', 'big', 'sprinter', 'fuel_barrel'].map(n => load('assets/cars/' + n + '.glb', DESK).then(g => K['v_' + n] = g))]);
   const pre = new Set(S.children);  /* 0.6.0: everything added from here on belongs to the block (level 1) */
-  K.lamp = K.streetlight;
+  K.lamp = K.streetlight; steelLamp(K.lamp);
 
+  KW = K.dtf || null; K.trashbin = K.trash; K.barrel = K.trash;  /* 0.21.0 the scanned steel bin; the plain green one had no surface */
   // ground: dirt and gravel blended in world space, roads, lane paint, sidewalks and curbs
   const gm = PBR('Ground037', [1, 1], { rough: 0.95, col: 0x6f6a62 }); const tB = tex('Gravel043_c', [1, 1], true), tG = tex('Grass004_c', [1, 1], true);
   gm.onBeforeCompile = sh => { sh.uniforms.tB = { value: tB }; sh.uniforms.tG = { value: tG }; sh.uniforms.tNoise = { value: NOISE };
@@ -569,9 +677,9 @@ export async function buildLevel() {
      sidewalks with real curbs and gutters, manholes and drains. Same layout as before (12 m road, 3 m walks), set 16.5 cm up so the
      asphalt sits 1.5 cm over the ground. The old flat road planes, painted strips and box curbs stay as the fallback if it fails. */
   if (K.dtb) canyon(K.dtb, K.dtf);
-  /* 0.17.0 phones never load the room pictures, so their windows are dark glass or a dim glow, not blank boards */
-  else if (K.dtf) { const F = kitFaceMats(K.dtf); if (F.fake && !F.fake.map) { F.fake.color.setHex(0x0c1016); F.fake.roughness = 0.35; for (const l of F.lit) { l.color.setHex(0x14100c); l.emissiveIntensity = 0.1 } } }
-  GM = []; if (K.street) { const n0 = STATIC.children.length; streetKit(K.street); for (const c of STATIC.children.slice(n0)) if (!/^Prop_/.test(c.name)) { c.updateMatrixWorld(true); c.traverse(m => { if (m.isMesh) GM.push(m) }) } } else {
+  /* 0.21.0 phones get the three room pictures on their own (50 KB) instead of the whole buildings file */
+  else if (K.dtf) { const F = kitFaceMats(K.dtf); if (F.fake && !F.fake.map) { F.fake.map = tex('room_dark_c', [1, 1], true); F.fake.needsUpdate = true; F.lit.forEach((l, i) => { l.map = l.emissiveMap = tex(i ? 'room_lit_b_c' : 'room_lit_a_c', [1, 1], true); l.emissiveIntensity = 0.5; l.needsUpdate = true }) } }
+  GM = []; GH = null; if (K.street) { const n0 = STATIC.children.length; streetKit(K.street); for (const c of STATIC.children.slice(n0)) if (!/^Prop_/.test(c.name)) { c.updateMatrixWorld(true); c.traverse(m => { if (m.isMesh) GM.push(m) }) } } else {
     const roadM = PBR('Asphalt031', [1, 1], { rough: 0.62, col: 0x7c8088 }); grime(roadM, { cracks: tex('AsphaltDamage001_c', [1, 1], true), wet: true, key: 'road', ws: true, dirt: 0.16 });
     // one plane per street piece (the crossing used to be covered twice: dark seams where the two planes fought)
     for (const [w, d, x, z] of [[120, 2 * RW, 0, 0], [2 * RW, 60 - RW, 0, (60 + RW) / 2], [2 * RW, 60 - RW, 0, -(60 + RW) / 2]]) { const r = new THREE.Mesh(new THREE.PlaneGeometry(w, d), roadM); r.rotation.x = -Math.PI / 2; r.position.set(x, 0.012, z); r.receiveShadow = true; STATIC.add(r) }
@@ -642,25 +750,26 @@ export async function buildLevel() {
   for (const x of [-32, -20, -10.5, 10.5, 20, 32]) for (const z of [-RW - 0.7, RW + 0.7]) LP.push([x, z, z > 0 ? -Math.PI / 2 : Math.PI / 2]); // 0.17.0: plus the crossroads corners
   for (const z of [-32, -20, 20, 32]) for (const x of [-RW - 0.7, RW + 0.7]) LP.push([x, z, x > 0 ? 0 : Math.PI]);
   W.lampK = kit(K.lamp, LP.length, false); const lb = W.lampK.box; // 0.22.0: lamp heads cast no shadow (lamp-head shadows fell on the road from off screen; cheaper on iPad)
-  LP.forEach(([x, z, ry], i) => { const q = new THREE.Quaternion().setFromAxisAngle(_v.set(0, 1, 0), ry); W.lampK.set(i, _m4.compose(new THREE.Vector3(x, 0.0, z), q, new THREE.Vector3(1, 1, 1)));
+  LP.forEach(([x, z, ry], i) => { const q = new THREE.Quaternion().setFromAxisAngle(_v.set(0, 1, 0), ry); W.lampK.set(i, _m4.compose(new THREE.Vector3(x, gy(x + Math.cos(ry) * 0.75, z - Math.sin(ry) * 0.75) - 0.2, z), q, new THREE.Vector3(1, 1, 1)));
     const hx = x, hz = z, top = lb.max.y;
     // 0.30.0: measured on the model: the pole stands 0.75 m along its own x, the one light hangs at the arm's end 1.45 m the other way, 6.25 m up
-    const c = Math.cos(ry), sn = Math.sin(ry), lx = hx - c * 1.42, lz = hz + sn * 1.42; W.lampHeads.push(lx, 6.15, lz); lamp(i, x, z, ry, lx, lz, top, x + c * 0.75, z - sn * 0.75) });
+    const c = Math.cos(ry), sn = Math.sin(ry), lx = hx - c * 1.08, lz = hz + sn * 1.08; W.lampHeads.push(lx, 6.03 + gy(x + c * 0.75, z - sn * 0.75), lz); lamp(i, x, z, ry, lx, lz, top, x + c * 0.75, z - sn * 0.75) });
   // hydrants on the corners
   if (K.hyd) { const HP = [[7.6, -12], [-7.6, 12], [12, 7.6], [-12, -7.6], [7.6, 26], [-26, -7.6]]; W.hyd = kit(K.hyd, HP.length); const hb = W.hyd.box, hs = 1;
     HP.forEach(([x, z], i) => { W.hyd.set(i, _m4.compose(new THREE.Vector3(x, -hb.min.y * hs + (gy(x, z) || 0.1), z), new THREE.Quaternion(), new THREE.Vector3(hs, hs, hs))); hydrant(i, x, z) }) }
   // the rooms behind storefronts (shown when one is blown open): one instanced draw
   { const rm = PBR('PaintedPlaster013', [2, 1], { col: 0x5a4a3c, rough: 0.95 }); rm.side = THREE.BackSide; W.rooms = { im: new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), rm, 12), n: 0 }; W.rooms.im.count = 0; S.add(W.rooms.im) }
   // cars: the ones in the streets can be blown up, the parking lot rows are scenery
-  const carKits = splitCars(K.carpack), farKits = carKits; let paintN = 0;
+  if (K.v_sprinter) { const q = { scene: new THREE.Group() }; K.v_sprinter.scene.name = 'car_postvan'; q.scene.add(K.v_sprinter.scene); K.v_van = q }
+  const CK = KIT.CK = carKitsOf(K.v_cars, K.v_van, K.v_big);  /* 0.23.0 (Jacob): the post van is Steel Badge's van, a Sprinter */ K.bus = CK.citybus; K.ambulance = CK.town; const farKits = ['negotiator', 'wagon', 'illinois', 'van', 'postvan', 'pickup'].map(k => CK[k]); let paintN = 0;
   const carAt = (g, x, z, ry, live, burnt = false) => { const o = prep(g.scene.clone(true), true); paintN++; squareUp(o); let b = new THREE.Box3().setFromObject(o, true);
     if (b.max.z - b.min.z > b.max.x - b.min.x) { o.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2)); o.updateMatrixWorld(true) }
     b = new THREE.Box3().setFromObject(o, true); /* real size, vertex by vertex (the pack is in metres). 0.14.1: this note was a // that switched off the centring after it, so every car stood off its mark */ o.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
-    const w = new THREE.Group(); w.add(o); w.position.set(x, live ? gy(x, z) : 0, z); w.rotation.y = ry; (live ? S : STATIC).add(w); if (burnt) { burn(o, 0.07); o.traverse(m => { if (m.isMesh && /Glass|Optics/.test(m.name)) { m.material.transparent = false; m.material.opacity = 1; m.material.color.setRGB(0.02, 0.02, 0.02); m.material.metalness = 0; m.material.map = null } }); /* 0.34.0: sooted glass (the pack glass glowed lime under the fire) */ W.fires.push({ x, z, y: 1.4, t: rnd(0, 9), acc: 0, s: 1.1 }) }
-    const c = { o: w, x, z, hp: 260, max: 260, dead: burnt, car: true, kit: g, iry: o.rotation.y, ry, hx: (b.max.x - b.min.x) / 2, stage: 0 };
-    o.traverse(m => { if (!c.paint && m.isMesh && /_Body_0$/i.test(m.name) && m.material.color) c.paint = m.material.color.clone().multiplyScalar(0.62) });
-    c.box = addBox(x, z, (b.max.x - b.min.x) / 2 - 0.05, (b.max.z - b.min.z) / 2 - 0.05, ry, Math.min(1.6, b.max.y - b.min.y), live ? c : null); if (live) { bake(w, 99); W.cars.push(c); W.props.push(c) } return c };
-  [[-3.5, -14, 1.5], [4.6, 22.4, 1.6], [-15, 2.5, 0.1], [17, -3, 0.05], [-26, 4, 0.12], [28, -4.2, 3.1], [4.6, -29.5, 1.62], [-4.4, 28, 1.5]].forEach(([x, z, ry], i) => carAt(carKits[i % carKits.length], x, z, ry, true));
+    const w = new THREE.Group(); w.add(o); w.position.set(x, live ? gy(x, z) : 0, z); w.rotation.y = ry; (live ? S : STATIC).add(w); if (burnt) { burn(o, 0.07); o.traverse(m => { if (m.isMesh && /Glass/i.test(m.material.name)) { m.material.transparent = false; m.material.opacity = 1; m.material.color.setRGB(0.02, 0.02, 0.02); m.material.metalness = 0; m.material.map = null } }); /* 0.34.0: sooted glass (the pack glass glowed lime under the fire) */ W.fires.push({ x, z, y: 1.4, t: rnd(0, 9), acc: 0, s: 1.1 }) }
+    const c = { o: w, x, z, hp: 260, max: 260, dead: burnt, car: true, kit: g, own: [o.position.clone(), o.quaternion.clone(), o.scale.clone()], ry, hx: (b.max.x - b.min.x) / 2, stage: 0 };
+    c.paint = new THREE.Color(PAINT[g.key] ?? 0x5a5048);
+    c.box = addBox(x, z, (b.max.x - b.min.x) / 2 - 0.05, (b.max.z - b.min.z) / 2 - 0.05, ry, Math.min(2.4, b.max.y - b.min.y), live ? c : null); shapeOf(w, c.box, g.scene); if (live) { bake(w, 99); W.cars.push(c); W.props.push(c) } return c };
+  [[-3.5, -14, 1.5], [4.6, 22.4, 1.6], [-15, 2.5, 0.1], [17, -3, 0.05], [-26, 4, 0.12], [28, -4.2, 3.1], [4.6, -29.5, 1.62], [-4.4, 28, 1.5]].forEach(([x, z, ry], i) => carAt(CK[['wagon', 'negotiator', 'van', 'town', 'postvan', 'pickup', 'illinois', 'pickup'][i]], x, z, ry, true));
   const bayM = new THREE.MeshStandardMaterial({ color: 0x8f897a, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 });
   const stopM = PBR('Concrete046', [0.5, 0.1], { col: 0x9a948a, rough: 0.85 });
   for (const zr of [17, 30]) for (let i = 0; i < 6; i++) { const x = -14 - i * 4.2; const l = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 5), bayM); l.rotation.x = -Math.PI / 2; l.position.set(x + 2.1, 0.02, zr); STATIC.add(l);
@@ -679,9 +788,9 @@ export async function buildLevel() {
 
   // NW: the bus crash (ruined foundations, scorch, fires)
   const landmark = (g, x, z, ry, len, { burnt = true, tilt = 0, fire = burnt } = {}) => { const o = prep(g.scene.clone(true)); if (burnt) burn(o, 0.38);
-    o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o), sz = b.getSize(new THREE.Vector3()), sc = len / Math.max(sz.x, sz.z); o.scale.multiplyScalar(sc);
-    o.position.set(-(b.min.x + b.max.x) / 2 * sc, -b.min.y * sc - 0.15, -(b.min.z + b.max.z) / 2 * sc); const w = new THREE.Group(); w.add(o); w.position.set(x, 0, z); w.rotation.set(tilt, ry, 0); STATIC.add(w);
-    const lx = sz.x * sc, lz = sz.z * sc; addBox(x, z, lx / 2 * 0.8, lz / 2 * 0.75, ry, 2.5);
+    squareUp(o); o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o, true), sz = b.getSize(new THREE.Vector3()), sc = len / Math.max(sz.x, sz.z); o.scale.multiplyScalar(sc);
+    o.position.set(-(b.min.x + b.max.x) / 2 * sc, -b.min.y * sc - (burnt ? 0.06 : 0), -(b.min.z + b.max.z) / 2 * sc); const w = new THREE.Group(); w.add(o); w.position.set(x, gy(x, z) || 0.03, z); w.rotation.set(tilt, ry, 0); STATIC.add(w);  /* 0.20.0 on its wheels: all four stood 15 cm deep in the ground */
+    const lx = sz.x * sc, lz = sz.z * sc; shapeOf(w, addBox(x, z, lx / 2 * 0.97, lz / 2 * 0.95, ry, 2.5), g.scene);
     if (fire) { W.fires.push({ x: x + rnd(-1, 1), z: z + rnd(-1, 1), y: Math.min(3, sz.y * sc * 0.5), t: rnd(0, 9), acc: 0, s: 1.3 }); FX.scorch.add(x, z, len * 0.9) } return w };
   // NW: a city bus crashed into the lot and burned out (was the alien drop ship crash until 0.27.0)
   if (K.bus) landmark(K.bus, -25, -25, 0.7, 12, { burnt: true });
@@ -739,27 +848,39 @@ export async function buildLevel() {
   initAlive(W, L1, K, [
     ['cone', 0.3, 25.8], ['cone', -1.0, 24.7], ['cone', 1.5, 27.1], ['barrel', -4.7, 25.4], ['ph_cardboard_box_01', 5.4, 26.7, 0.3], ['ph_cardboard_box_01', 5.9, 26.0, 1.1], ['trashbin', -6.7, 26.4], ['ph_trashbag', -7.2, 27.1], ['ph_trashbag', 6.7, 26.9, 2],
     ['cone', 7.4, 16.3], ['cone', 8.5, 17.5], ['ph_cardboard_box_01', 9.3, 14.6, 0.5], ['ph_cardboard_box_01', 9.9, 15.1, 1.4], ['trashbin', 7.2, 12.9], ['barrel', -3.7, 16.3], ['cone', -2.3, 15.1], ['ph_cardboard_box_01', -7.0, 15.4, 0.8], ['ph_trashbag', -7.4, 14.6],
-    ['cone', 6.2, 3.7], ['cone', 7.0, -0.6], ['barrel', 8.4, 4.6], ['cone', -6.2, 0], ['ph_cardboard_box_01', -7.2, 3.9, 0.4], ['barrel', -8.6, -1.4], ['barrel', 3.4, -5.4], ['cone', 0.2, -5.6], ['ph_trashbag', -4.2, -6.3],
-    ['cone', 18.4, 4.6], ['cone', 19.2, 1.2], ['trashbin', 20.4, 5.2], ['cone', 0.6, -16.2], ['cone', 5.0, -17.1], ['barrel', -1.2, -18.4]], gy);
+    ['cone', 6.2, 3.7], ['cone', 7.0, -0.6], ['barrel', 8.4, 4.6], ['cone', -6.2, 0], ['ph_cardboard_box_01', -7.2, 3.9, 0.4], ['barrel', -8.6, -1.4], ['barrel', 4.6, -5.4], ['cone', 0.2, -5.6], ['ph_trashbag', -4.2, -6.3],
+    ['cone', 18.4, 4.6], ['cone', 19.2, 1.2], ['trashbin', 20.4, 5.2], ['cone', 0.6, -16.2], ['cone', 5.0, -17.1], ['barrel', -1.2, -18.4],
+    /* 0.19.0 light things on your own line, to kick aside as you walk */
+    ['cone', 2.3, 22.6], ['ph_cardboard_box_01', 3.0, 24.6, 0.7], ['ph_trashbag', 0.9, 15.2, 1], ['cone', -1.0, 8.4], ['cone', 3.6, 2.5], ['ph_cardboard_box_01', 7.9, 2.4, 1.9], ['cone', 2.9, -5.6], ['ph_cardboard_box_01', 2.5, -15.6, 0.4]], gy);
+  Object.assign(KIT, { K, carAt, landmark, kitFace, fireEscape, shutter, downpipe });
   if (HIFX) await streetLook(W, L1);
-  regLevel('block', L1, null, { hemi: W.hemi ? W.hemi.intensity : 0.56, moon: W.moon ? W.moon.intensity : 0.8, fog: S.fog.color.getHex(), lamp: null }); LV.cur = 'block';
+  regLevel('block', L1, null, { hemi: (W.hemi ? W.hemi.intensity : 0.56) * 1.7, moon: (W.moon ? W.moon.intensity : 0.8) * 1.6, fog: 0x121a26, lamp: null }); LV.cur = 'block';
   return K;
 }
 
 // ---------- 0.6.0 levels: each level is a root group plus its own world state (boxes, cars, fires, lamps...). One shows at a time ----------
-const LVK = ['boxes', 'cars', 'bars', 'fires', 'lamps', 'spawns', 'props', 'lampP', 'hydP', 'booms', 'lampHeads', 'blds', 'beacons', 'sand', 'fronts', 'climb', 'rail'];
+const LVK = ['blaze', 'boxes', 'cars', 'bars', 'fires', 'lamps', 'spawns', 'props', 'lampP', 'hydP', 'booms', 'lampHeads', 'blds', 'beacons', 'sand', 'fronts', 'climb', 'rail', 'lampCol'];
 const ARR = new Set(['boxes', 'cars', 'bars', 'fires', 'lamps', 'spawns', 'props', 'lampP', 'hydP', 'booms', 'fronts', 'climb']);
 export const LV = { cur: null, all: {}, warm: new Set(['block']), n: 0 };  /* warm: levels whose shaders are built; n: the latest start, so a second click while one loads wins */
 /* st null: take the live world state (the block registers itself that way) */
-export function regLevel(id, root, st, mood) { if (!st) { st = {}; for (const k of LVK) st[k] = W[k] } LV.all[id] = { root, st, mood, lfOn: [] } }
+export function regLevel(id, root, st, mood) { if (!st) { st = {}; for (const k of LVK) st[k] = W[k] } LV.all[id] = { root, st, mood, lfOn: [] };
+  /* 0.23.3 a level that is put away is left alone: its thousand and more parts were still checked for movement on every draw */
+  const up = root.updateMatrixWorld; root.updateMatrixWorld = function (f) { if (this.visible) return up.call(this, f) } }
 /* build another level into fresh world state, then put the live level's state back */
+/* 0.24.0 blaze: a vehicle that burns, one a level */
 export function levelBuild(fn) { const keep = {}; for (const k of LVK) { keep[k] = W[k]; W[k] = ARR.has(k) ? [] : undefined } const out = fn(); const st = {}; for (const k of LVK) { st[k] = W[k]; W[k] = keep[k] } W.dirty = true; return { out, st } }
 export function useLevel(id) { if (LV.cur === id) return; const cur = LV.all[LV.cur], L = LV.all[id]; if (!L) return;
   if (cur) { for (const k of LVK) cur.st[k] = W[k]; cur.lfOn = LF.on; cur.root.visible = false }
-  for (const k of LVK) W[k] = L.st[k] ?? (ARR.has(k) ? [] : undefined); LF.on = L.lfOn; L.root.visible = true; LV.cur = id;
-  const m = L.mood; if (W.hemi) W.hemi.intensity = m.hemi; if (W.moon) W.moon.intensity = m.moon; if (S.fog) S.fog.color.setHex(m.fog); if (S.background && S.background.isColor) S.background.setHex(m.fog); LF.cfg = m.lamp;
-  W.dirty = true; bakeLamps() }
-export { bake, prep, boxUV, grime, boxOf };
+  for (const k of LVK) W[k] = L.st[k] ?? (ARR.has(k) ? [] : undefined); LF.on = L.lfOn; L.root.visible = true; LV.cur = id; aliveOn(L.root, L.mood.dry); lookOn(L.root, id);
+  const m = L.mood; if (W.hemi) W.hemi.intensity = m.hemi; if (W.moon) W.moon.intensity = m.moon; if (S.fog) S.fog.color.setHex(m.fog); if (S.background && S.background.isColor) S.background.setHex(m.fog); LF.cfg = m.lamp; LK.w = m.lamp && m.lamp.fill || 0.3; LK.y = HIFX && id === 'block' ? 0 : m.spec ?? 1; W.moonDir = m.dir; if (W.moon) W.moon.color.setHex(m.moonC ?? PAL.key); if (W.hemi) W.hemi.color.setHex(m.sky ?? PAL.fill); if (S.fog && S.fog.isFog) { S.fog.near = m.near ?? 16; S.fog.far = m.far ?? (DESK ? 74 : 62) }
+  W.dirty = true; bakeLamps(); if (TOUCH && cur) offCard(cur.root) }
+/* 0.20.0 phones: the level you left gives its models and pictures back to the graphics memory (they stay in the page and load again if you go back). All three levels used to pile up there */
+function offCard(root) { root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh || o.isBatchedMesh) o.dispatchEvent({ type: 'dispose' }); if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.isRenderTargetTexture && t.image) t.dispose() } }) }
+/* 0.22.0 the street's still pieces, joined into shared draws once their materials are final (batch.js) */
+export function joinStreet() { if (/[?&]nojoin\b/.test(location.search)) return; const L = LV.all.block.root, own = []; for (const o of L.children) if (o === STATIC) own.push(...STATIC.children); else if (!o.isLight && !o.isSprite && !o.isPoints && !o.isInstancedMesh && o.visible) own.push(o); const n = batchStill(L, own); shadowOnly(S, W.moon); console.log('still pieces joined', n) }
+/* 0.23.0 the street's loaded models and builders, for the other sets */
+export const KIT = {};
+export { bake, prep, fuelAt, boxUV, grime, boxOf, NOISE, GN, bx };
 
 
 // ---------- street clutter (0.18.0): Poly Haven props (CC0) where people left things ----------
@@ -897,6 +1018,7 @@ const mrand = s => () => { s = (s * 16807) % 2147483647; return (s - 1) / 214748
 const OPEN = { solid: null, window: [-0.75, 0.75, 0.9, 2.2], door: [-0.9, 0.9, 0, 2.45], wide: [-1.35, 1.35, 0, 2.8] };
 // one wall piece in its local frame (length along x, outward normal +z), for a state and a height cap (cutaway)
 function wallGeo(type, state, seed, wall, trim, capH) {
+  if (state === 9) { const k = []; bx(k, -1.5, 1.5, WALL_H - 0.18, WALL_H + 0.02, -WT / 2 - 0.06, WT / 2 + 0.1, trim); return k[0].index ? k[0].toNonIndexed() : k[0] }  /* the kit draws this bay (kitWalls); only the coping is ours */
   const L = [], r = mrand(seed * 7919 + 13), H = Math.min(WALL_H, capH), o = OPEN[type], hz = WT / 2;
   const dark = new THREE.Color(wall).multiplyScalar(0.55).getHex(), glass = 0x2c3a44, shutter = 0x6a6e70, rub = new THREE.Color(wall).multiplyScalar(0.7).getHex();
   // a column profile: kept height per 0.5 m column
@@ -1044,13 +1166,22 @@ function stepDoors(dt, force = false) {
 function collapse(B) { B.fallen = true; B.roof.visible = false; const { cx, cz, W2, D2 } = B; const col = new THREE.Color(0x4a4744);
   for (let i = 0; i < (TOUCH ? 3 : 5); i++) { const x = cx + rnd(-W2 / 2 + 1, W2 / 2 - 1), z = cz + rnd(-D2 / 2 + 1, D2 / 2 - 1); burst(x, z, TOUCH ? 4 : 7, col, 0.45, 0.6, 3.2); dustCloud(x, z, TOUCH ? 3 : 5, 2.2, [0.45, 0.43, 0.4]) }
   FX.scorch.add(cx, cz, Math.max(W2, D2) * 0.8); snd('crumble', { vol: 1, x: cx, z: cz }); W.shake && W.shake(0.6) }
+/* 0.21.0 (Jacob: "Do we have better building assets to use?"): the corner shops wear the same Downtown City MegaKit pieces as the blocks around them (CC0): real brick, framed shop
+   windows with a room behind, doors and shutters, in place of our own plain slabs. A bay that a blast breaks still falls back to our broken wall */
+let KW = null; const KPAINT = new Map();
+function kitWalls(B) { if (!KW) return; if (B.kg) { S.remove(B.kg); for (const m of B.kg.children) m.geometry.dispose() } const gp = new THREE.Group(), F = kitFaceMats(KW), fz = kitFront(KW), brick = /Bricks/.test(B.b.tex), sy = (WALL_H - 0.1) / 3;
+  B.pieces.forEach((p, i) => { if (p.state) return; const x = p.x - p.nx * (fz - WT / 2 - 0.03), z = p.z - p.nz * (fz - WT / 2 - 0.03), front = p.nz === (B.b.front === 'n' ? -1 : 1), add = (n, lit) => kitPiece(KW, n, x, 0, z, p.ry, gp, lit, 1.5, sy);
+    if (p.type === 'window') add(front ? (brick ? 'Trim_FirstFloor_Window001' : 'Metal_FirstFloor_Window') : 'Brick_Window_Trim_Single', F.lit[front ? 0 : 1]); else if (p.type === 'door') add('DoorFrame_Trim'); else if (p.type === 'wide') { add('Metal_FirstFloor_Wall'); if (DR) dp('rollershutter_door', gp, x + p.nx * fz, z + p.nz * fz, p.ry, 0, 0, 0, 1.75, 1.15) } else add(i % 4 === 2 ? 'Brick_RedWhite_DoubleWindow' : 'Brick_Plain_3') });
+  gp.updateMatrixWorld(true); const by = new Map(); gp.traverse(m => { if (!m.isMesh) return; let mt = m.material; if (!brick && mt.name === 'MI_RedBrick') { const k = B.b.wall; if (!KPAINT.has(k)) { const q = mt.clone(), c = new THREE.Color(k); q.onBeforeCompile = sh => { sh.uniforms.uPt = { value: c }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uPt;').replace('#include <map_fragment>', '#include <map_fragment>\n{float pl=dot(diffuseColor.rgb,vec3(.3,.6,.1));float wr=smoothstep(.16,.05,pl);diffuseColor.rgb=mix(uPt*(.45+pl*1.5),diffuseColor.rgb,.12+.5*wr);}') }; q.customProgramCacheKey = () => 'kpaint'; KPAINT.set(k, q) } mt = KPAINT.get(k) }
+    let g = m.geometry.clone(); for (const k of Object.keys(g.attributes)) if (!/^(position|normal|uv)$/.test(k)) g.deleteAttribute(k); if (g.index) g = g.toNonIndexed(); g.applyMatrix4(m.matrixWorld); if (!by.has(mt)) by.set(mt, []); by.get(mt).push(g) });
+  B.kg = new THREE.Group(); for (const [mt, gs] of by) { const g = mergeGeometries(gs, false); if (!g) continue; const m = new THREE.Mesh(g, mt); m.castShadow = !mt.transparent; m.receiveShadow = true; B.kg.add(m) } S.add(B.kg) }
 // rebuild one building's wall mesh after a state change or a cutaway change (a few hundred triangles, rare)
 function rebuildWalls(B) {
   const gs = [];
   for (const p of B.pieces) { const facingCam = p.nz > 0, behind = B.cut === 'behind';
     const cap = B.cut && (behind || facingCam || p.nx !== 0) ? 1.05 : WALL_H;
-    const g = wallGeo(p.type, p.state, p.seed, B.b.wall, B.b.trim, cap); g.rotateY(p.ry); g.translate(p.x, 0, p.z); gs.push(g) }
-  const g = boxUV(mergeGeometries(gs, false)); gs.forEach(x => x.dispose());
+    const g = wallGeo(p.type, p.state === 0 && KW ? 9 : p.state, p.seed, B.b.wall, B.b.trim, cap); g.rotateY(p.ry); g.translate(p.x, 0, p.z); gs.push(g) }
+  kitWalls(B); const g = boxUV(mergeGeometries(gs, false)); gs.forEach(x => x.dispose());
   if (B.mesh) { B.mesh.geometry.dispose(); B.mesh.geometry = g } else { B.mesh = new THREE.Mesh(g, B.mat); B.mesh.castShadow = true; B.mesh.receiveShadow = true; S.add(B.mesh) }
   B.dirty = false;
 }
@@ -1059,7 +1190,7 @@ export function stepBuildings(dt, px, pz) {
   if (!W.blds) return; stepDoors(dt, W.doorsDirty); W.doorsDirty = false;
   for (const B of W.blds) { const { b } = B, x1 = b.x0 + B.W2, z1 = b.z0 + B.D2;
     const inside = px > b.x0 - 0.3 && px < x1 + 0.3 && pz > b.z0 - 0.3 && pz < z1 + 0.3, behind = !inside && px > b.x0 - 1 && px < x1 + 1 && pz > b.z0 - 3.6 && pz <= b.z0 - 0.3;
-    const cut = inside ? 'in' : behind ? 'behind' : false; if (cut !== B.cut) { B.cut = cut; B.dirty = true }
+    const cut = false;  /* the cutaway was for the old overhead camera; from the street it opened up buildings you were looking at */ if (cut !== B.cut) { B.cut = cut; B.dirty = true }
     if (B.dirty) { rebuildWalls(B); W.doorsDirty = true }
     const want = cut ? 0 : 1; B.roofA += (want - B.roofA) * Math.min(1, dt * 8); if (B.roof.visible) { if (B.roofSet !== B.roofA) { B.roofSet = B.roofA; for (const m of B.roofM) { m.opacity = B.roofA; m.depthWrite = B.roofA > 0.95 } for (const o of B.roofO) o.castShadow = B.roofA > 0.5 } B.roof.visible = !B.fallen && B.roofA > 0.02 } else if (!B.fallen && B.roofA > 0.02) B.roof.visible = true; B.sign.visible = B.roofA > 0.5 && !B.fallen }
 }

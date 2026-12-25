@@ -64,11 +64,14 @@ gl_FragColor=vec4(vec3(1.0,0.66,0.34)*a,1.0);
   const q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), zero = new THREE.Vector3(0, 0, 0), p = new THREE.Vector3(), mtx = new THREE.Matrix4();
   for (let i = 0; i < n; i++) cones.setMatrixAt(i, mtx.compose(p.set(H[i * 3], H[i * 3 + 1] - 0.1, H[i * 3 + 2]), q, one));
   cones.count = n; root.add(cones); LOOK.cones = cones;
-  LOOK.step = (dt) => { cm.uniforms.t.value += dt; const B = LOOK.bar; if (B) { B.t += dt; const ph = B.t * 2.2 % 1, on = a => a < 0.12 ? 1 : 0, r = on(ph) || on((ph + 0.82) % 1), bl = on((ph + 0.5) % 1) || on((ph + 0.32) % 1); B.red.intensity = r * 9; B.blue.intensity = bl * 11; B.sr.material.opacity = 0.15 + r * 0.85; B.sb.material.opacity = 0.15 + bl * 0.85 } const hp = W.heads && W.heads.geometry.attributes.position; if (!hp) return; let ch = false;
+  LOOK.step = (dt) => { cm.uniforms.t.value += dt; if (!root.visible) return; const B = LOOK.bar; if (B) { B.t += dt; const ph = B.t * 2.2 % 1, on = a => a < 0.12 ? 1 : 0, r = on(ph) || on((ph + 0.82) % 1), bl = on((ph + 0.5) % 1) || on((ph + 0.32) % 1); B.red.intensity = r * 9; B.blue.intensity = bl * 11; B.sr.material.opacity = 0.15 + r * 0.85; B.sb.material.opacity = 0.15 + bl * 0.85 } const hp = W.heads && W.heads.geometry.attributes.position; if (!hp) return; let ch = false;
     for (let i = 0; i < n; i++) { const off = hp.getY(i) < 0, was = LSP.v[i].w <= 0; if (off === was) continue; ch = true; LSP.v[i].w = off ? 0 : LOOK.lw;
       cones.setMatrixAt(i, mtx.compose(p.set(H[i * 3], H[i * 3 + 1] - 0.1, H[i * 3 + 2]), q, off ? zero : one)) }
     if (ch) cones.instanceMatrix.needsUpdate = true };
 }
+/* 0.23.0 the look goes with the level: the street's lamp highlights off when another set is up, bullet holes moved into it */
+export function lookOn(root, id) { LOOK.flat = id !== 'block'; if (!LOOK.on) return; for (let i = 0; i < LSP.N; i++) { if (LOOK.flat) { if (LSP.v[i].w > 0) LSP.v[i].k = LSP.v[i].w; LSP.v[i].w = 0 } else if (LSP.v[i].k) LSP.v[i].w = LSP.v[i].k }
+  if (BH.mesh) { root.add(BH.mesh); _mm.makeScale(0, 0, 0); for (let i = 0; i < BH.n; i++) BH.mesh.setMatrixAt(i, _mm); BH.mesh.instanceMatrix.needsUpdate = true } }
 export function stepLook(dt) { if (LOOK.step) LOOK.step(dt) }
 
 /* 0.15.1 the probe is the same picture every time, so it ships as a file (assets/street/probe.bin, made by tools/bake-probe.mjs; bake it
@@ -91,7 +94,7 @@ async function captureProbe() {
 
 /* after the level's materials are final and the lamp field is baked (game.js, at load): capture the street once from the
    middle of the block and give the block's lit materials that probe as their environment */
-export async function finishLook() { if (LOOK.on) holes();  /* 0.14.1: made while loading; the first bullet hole used to freeze the game for a fifth of a second */ if (!LOOK.on || LOOK.env) return; const root = LOOK.root;
+export async function finishLook() { if (LOOK.on) { holes(); LOOK.gy ??= groundY(LOOK.root, 2.8, 25) /* 0.23.2 the road's height for bullet holes too: finding it held the first shot into the road for 60 ms */ }  /* 0.14.1: made while loading; the first bullet hole used to freeze the game for a fifth of a second */ if (!LOOK.on || LOOK.env) return; const root = LOOK.root;
   const cube = await savedProbe || await captureProbe(), pm = new THREE.PMREMGenerator(R), env = LOOK.env = pm.fromCubemap(cube).texture; pm.dispose();
   if (cube.isRenderTargetTexture) { if (!/[?&]probe=live\b/.test(location.search)) LOOK.probeRT.dispose() } else cube.dispose();
   /* parked cars (Comrade1280's passenger pack): clear-coated paint, dark glass, rubber tyres */
@@ -122,7 +125,7 @@ export function bulletHole(W, x, y, z, dx, dy, dz) { if (!LOOK.on) return; const
     if (best) { const [b, lx, lz, ex, ez] = best; let nx = 0, nz = 0; if (Math.abs(ex) < Math.abs(ez)) nx = Math.sign(lx) || 1; else nz = Math.sign(lz) || 1; _n.set(nx * b.c + nz * b.s, 0, -nx * b.s + nz * b.c).normalize() }
     else _n.set(-dx, -dy, -dz).normalize() }
   _q.setFromUnitVectors(_z, _n); _r.setFromAxisAngle(_z, Math.random() * 6.283); _q.multiply(_r);
-  const sz = 0.17 + Math.random() * 0.09; _p.set(x, Math.max(y, 0.005), z).addScaledVector(_n, 0.012); if (_n.y > 0.9) { if (LOOK.gy == null) LOOK.gy = groundY(LOOK.root, 2.8, 25); _p.y = LOOK.gy + 0.012 }
+  const sz = 0.17 + Math.random() * 0.09; _p.set(x, Math.max(y, 0.005), z).addScaledVector(_n, 0.012); if (_n.y > 0.9) { if (LOOK.gy == null) LOOK.gy = groundY(LOOK.root, 2.8, 25); _p.y = (LOOK.flat ? 0.01 : LOOK.gy) + 0.012 }
   im.setMatrixAt(BH.i, _mm.compose(_p, _q, _s.set(sz, sz, sz))); im.instanceMatrix.needsUpdate = true; BH.i = (BH.i + 1) % BH.n }
 
 const _ray = new THREE.Raycaster(), _dn = new THREE.Vector3(0, -1, 0);
@@ -139,7 +142,7 @@ function underCars(root, list) { const c = document.createElement('canvas'); c.w
   const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), list.length);
   list.forEach(([x, y, z, ry, L, w], i) => im.setMatrixAt(i, _mm.compose(_p.set(x, y + 0.012, z), _q.setFromAxisAngle(_dn, -ry), _s.set(L + 0.35, 1, w + 0.3)))); im.frustumCulled = false; im.renderOrder = -2; root.add(im) }
 async function dressBlock(root) {
-  const [tyre, flood, gen, crate, pt] = await Promise.all(['old_tyre', 'flood_lights', 'portable_generator', 'wooden_crate_01', 'police_taxi'].map(n => load('assets/street/' + n + '.glb', true)));
+  const [tyre, flood, gen, crate, pt] = await Promise.all(['old_tyre', 'flood_lights_lo', 'portable_generator_lo', 'wooden_crate_01', 'police_taxi'].map(n => load('assets/street/' + n + '.glb', true)));
   const put = (g, x, z, ry = 0, s = 1, rx = 0, dy = 0) => { const o = g.scene.clone(true); o.traverse(m => { if (m.isMesh) { m.castShadow = !m.material.transparent; m.receiveShadow = true } });
     o.position.set(0, 0, 0); o.rotation.set(rx, ry, 0, 'YXZ'); o.scale.setScalar(s); o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o, true); o.position.set(x, groundY(root, x, z) - b.min.y + dy, z); o.userData.hgt = b.max.y - b.min.y; root.add(o); return o };  /* 0.14.1 stands on its lowest point */
   /* which way up lies flat: the tyre's thin side has to face the sky */
