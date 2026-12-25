@@ -168,3 +168,12 @@ Reduced, joined and compressed by tools/hospital.mjs (assets/hospital):
 - "Realistic Medical Equipment and Accessories Set" by daonware, CC BY 4.0: https://sketchfab.com/3d-models/5460fb2767c6468eb88466d2555d273b
 - "Small modern reception counter" by DZigner, CC BY 4.0: https://sketchfab.com/3d-models/c8392731f0da42d68042013df924ea66
 - "Operating Table" by shashkinv1ad, CC BY 4.0: https://sketchfab.com/3d-models/e3a4512227d34b098e2ef0d11c8a80fd
+
+## The Orpheum (0.30.0, in progress)
+Reduced, joined and compressed by tools/theatre.mjs (assets/theatre):
+- "Theater Chair - Red Velvet" by Glowbox 3D, CC BY 4.0: https://sketchfab.com/3d-models/87815e72aa35450198e1cd98e888d68f
+- "Curtains" by CommunicationNode, CC BY 4.0: https://sketchfab.com/3d-models/e5b01c717dbd4244b861168eddd67375
+- "Popcorn Machine" by Jared64, CC BY 4.0: https://sketchfab.com/3d-models/c1990ffd11fe407ebd7da837272deb4f
+- "Eumig Film Projector" by AleixoAlonso, CC BY 4.0: https://sketchfab.com/3d-models/151d8ee40b244a9b9666822ddeb08557
+- "CINEMA PROJECTOR" by yomans, CC BY 4.0: https://sketchfab.com/3d-models/ffcffdfc8e064ab0a2ca95c8ae607b3d
+- "Lustre Luxe" by Apophisie, CC BY 4.0: https://sketchfab.com/3d-models/29392dd175444772881f62436af56397

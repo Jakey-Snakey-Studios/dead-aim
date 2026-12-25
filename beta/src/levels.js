@@ -117,8 +117,8 @@ export const LEVELS = [
     route: [
       { p: [17, 33.2] },
       { p: [17, 30], stop: { name: 'The Laundry', lie: [[15, 23.4], [19.4, 24.6], [16.8, 21]], beats: [
-        { step: 2, look: [17, 18], waves: [['walker', 5], ['runner', 1]], d: [4, 9], from: [[27, 22.4], [27.6, 23], [26.4, 21.8], [16.6, 14.6], [17.6, 14]], wait: 1, cam: { h: 1.5, p: 0, d: 0.5 }, back: [[0, 0.4, -1], [1, 0.95, 0.7]] },
-        { step: 2.5, look: [9.8, 25.4], waves: [['walker', 6], ['runner', 2]], d: [4, 9], from: [[7, 25.8], [6.4, 26.6], [7.4, 26.8], [16.6, 14.6], [17.6, 14]], cam: { h: 1.45, p: 0, d: 0.6 }, back: [[-1, 0.4, 0], [1, 0.95, 0.7]] }] } },
+        { step: 2, look: [17, 18], waves: [['walker', 5], ['runner', 1]], d: [4, 9], from: [[27, 22.4], [27.6, 23], [26.4, 21.8], [14, 15], [20.5, 15.3]], wait: 1, cam: { h: 1.5, p: 0, d: 0.5 }, back: [[0, 0.4, -1], [1, 0.95, 0.7]] },
+        { step: 2.5, look: [9.8, 25.4], waves: [['walker', 6], ['runner', 2]], d: [4, 9], from: [[7, 25.8], [6.4, 26.6], [7.4, 26.8], [14, 15], [20.5, 15.3]], cam: { h: 1.45, p: 0, d: 0.6 }, back: [[-1, 0.4, 0], [1, 0.95, 0.7]] }] } },
       { p: [17, 20] },
       { p: [17, 15.4], stop: { name: 'The Ward', beats: [
         { step: 3, look: [17, -4], waves: [['walker', 8], ['runner', 1]], d: [4, 9], from: [[11.5, 6.2], [11.5, 5.4], [22.5, 6.2], [22.5, 5.4], [11.5, 10.2], [11.5, 9.6], [22.5, 10.2], [22.5, 9.6]], cam: { h: 1.5, p: 0, d: 0.5 }, back: [[0, 0.5, -1], [0.9, 1, 1]] },
@@ -126,7 +126,7 @@ export const LEVELS = [
       { p: [17, -4] },
       { p: [17, -9.6], stop: { name: 'Reception', beats: [
         { step: 2.5, look: [15.7, -20], waves: [['walker', 8], ['runner', 3]], d: [4, 9], from: [[12.5, -22.6], [12.5, -23.6], [15.7, -22.6], [15.7, -23.6], [18.9, -22.6], [18.9, -23.6]], cam: { h: 1.5, p: 0, d: 0.5 }, back: [[0, 0.5, -1], [0.9, 1, 1]] },
-        { step: 6, look: [2, -11.4], waves: [['walker', 8], ['runner', 2]], d: [4, 10], screamer: [3.4, -11.6], from: [[-0.4, -9.4], [-1, -8.8], [-1, -10], [9.3, -22.6], [9.3, -23.6]], crate: 'shotgun', cam: { h: 1.5, p: 0, d: 0.7 }, back: [[-1, 0.5, 0], [0.9, 1, 1]] }] } },
+        { step: 7, look: [2, -11.4], waves: [['walker', 8], ['runner', 2]], d: [4, 10], screamer: [3.4, -11.6], from: [[-0.4, -9.4], [-1, -8.8], [-1, -10], [9.3, -22.6], [9.3, -23.6]], crate: 'shotgun', cam: { h: 1.5, p: 0, d: 0.7 }, back: [[-1, 0.5, 0], [0.9, 1, 1]] }] } },
       { p: [13, -14.6] }, { p: [5.2, -15.8] },
       { p: [0.7, -15.8], stop: { name: 'The Lift', beats: [
         { look: [-12, -15.8], waves: [], d: [3, 9], floor: 0, wait: 8.6, cam: { h: 1.5, p: 0 }, back: [[-1, 0.4, 0], [0.9, 1, 1]] },
@@ -135,7 +135,7 @@ export const LEVELS = [
         { look: [-12, -15.8], waves: [['horde', 44]], d: [3, 12], horde: true, cap: () => 18, floor: 3, wait: 6.2, from: [[-14.2, -12.4], [-14.8, -11.6], [-14.2, -19.2], [-14.8, -20], [-7.6, -19.4], [-8.2, -20.2], [-5, -12.6]], fromK: 1, crate: 'hmg', cam: { h: 1.6, p: -0.02, f: 0.94 }, back: [[-1, 0.4, 0], [1, 0.5, 0.4]] }] } },
       { p: [-10.6, -15.8] },
       { p: [-14.6, -15.8], stop: { name: 'The Operating Theatre', beats: [
-        { step: 1, look: [-30, -15.8], waves: [['walker', 5]], d: [4, 10], boss: true, at: [-28, -15.8], hint: ['The Lamp', 'Drop It On Him'], from: [[-22.8, -28], [-23.4, -28.6], [-20.2, -4], [-20.8, -3.4]], cam: { h: 1.2, p: 0.05 }, back: [[-1, 0.5, 0], [0.9, 1, 1]] }] } }
+        { step: 1, look: [-30, -15.8], waves: [['walker', 5]], d: [4, 10], boss: true, at: [-28, -15.8], hint: ['The Lamp', 'Drop It On Him'], from: [[-25.2, -21.1], [-25.7, -20.3], [-25.2, -10.6], [-25.6, -11.4]], cam: { h: 1.2, p: 0.05 }, back: [[-1, 0.5, 0], [0.9, 1, 1]] }] } }
     ] },
   /* 0.9.0 Horde Night (a mode, not a story level): on the Block's street. Ride in to Hollis & 9th, 10 s to get ready with a shotgun
      crate in the street, then six waves that grow, each down one street (north, east, west, back up Hollis, north, east). How many are
