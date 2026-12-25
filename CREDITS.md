@@ -70,7 +70,7 @@ From Sketchfab, licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/
 From Jacob's Game Assets library (Sketchfab, CC BY 4.0), simplified and re-textured at 512 px WebP for this game:
 - "MD '84 Armored - Low poly model" by Daniel Zhabotinsky, https://sketchfab.com/3d-models/md-84-armored-low-poly-model-26e809cce40e4359a3199649f12ef295
 - "Generic Town Bus" by own.guest, https://sketchfab.com/3d-models/generic-town-bus-14fe03d792914d51b6c6250b393c44fd
-- "Rettungswagen / Krankenwagen / Ambulance" by GRIP420, https://sketchfab.com/3d-models/rettungswagen-krankenwagen-ambulance-e6c4858d34f0440394c2aa772ebaca38
+- "Rettungswagen / Krankenwagen / Ambulance" by GRIP420, https://sketchfab.com/3d-models/rettungswagen-krankenwagen-ambulance-e6c4858d34f0440394c2aa772ebaca38 (Mercy General: signs repainted for this game, assets/hospital/ambulance_us.glb)
 - "Dodge Charger Police NYPD" by David_Holiday, https://sketchfab.com/3d-models/dodge-charger-police-nypd-578e2bfb9c8f415d932527a938e2fc64
 They replace the alien drop ship wreck and the two sci-fi tanks.
 
@@ -98,7 +98,7 @@ Sketchfab models, all CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). 
 - "Old Kitchen Cabinets" by GameDevNick: https://sketchfab.com/3d-models/48b931482fe9489ab222ffbda838b753 (cabinets.glb)
 - "Wooden Fence" by DmitriyGDS: https://sketchfab.com/3d-models/43f8b3127fba4800bfc3f36078393e87 (fence.glb)
 
-Poly Haven (CC0, https://polyhaven.com): korean_fire_extinguisher_01 (extinguisher.glb), wine_bottles_01 (bottles.glb), ceramic_pot (crock.glb), bar_chair_round_01 (stool.glb), modern_ceiling_lamp_01 (pendant.glb), caged_hanging_light (tube.glb), worn_metal_rack (rack.glb), security_light (seclight.glb), modular_fire_escape (fireescape.glb), modular_metal_gutter (gutter.glb), rollershutter_door (shutter.glb), wooden_crate_01 (crate.glb), plastic_crate_01 (pcrate.glb); textures floor_tiles_06 (DinerFloor), long_white_tiles (KitchenTile), dirty_tiles (KitchenFloor), concrete_wall_001 (DinerWall).
+Poly Haven (CC0, https://polyhaven.com): korean_fire_extinguisher_01 (extinguisher.glb; label repainted in assets/hospital/extinguisher_us.glb), wine_bottles_01 (bottles.glb), ceramic_pot (crock.glb), bar_chair_round_01 (stool.glb), modern_ceiling_lamp_01 (pendant.glb), caged_hanging_light (tube.glb), worn_metal_rack (rack.glb), security_light (seclight.glb), modular_fire_escape (fireescape.glb), modular_metal_gutter (gutter.glb), rollershutter_door (shutter.glb), wooden_crate_01 (crate.glb), plastic_crate_01 (pcrate.glb); textures floor_tiles_06 (DinerFloor), long_white_tiles (KitchenTile), dirty_tiles (KitchenFloor), concrete_wall_001 (DinerWall).
 
 ## The Subway Station (Level 3, 0.8.1)
 - Subway car: "New York City Subway car Type-R142" by yarankepang, CC BY 4.0, Sketchfab (https://sketchfab.com/3d-models/new-york-city-subway-car-type-r142-564c1e5ef96f4fd2b94142313c2921ea). Changed for this game: MTA logos painted out, the route bullet replaced with an original green H, doors split into sliding leaves, a lit interior added, scaled and re-lit (tools/blender/r142_build.py).

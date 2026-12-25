@@ -1,5 +1,15 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.32.2 (Dec 25, 2026) Final Polish (Test Page)
+A full pass: the whole campaign played from Level 1 to the ending in one run, with pictures of every fight and walk.
+- **Score:** a continue halved the whole run's score, so a level could end below zero. It halves what this level earned. An S rank needs a run without a continue.
+- **The pistol** took the lamp light at the middle of the map and looked bronze in Levels 2 to 6. It has its own fixed light now.
+- **Mercy General:** a curtain stood in front of the whole second laundry fight (moved aside); the first lift ride is shorter, with a light that runs down the door glass; the ambulance and the fire extinguishers read in English.
+- **Dawn:** the wedge under the wagon is real bricks (was a flat red block); new menu picture with the real skyline.
+- **The back alley:** the gap in the south wall showed bare sky down to the ground; the far side of the street stands there now.
+- **Close shots:** the puff off a wall shrinks inside 3.5 m.
+- **Speed, every fight in all seven levels** (100 fps pace, 1080p, RTX 4060 Laptop, frame finished on the card): the middle frame is 4.3 to 8.6 ms, target 10. The slowest 5% pass 10 ms in 8 of 63 fights, 14.2 ms at worst (The Marquee).
+
 ## 0.32.1 Live (Dec 25, 2026)
 Jacob: "go live on 32.1". Levels 5 to 7 (Mercy General, The Orpheum, Dawn), the story and the ending, the real skyline, and every fix below are in the public game.
 

@@ -17,8 +17,9 @@ import { loadProbe, finishLook, bulletHole, LOOK } from './look.js';
 import { voxRay } from './shape.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
-export const VERSION = '0.32.1';
+export const VERSION = '0.32.2';
 export const CHANGES = [
+  ['0.32.2 Final Polish', 'A continue halves only what the level has earned so far, and an S rank now means no continues', 'Your pistol is the same steel in every level', 'Mercy General: a clear view of the second laundry fight, a shorter first lift ride, and a local ambulance', 'Dawn: real bricks under the parked wagon, still there to shoot out', 'Close shots no longer fill the screen with smoke'],
   ['0.32.1 Last Breath', 'Going down as the last one falls no longer leaves you in an empty level: continue, and the win counts', 'A lost connection no longer strands you on the loading card', 'Clicks while a level loads are ignored', 'A zombie that wandered off comes back over the edge or up out of its seat, never out of thin air'],
   ['0.32.0 Skyline', 'Real city buildings round the garage roof, with lit windows that fade as the sun comes up', 'Smoother first shots: the pistol, its flash and everything you pick up are made ready behind the loading card'],
   ['0.31.0 First Light', 'A new Level 7, the last one: up a parking garage to the roof, in five stops', 'Shoot a parked car and its alarm draws them off', 'Shoot the wedge on the ramp and let the car roll', 'Riot officers: knock the helmet off first', 'They pile up against the roof wall. Shoot the pile down', 'The sun comes up over the last fight, and you get out'],
@@ -860,7 +861,7 @@ let ldK = 0; function loadBar(k, text) { if (!$('ldT')) return; ldK = Math.max(l
 const paint = () => new Promise(r => { let d = false; const f = () => { if (!d) { d = true; r() } }; requestAnimationFrame(() => setTimeout(f)); setTimeout(f, 60) }), loadStep = (k, text) => { loadBar(k, text); return paint() };
 let fdK = 0; const fadeBar = k => { fdK = k ? Math.max(fdK, k) : 0; $('fadeB').style.transform = `scaleX(${fdK})` };
 function contScreen() { G.state = 'cont'; G.contT = 9.99; AIM.down = false; $('cont').classList.add('on'); document.body.classList.remove('play'); if (G.bot) later(1.5, doContinue) }
-function doContinue() { if (G.state !== 'cont') return; G.conts++; G.score = Math.floor(G.score * 0.5); $('cont').classList.remove('on'); document.body.classList.add('play'); G.state = 'play';
+function doContinue() { if (G.state !== 'cont') return; G.conts++; G.score = G.lv0.score + Math.floor((G.score - G.lv0.score) * 0.5); /* 0.32.2 a continue halves what this level earned: halving the whole run gave the level a score below zero */ $('cont').classList.remove('on'); document.body.classList.add('play'); G.state = 'play';
   P.dead = false; P.hp = P.max; P.inv = 2.5; G.hpDirty = G.scoreDirty = true; for (const e of EN) if (e.alive && Math.hypot(e.x - P.x, e.z - P.z) < 5 && e.type !== 'boss') damage(e, 999, e.x - P.x, e.z - P.z, 4, true);
   explosion(P.x + VIEW.tx * 3, P.z + VIEW.tz * 3, 0.4, { debris: false }); banner('Back In', 'Score Halved') }
 function endScreen(won) {
@@ -873,7 +874,7 @@ function endScreen(won) {
   try { const b = +localStorage.getItem('da_best') || 0; if (G.score > b) localStorage.setItem('da_best', G.score) } catch (e) {}
 }
 function win() { if (G.state === 'cont') { later(0.5, win); return } /* 0.32.1 the last one fell as you did: the win waits for you to continue (it was thrown away, and the empty level never ended) */ if (G.state !== 'play') return; if (LEVELS[G.lv + 1] && !LEVELS[G.lv + 1].mode && !LEVELS[G.lv + 1].soon && !LVL.mode) tally(); else endScreen(true) }  /* 0.9.0: a mode ends on the score, never chains */
-const rankOf = (acc, hsr, taken, conts, won) => { const gp = acc * 0.5 + hsr * 100 * 0.3 + Math.max(0, 100 - taken) * 0.2 - conts * 12; return !won ? 'D' : gp >= 62 ? 'S' : gp >= 50 ? 'A' : gp >= 38 ? 'B' : 'C' };
+const rankOf = (acc, hsr, taken, conts, won) => { const gp = acc * 0.5 + hsr * 100 * 0.3 + Math.max(0, 100 - taken) * 0.2 - conts * 12; return !won ? 'D' : gp >= 62 && !conts ? 'S' /* 0.32.2 an S is a run without a continue */ : gp >= 50 ? 'A' : gp >= 38 ? 'B' : 'C' };
 /* 0.6.0: the tally after each level (its own kills, headshots, accuracy, score and rank), then the ride on to the next */
 function tally() { if (TOUCH) lvLoad(G.lv + 1).catch(() => {});
   G.state = 'tally'; document.body.classList.remove('play'); $('hud').classList.remove('on'); AIM.down = false; music(null); ambience(false);

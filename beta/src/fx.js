@@ -177,7 +177,8 @@ FX.blaze = (B, dt, px, pz) => { const d = Math.hypot(B.x - px, B.z - pz); if (d 
     if (Math.random() < 0.6) FX.smoke.add({ x: x + rnd(-w, w), y: y - 0.2, z, vx: rnd(0, 0.3), vy: rnd(1.6, 2.2), vz: 0, life: rnd(0.9, 1.4), s0: 0.9 * v, s1: 2.2 * v, c: [1.9, 0.62, 0.18], a0: 0.4, a1: 0, fade: 0.25, vr: rnd(-0.4, 0.4), gy: -1e6 }) }
   B.g = (B.g || 0) + dt; for (const [x, y, z, r] of B.glow) FX.glow.add({ x, y, z, life: CLOCK.h, s0: r * (0.92 + 0.08 * Math.sin(B.g * 11 + x) * Math.sin(B.g * 6.3)), c: [1, 0.36, 0.09], a0: 0.2, a1: 0.2 }) };
 /* a round on brick, road or metal: a small kick of dust out from the face it hit */
-FX.chip = (x, y, z, dx, dy, dz) => FXS.burst(x, y, z, 0.8, { c: [2.6, 2.35, 2.1], n: { x: -dx, y: Math.max(0.25, -dy), z: -dz }, count: TOUCH ? 1 : 2 });
+/* 0.32.2 nearer than 3.5 m the puff shrinks: in the lift a few shells hid the whole screen behind smoke */
+FX.chip = (x, y, z, dx, dy, dz) => FXS.burst(x, y, z, 0.8 * Math.min(1, Math.max(0.3, Math.hypot(x - cam.position.x, y - cam.position.y, z - cam.position.z) / 3.5)), { c: [2.6, 2.35, 2.1], n: { x: -dx, y: Math.max(0.25, -dy), z: -dz }, count: TOUCH ? 1 : 2 });
 FX.gun = (x, y, z, d, heavy) => FXS.sheets.smoke.add({ x: x + d.x * 0.25, y: y + d.y * 0.25, z: z + d.z * 0.25, vx: d.x * 1.6, vy: 0.35, vz: d.z * 1.6, drag: 3, life: heavy ? 0.7 : 0.9, s0: 0.08, s1: heavy ? 0.6 : 0.42, c: [0.8 * FXK[0], 0.8 * FXK[1], 0.8 * FXK[2]], a0: heavy ? 0.16 : 0.24, a1: 0, fade: 0.1, gy: -1e6, near: 0 });
 export function initFX() {
   const sheet = (p, c, r, add, cap) => new Sheet(fxTex(p), c, r, add, cap);

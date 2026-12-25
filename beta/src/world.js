@@ -171,9 +171,12 @@ vec2 dh=clamp(vec2(dFdx(rh),dFdy(rh)),-0.12,0.12)*0.022*rk;vec3 gr=sign(dt)*(dh.
 vec2 luv=(vLampW.xz+lnW.xz*0.45+${(-LF.X0).toFixed(1)})/${LF.S.toFixed(1)};
 vec3 lf=texture2D(lampTex[0],luv).rgb;lf*=lf*${LF.K.toFixed(1)};
 #ifdef HELD_GUN
-lf=min(dot(lf,vec3(.333)),1.2)*vec3(1.,.95,.88);
+lf=vec3(1.2,1.15,1.08);
 #endif
 vec4 ld=texture2D(lampTex[1],luv);
+#ifdef HELD_GUN
+ld=vec4(.5,.5,.5,1.);
+#endif
 vec3 lD=ld.xyz*2.0-1.0;float lH=lampK[0].x,up=max(lD.y,0.12),one=clamp(length(lD),0.0,1.0);
 /* the spot on the ground knows its lamp; from up here the same lamp is nearer and lower */
 vec2 lh=lD.xz/up*lH;float hh=dot(lh,lh);vec3 lv=vec3(lh.x,lH-vLampW.y,lh.y);float l2=max(dot(lv,lv),0.6),g2=hh+lH*lH;vec3 lw=lv*inversesqrt(l2);

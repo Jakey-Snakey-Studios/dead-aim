@@ -2,9 +2,9 @@
 
 Target device (Jacob, Dec 20, 2026): **PC first.** Build, tune and sign off on the RTX laptop in a desktop browser (1920x1080, mouse and keyboard, controller where the game has one, 60 fps cap). The iPad mini is no longer the target or the release gate: keep touch play working where it exists, but never trade PC quality for it. Only Scrap Dome stays iPad mini first.
 
-Stage: Vertical Slice   Current version: 0.15.2
+Stage: Beta (seven levels, the ending and Horde Night)   Live: 0.32.1 (Dec 25, 2026)   Test page: see CHANGELOG.md
 
-**Paused (Jacob, Dec 20, 2026).** Steel Badge is the lead light gun game and is finished to 1.0 first. This game takes no new features until then; only fixes Jacob reports. (Jacob asked for the other shooters' gameplay upgrades on Dec 22, 2026: 0.14.0.) When it restarts, it gets the shared cabinet layer from Steel Badge (`steel-badge/docs/cabinet-layer.md`: two players, coin/start, attract mode, high scores, calibration) and a locked 1.0 checklist.
+Work restarted on Dec 22, 2026 (Jacob: bring over the other shooters' upgrades, then "push through getting this game over the finish line"). Still to come from the first plan: the shared cabinet layer from Steel Badge (`steel-badge/docs/cabinet-layer.md`).
 
 ## P1 (Fix Now)
 - [x] Browser tab crash in hidden tests: most likely the shared test console closing the browser, not the game (checked Dec 22, 2026). Run long browser tests in their own console
@@ -14,19 +14,19 @@ Stage: Vertical Slice   Current version: 0.15.2
 ## P2 (Jacob Asked)
 - [x] 0.18.0 UI and menu design pass on the test page — Dec 23, 2026
 - [x] Jacob signed off 0.18.0 and it went live — Dec 23, 2026
-- [ ] World upgrade (Jacob, Dec 21, 2026): style frame of Stop 1 to Stop 2 on the test page as 0.13.0 Wet Streets; roll out street-wide and to the other levels once Jacob approves it — Dec 21, 2026
+- [x] World upgrade (Jacob, Dec 21, 2026): style frame of Stop 1 to Stop 2 on the test page as 0.13.0 Wet Streets; roll out street-wide and to the other levels once Jacob approves it — Dec 21, 2026
 - [ ] Shot collision: some buildings (the street-edge kit fronts, the laundromat kiosk, the distant canyon buildings) have no shot box, so rounds pass through them and leave no hole — Dec 21, 2026
 - [ ] World upgrade, still open: KTX2 textures, N8AO ambient occlusion, recorded night ambience, Kenney Road Block Kit 2.0 and Quaternius Zombie Apocalypse Kit (need a person to download) — Dec 21, 2026
 - [ ] X-Gunner lightgun check when it arrives: button map (trigger, reload, side buttons), off-screen reload, calibration screen — Dec 20, 2026
 - [x] 0.16.0 Gore And Reactions: live with 0.18.0 — Dec 23, 2026
 - [x] 0.17.0 The Living Street, first part: live with 0.18.0 — Dec 23, 2026
 - [ ] Level 1 frame time: 0.22.0 first stop 8.6 ms, whole street 9.2 ms median (90th percentile 12.9); target under 10 ms at the 90th percentile — Dec 23, 2026
-- [ ] 0.19.0 On Foot (working name): on the test page, waiting for Jacob's sign-off — Dec 23, 2026
-- [ ] 0.20.0 Out Of The Dark (working name): on the test page, waiting for Jacob's sign-off — Dec 23, 2026
-- [ ] 0.21.0 Flesh And Steel (working name): Review 3 notes, on the test page, waiting for Jacob's sign-off — Dec 23, 2026
-- [ ] 0.22.0 Meltdown (working name): Review 4 notes and speed, on the test page, waiting for Jacob's sign-off — Dec 23, 2026
-- [ ] 0.23.0 Round The Bus (working name): new Level 1 set, camera shots, set ways in, boss, impacts, van; on the test page, waiting for Jacob's sign-off — Dec 23, 2026
-- [ ] 0.24.0 Heavier Hand (working name): Jacob's notes on 0.23.3 (gun, bus fire, rings, crawlers, posts, horde, Marauder); on the test page, waiting for Jacob's sign-off — Dec 24, 2026
+- [x] 0.19.0 On Foot (working name): live since 0.28.0 — Dec 23, 2026
+- [x] 0.20.0 Out Of The Dark (working name): live since 0.28.0 — Dec 23, 2026
+- [x] 0.21.0 Flesh And Steel (working name): Review 3 notes, live since 0.28.0 — Dec 23, 2026
+- [x] 0.22.0 Meltdown (working name): Review 4 notes and speed, live since 0.28.0 — Dec 23, 2026
+- [x] 0.23.0 Round The Bus (working name): new Level 1 set, camera shots, set ways in, boss, impacts, van; live since 0.28.0 — Dec 23, 2026
+- [x] 0.24.0 Heavier Hand (working name): Jacob's notes on 0.23.3 (gun, bus fire, rings, crawlers, posts, horde, Marauder); live since 0.28.0 — Dec 24, 2026
 - [ ] Horde Night speed: 7.8 ms median, 10.2 ms worst 5% at 1080p after 0.23.3 when the laptop is free (target 10, so just over). The draw jump from 3 to 7 ms was the laptop: it follows a fixed sum timed beside it (0.83). Leave room for the shared look, which will add cost — Dec 24, 2026
 - [ ] Footsteps for the dead (after 0.23.1): boots, tile and water from Game Assets\Audio\Footsteps, credits in its SOURCE.txt. Vary pitch and volume, quiet under gunfire, cap how many play at once in Horde Night. Listen first — Dec 24, 2026
 - [ ] ?fx=1 shared effects trial on the test page: Jacob to pick old or new — Dec 24, 2026
