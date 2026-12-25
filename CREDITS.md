@@ -169,7 +169,7 @@ Reduced, joined and compressed by tools/hospital.mjs (assets/hospital):
 - "Realistic Medical Equipment and Accessories Set" by daonware, CC BY 4.0: https://sketchfab.com/3d-models/5460fb2767c6468eb88466d2555d273b
 - "Operating Table" by shashkinv1ad, CC BY 4.0: https://sketchfab.com/3d-models/e3a4512227d34b098e2ef0d11c8a80fd
 
-## The Orpheum (0.30.0, in progress)
+## The Orpheum (0.30.0)
 Reduced, joined and compressed by tools/theatre.mjs (assets/theatre):
 - "Theater Chair - Red Velvet" by Glowbox 3D, CC BY 4.0: https://sketchfab.com/3d-models/87815e72aa35450198e1cd98e888d68f
 - "Curtains" by CommunicationNode, CC BY 4.0: https://sketchfab.com/3d-models/e5b01c717dbd4244b861168eddd67375

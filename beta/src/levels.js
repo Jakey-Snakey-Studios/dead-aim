@@ -139,7 +139,7 @@ export const LEVELS = [
       { p: [-19, -12.4] }, { p: [-20.2, -8.4] }
     ] },
   /* 0.30.0 Level 6 (docs/next-four-stages.md): the picture palace. film: what the screen does; house: how many sit watching; torch: where the usher comes in */
-  { id: 'orpheum', soon: true, arrive: 3, radio: 'One More Block. The Theatre Backs Onto The Garage.', name: 'The Orpheum', full: 'The Orpheum', place: 'The Orpheum', time: 'Midnight', clear: 'Theatre Cleared', build: buildTheatre, boss: { rig: 'lead', name: 'The Leading Man', hint: 'Shoot The Red Ring' },
+  { id: 'orpheum', arrive: 3, radio: 'One More Block. The Theatre Backs Onto The Garage.', name: 'The Orpheum', full: 'The Orpheum', place: 'The Orpheum', time: 'Midnight', clear: 'Theatre Cleared', build: buildTheatre, boss: { rig: 'lead', name: 'The Leading Man', hint: 'Shoot The Red Ring' },
     beat: (b, G) => SHOW.beat(b, G), step: dt => SHOW.step(dt), reset: () => SHOW.reset(), shot: (o, d, s) => SHOW.shot(o, d, s),
     route: [
       { p: [0, 37.4] },

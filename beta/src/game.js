@@ -17,8 +17,9 @@ import { loadProbe, finishLook, bulletHole, LOOK } from './look.js';
 import { voxRay } from './shape.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
-export const VERSION = '0.29.0';
+export const VERSION = '0.30.0';
 export const CHANGES = [
+  ['0.30.0 The Orpheum', 'A new Level 6: an old picture palace, still running its last show, in five stops', 'Drop the marquee sign and the chandeliers on whoever is under them', 'The Usher blinds you with his torch: shoot it out of his hand', 'A full house watches the film until the reel burns, then they all turn round', 'A new boss, the Leading Man, in front of the burning screen', 'The score comes up over the last thing you saw'],
   ['0.29.0 Mercy General', 'A new Level 5: a hospital with the lights on, in five stops', 'Shoot through the ward curtains: you can see who is standing behind them', 'The Screamer calls more of them. Hit it before it gets its breath', 'Hold the lift as its doors open on one floor after another', 'A new boss, the Surgeon: shoot what he throws, and drop the lamp on him', 'Every boss gets an entrance, every level an arrival', 'Somebody went this way before you: follow the paint, and listen for the radio', 'The train no longer shakes your aim away'],
   ['0.28.1 Softer Nights', 'Street lamps glow without the hard white glare', 'Moon shadows hold still while you move'],
   ['0.28.0 The Flooded Line', 'A new Level 4: out of the station into a dead, flooded tunnel, in five stops', 'The drowned lie under the water. Rings give them away: shoot early, or they stand up in front of you', 'Shoot the flare box to light the pump room', 'Fight through a stranded subway car, then hold the junction until the runaway train comes through', 'A new boss, the Motorman: shoot his lantern', 'The first Checkpoint fight starts closer'],
@@ -803,7 +804,7 @@ function stepDirector(dt) {
     if (G.beatT <= 0 && !G.q.length && nearAlive() === 0 && !G.boss) {
       if (G.beat + 1 < G.stopNode.stop.beats.length) startBeat(G.beat + 1);
       else { const bonus = 1000 * (G.stop + 1) + (G.stopTaken === 0 ? 2000 : 0); addScore(bonus); clearAir(); if (HSP) { HSP.remove(); HSP = null } banner(G.stopTaken === 0 ? 'Flawless' : 'Clear', '+' + bonus.toLocaleString()); snd('radio', { vol: 0.5 });
-        if (G.stop === STOPS.length - 1) { if (LVL.finale) { G.phase = 'done'; LVL.finale(win, VIEW, letterbox) } else if (ROUTE_LEN - G.s > 1) { startWalk(); G.stopNode = null } else { G.phase = 'done'; later(1.8, win) } } else { startWalk(); G.stopNode = null; music('fight') } }
+        if (G.stop === STOPS.length - 1) { if (LVL.finale) { G.phase = 'done'; clearPickups(); LVL.finale(win, VIEW, letterbox) } else if (ROUTE_LEN - G.s > 1) { startWalk(); G.stopNode = null } else { G.phase = 'done'; later(1.8, win) } } else { startWalk(); G.stopNode = null; music('fight') } }
     }
   }
   routeAt(G.s, _r);
@@ -938,7 +939,7 @@ function tick(rdt, doDraw = true) {
   } else if (G.state === 'cont') { stepView(sdt, rdt); G.contT -= rdt; $('cN').textContent = Math.max(0, Math.floor(G.contT)); if (G.contT <= 0) endScreen(false) }
   else if (G.state === 'tally') { G.tallyT -= rdt; $('tC').textContent = 'Continue In ' + Math.max(0, Math.ceil(G.tallyT)); if (G.tallyT <= 0) nextLevel() }
   else if (G.state === 'ride' || G.state === 'load') {}
-  else { G.speedK = 0; stepTitleCam() }
+  else { G.speedK = 0; if (G.state !== 'end' && G.state !== 'tally') stepTitleCam() }  /* the score comes up over the last thing you saw */
   drawHorde(sdt); stepProps(sdt); stepWorld(sdt, VIEW.x + VIEW.tx * 10, VIEW.z + VIEW.tz * 10); stepFX(sdt); HITLIGHT.value.w = Math.max(0, HITLIGHT.value.w - sdt * HLF); stepGore(sdt); stepAlive(sdt, VIEW.x, VIEW.z, EN, G.state === 'play' && G.phase === 'move' ? VIEW : null);
   if (G.state === 'play') stepAmbience(sdt, W.fires, [-25, -25]);
   FX.blobs.begin(); for (const e of EN) if (e.alive || e.dead < 3) FX.blobs.put(e.x, e.z, e.type === 'boss' ? 3.4 : 1.2); FX.blobs.end();

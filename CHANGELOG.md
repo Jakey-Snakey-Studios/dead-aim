@@ -3,7 +3,7 @@
 ## 0.31.0 (in progress) Dawn (Working Name)
 - **Level 7, the parking garage** (beta/src/dawn.js, models by tools/dawn.mjs): The Barrier, The Ramp, Open Sides, The Roof, The Way Out. Car alarms draw them off, a parked car rolls down the ramp, riot officers wear helmets and vests, bodies heap up against the wall, and the sun comes up over the last fight.
 
-## 0.30.0 (in progress) The Orpheum (Working Name)
+## 0.30.0 (Dec 25, 2026) The Orpheum (Test Page, Working Name)
 - **Level 6, the picture palace** (beta/src/theatre.js, models by tools/theatre.mjs): The Marquee, The Lobby, The Balcony, The Screening, The Last Reel.
 - **The story thread** (beta/src/story.js): spray paint on the walls, one radio line a level, an arrival shot, and a slow look at each boss as it comes in.
 
