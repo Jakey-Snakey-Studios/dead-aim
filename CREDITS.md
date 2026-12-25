@@ -147,3 +147,12 @@ Dead Aim reuses Major Invasion's world, characters, effects and sounds; the cred
 ## Shared Effects Trial (0.23.1 with ?fx=1)
 - Blast, fire, flame, smoke and dust pictures (assets/fxs): Unity Labs VFX flipbooks, CC0, prepared by the studio's shared effects engine (lib/jss-fx.js 0.3.0).
 - Blue noise tile on the lighting test page (assets/light/noise.png): Christoph Peters, CC0.
+
+## The Flooded Line (0.28.0, test page)
+Reduced, joined and compressed by tools/tunnel.mjs (assets/tunnel):
+- "Road Flare" by amt16, CC BY 4.0: https://sketchfab.com/3d-models/6feaf4983671498fb8bedaa7c8a9708e
+- "Urban Series – Subway Section: Train Tunnel" by UPWARD, CC BY 4.0: https://sketchfab.com/3d-models/26668039209f41a1a793e0e28ed8589c (half of it, mirrored, with new surfaces)
+- "Centrifugal Water Pump" by Poly-Arms, CC BY 4.0: https://sketchfab.com/3d-models/c2a1d16920db45a7a6d74c53f841af77
+- "Work Light" by HippoStance, CC BY 4.0: https://sketchfab.com/3d-models/278dd26f90d544a8941d347bef0ebf40
+- "Pirate Ship Lantern" by Stuffin3D.com, CC0: https://sketchfab.com/3d-models/8f9b3f3f495b482c9954c145c2e32e0e
+- Water splashes (sfx/splash1, splash2): "Water Splash And Sand Footsteps" by peludo, CC0: https://opengameart.org/content/water-splash-and-sand-footsteps

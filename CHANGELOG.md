@@ -1,5 +1,16 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.28.0 (Dec 24, 2026) The Flooded Line (Test Page, Working Name)
+Stage 4 of docs/next-four-stages.md, first playable version (beta/src/tunnel.js, models by tools/tunnel.mjs).
+- **Five stops:** The Tunnel Mouth, The Pump Room, The Dead Train, The Junction, The Shaft.
+- **The drowned** (way in: 'drown'): the body lies on the floor under the water, rings show for about a second, then it stands up. It can be shot at any point.
+- **Flare box:** a round in it lights four red flares for 15 seconds.
+- **The runaway train** comes through the junction 13 seconds into the horde and takes whoever is on its track. The horde keeps coming until it does.
+- **The Motorman:** the transit officer at 2.9 m, on the Marauder's fight, with a lantern as the weak point. He puts out two of the room's lamps at each phase.
+- **Water:** its own shader; every lamp is drawn across it as a broken streak.
+- **Hollis Street:** the first Checkpoint fight steps 9 m in (was 6.5).
+- Still to come: the Motorman's own model and coat, a work train in place of the subway cars, roof climbers on the dead train.
+
 ## 0.27.0 (Dec 24, 2026) Close Quarters (Test Page, Working Name)
 Jacob's playtest: the station stairs, the train, targets closer, Normal harder.
 - **Station stairs:** the wall over each opening is gone (it hid everybody from the waist up), the EXIT signs hang under the ceiling, feet land on the treads, they walk in from the street instead of fading in, and bodies and pieces lie along the slope.

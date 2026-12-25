@@ -9,6 +9,7 @@
 import { buildHollis } from './hollis.js';
 import { buildDiner } from './diner.js';
 import { buildSubway, TRAIN } from './subway.js';
+import { buildTunnel, FLOOD } from './tunnel.js';
 import { HN, hnCap, hnBeat, hnStep, hnReset } from './hordenight.js';
 
 /* 0.22.0 top: another way in for the full bodies of a beat (topK: how many take it). Here, up from the track at the tunnel's mouth, clear of the train */
@@ -31,7 +32,7 @@ export const LEVELS = [
         { step: 4, look: [4, 6.7], waves: [['walker', 8], ['runner', 4]], d: [8, 16], from: [[4.6, 10], [4.4, 3.2], [3.4, 10.4], [3.6, 2.6]], fromK: 0.95, crate: 'hmg', cam: { h: 1.25, p: 0.03, d: 1.4, f: 0.86 }, back: [[-1, 0.3, 0.1], [1.7, 0.72, 0.22]] }] } },
       { p: [14, 6.7] }, { p: [4.4, 6.7] },
       { p: [0.6, 3.6], stop: { name: 'The Checkpoint', beats: [
-        { step: 6.5, look: [-0.4, -14], waves: [['walker', 9], ['runner', 3]], d: [8, 18], from: [[-7.6, -13.8], [-8.4, -14.4], [7.6, -18.8], [8.4, -19.4]], fromK: 0.6, cam: { h: 1.5, p: 0.03, d: 0.9 }, back: [[0, 0.3, -1], [0.95, 1.15, 1.4]] },
+        { step: 9, look: [-0.4, -14], waves: [['walker', 9], ['runner', 3]], d: [8, 18], from: [[-7.6, -13.8], [-8.4, -14.4], [7.6, -18.8], [8.4, -19.4]], fromK: 0.6, cam: { h: 1.5, p: 0.03, d: 0.9 }, back: [[0, 0.3, -1], [0.95, 1.15, 1.4]] },
         { step: 2.5, look: [-0.6, 13], waves: [['walker', 8], ['runner', 4]], d: [6, 12], from: [[-9.2, 9], [-10, 9.6], [9.6, 7.6], [10.4, 7]], fromK: 0.95, cam: { h: 1.15, p: 0.06, d: 0.5 }, back: [[0, 0.3, 1], [1.8, 0.7, 0.2]] }] } },
       { p: [0.4, -2] },
       /* 0.24.0 (Jacob: "the horde event felt thin. Move the player closer"): the stop was 24 m from the corners they come round; now it is 13, and twice as many come */
@@ -85,6 +86,30 @@ export const LEVELS = [
       { p: [-14, 7.6], stop: { name: 'The Service Passage', beats: [
         { cam: { h: 1.95, p: -0.03, d: 0.6, f: 0.92 }, back: [[-1, 0.3, 0], [1.5, 0.45, 0.2]], step: 5.5, look: [-34, 7], waves: [['horde', 34], ['walker', 7]], d: [10, 18], horde: true, crate: 'hmg', top: PIT,
           from: [[-35, 10.5], [-35, 13], [-35, 15.5], [-35, 18], [-34.4, 11.8], [-35.6, 14.2]], fromK: 1 }] } }
+    ] },
+  /* 0.28.0 Level 4 (docs/next-four-stages.md): out of the station into a dead, flooded line. Fights at three to nine metres; 'drown' = it stands up out of the water there. The name is a working one */
+  { id: 'tunnel', name: 'The Flooded Line', full: 'The Flooded Line', place: 'Dead Tunnel', time: 'Night', clear: 'Tunnel Cleared', build: buildTunnel, boss: { rig: 'motor', name: 'The Motorman', hint: 'Shoot The Lantern' },
+    beat: (b, G) => FLOOD.beat(b, G), step: dt => FLOOD.step(dt), reset: () => FLOOD.reset(),
+    route: [
+      { p: [12, 33.6] },
+      { p: [12, 28], stop: { name: 'The Tunnel Mouth', beats: [
+        { look: [12, 14], waves: [['walker', 1]], d: [4, 8], from: [[12.2, 22.6, 'drown']], wait: 0.8, cam: { h: 1.45, p: 0.0, d: 0.5 }, back: [[0, 0.4, -1], [1.2, 0.8, 0.5]] },
+        { step: 2, look: [12, 14], waves: [['walker', 7], ['runner', 1]], d: [4, 9], from: [[10.6, 20.4, 'drown'], [13.5, 19.2, 'drown'], [11.9, 17.6, 'drown'], [17.6, 3.4], [18, 4.4], [17.2, 4]], cam: { h: 1.45, p: 0.02, d: 0.9 }, back: [[0, 0.4, -1], [1.2, 0.8, 0.5]] }] } },
+      { p: [12, 14] },
+      { p: [12, 9.6], stop: { name: 'The Pump Room', beats: [
+        { step: 2, look: [12, -2], waves: [['walker', 8], ['runner', 2]], d: [4, 9], from: [[8.2, 1.6, 'drown'], [10.2, 0.8, 'drown'], [14.2, 1.2, 'drown'], [16.2, 2.2, 'drown'], [22.4, 3], [23.4, 2.6], [23, 3.6]], hint: ['The Dark', 'Shoot The Flare Box'], cam: { h: 1.6, p: -0.02, d: 0.5 }, back: [[0, 0.4, -1], [1.2, 0.8, 0.5]] },
+        { step: 2.5, look: [4, 4.5], waves: [['walker', 7], ['runner', 3]], d: [4, 9], from: [[7, 5.2, 'drown'], [6.2, 3.2, 'drown'], [8.4, 2.4, 'drown'], [-1.2, 1.4], [-1.8, 1.5], [-1.2, 5.6], [-1.8, 5.5]], crate: 'shotgun', cam: { h: 1.5, p: 0, d: 0.7 }, back: [[-1, 0.4, 0], [1.2, 0.8, 0.5]] }] } },
+      { p: [9.6, 5] }, { p: [6, 3.5] },
+      { p: [1.6, 3.5], stop: { name: 'The Dead Train', beats: [
+        { step: 3, look: [-12, 3.5], waves: [['walker', 7], ['runner', 2]], d: [3, 9], from: [[-6.6, 3.5, 'drown'], [-8.8, 3.4, 'drown'], [-7.1, 1.35], [-7.6, 1.35], [-7.1, 5.65], [-7.6, 5.65]], cam: { h: 1.55, p: 0.0, d: 0.4 }, back: [[-1, 0.3, 0], [1.2, 0.8, 0.5]] },
+        { step: 6, look: [-16, 3.5], waves: [['walker', 7], ['runner', 4]], d: [3, 9], from: [[-18.9, 3.4], [-19.4, 3.6], [-11.9, 1.35], [-12.4, 1.35], [-11.9, 5.65], [-12.4, 5.65]], cam: { h: 1.5, p: 0.02, d: 0.6 }, back: [[-1, 0.3, 0], [1.2, 0.8, 0.5]] }] } },
+      { p: [-17.6, 3.5] }, { p: [-20.6, 3.2] },
+      { p: [-21.2, 0], stop: { name: 'The Junction', beats: [
+        { step: 1.5, look: [-31, -6], waves: [['walker', 7], ['runner', 2]], d: [4, 10], from: [[-33.4, -12.6], [-34, -11.6], [-33.6, -1.8], [-34.2, -0.8], [-26, -6.4, 'drown'], [-24.4, -8.2, 'drown']], cam: { h: 1.5, p: 0, d: 0.5 }, back: [[-1, 0.4, -0.4], [1.2, 0.8, 0.5]] },
+        { step: 2, look: [-26.5, -14], waves: [['horde', 70]], d: [8, 18], horde: true, cap: () => 26, sweep: 13, crate: 'hmg', from: [[-26, -31], [-27, -32.5], [-26.4, -34], [-27.2, -35], [-33.4, -12.6], [-34, -11.6]], fromK: 1, cam: { h: 1.9, p: -0.03, f: 0.94, d: 0.4 }, back: [[0, 0.4, -1], [1.2, 0.8, 0.5]] }] } },
+      { p: [-21.2, -11.6] }, { p: [-18.4, -15.2] }, { p: [-6, -15.5] },
+      { p: [0.4, -15.5], stop: { name: 'The Shaft', beats: [
+        { step: 1, look: [14, -15.5], waves: [['walker', 5]], d: [4, 10], boss: true, at: [13, -15.5], from: [[5, -26.6], [5.6, -27.4], [10, -4.4], [10.6, -3.6]], cam: { h: 1.2, p: 0.05 }, back: [[1, 0.5, 0], [1.2, 0.8, 0.5]] }] } }
     ] },
   /* 0.9.0 Horde Night (a mode, not a story level): on the Block's street. Ride in to Hollis & 9th, 10 s to get ready with a shotgun
      crate in the street, then six waves that grow, each down one street (north, east, west, back up Hollis, north, east). How many are

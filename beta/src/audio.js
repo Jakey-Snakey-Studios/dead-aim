@@ -15,7 +15,7 @@ const BUF = {}, BED = {};
 const G = {
   rifle: 6, tail: 4, shell: 4, boom: 2, hitstone: 3, hitmetal: 3, hitcar: 2, hitglass: 2, flesh: 4, gore: 5, goo: 4, rico: 3,
   bbody: 5, bhead: 4, bwood: 4, bstone: 5, bmetal: 4,  /* 0.27.0 bullet impacts (tools/impacts.py) */
-  saiga: 3, fifty: 3, zmoan: 3, zdie: 2, rshriek: 2, agrowl: 2, roar: 2, bstep: 3, ashot: 2,
+  saiga: 3, fifty: 3, zmoan: 3, zdie: 2, rshriek: 2, agrowl: 2, roar: 2, bstep: 3, ashot: 2, splash: 2,
 };
 const ONE = ['shotgun', 'pump', 'rocket', 'pistol', 'reload', 'rack', 'pin', 'sub', 'adie1', 'dalert', 'dcharge', 'hurt', 'swish', 'ping', 'click', 'radio', 'crumble', 'jet', 'ship', 'ambcity', 'ambhum', 'ambfire', 'ambwind', 'train', 'ambrain', 'thunder'];
 const NAMES = [...ONE, ...Object.entries(G).flatMap(([k, n]) => Array.from({ length: n }, (_, i) => k + (i + 1)))];

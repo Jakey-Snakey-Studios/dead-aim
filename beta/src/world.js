@@ -138,7 +138,7 @@ const GN = `uniform sampler2D tNoise;float gf(vec2 p){return texture2D(tNoise,p*
 // 0.30.0 street light: every lamp bakes into one light map laid over the block (96 m, 256 texels), with shadows cast by
 // the buildings, cars and walls. Every lit material reads it (patched into three's shared shader chunks), so the ground,
 // the walls, the cast and the horde all pick up the same warm pools; puddles catch it as a wet sheen.
-const LF = { N: 256, X0: -48, S: 96, K: 4, on: [] };
+export const LF = { N: 256, X0: -48, S: 96, K: 4, on: [] };
 LF.tex = new THREE.DataTexture(new Uint8Array(LF.N * LF.N * 4), LF.N, LF.N); LF.tex.magFilter = LF.tex.minFilter = THREE.LinearFilter; LF.tex.generateMipmaps = false; LF.tex.needsUpdate = true;
 /* 0.21.0 (Jacob: "why does everything look so flat?"): the lamp field knew how bright a spot was but not where its light came from, so
    every face of a wall, a car or a zombie took the same light. A second map holds the way to the light (x, up, z) and how closed in the

@@ -26,6 +26,8 @@ export async function loadCast() {
     template('cop', 'assets/lo/c_mixamo_copzombie.glb', 1.78, { rim: RIM.zed, hi: 'assets/hi/z_cop.glb' }),
     // 0.17.0: the stalker is cut (one prowl clip, legs sank 0.4 m into the street, no hit or death clip); runners take its slots
     template('boss', 'assets/lo/c_mixamo_marauder.glb', 3.3, { rim: RIM.boss, boost: 1.0 }),
+    /* 0.28.0 the Motorman (the flooded tunnel's boss): the dead transit officer, half as big again as you */
+    template('motor', 'assets/lo/c_zombie_officer.glb', 2.9, { rim: RIM.boss, hi: 'assets/hi/z_officer.glb' }).then(t => { const C = t && t.clips; if (C) { C.throw = C.throw || C.attack; C.roar = C.roar || C.attack } }),
     load('assets/v2/rifle.glb').then(g => { RIFLE = g.scene }),
     // 0.20.0: Brannigan's heavy weapons (Quaternius, CC0): barrel on +X, origin at the grip, muzzle points in guns.json
     fetch('assets/guns/guns.json').then(r => r.json()).then(j => Object.assign(GJ, j)).catch(() => {}),
@@ -381,6 +383,7 @@ export function warmPools(n) { for (const [k, cnt] of Object.entries(n)) { if (!
 export function rewarm() { for (const p of Object.values(POOL)) if (p.length) { p[0].root.visible = true; S.add(p[0].root) } }
 export function unwarm() { for (const p of Object.values(POOL)) for (const c of p) S.remove(c.root) }
 /* Dead Aim 0.4.2: start a fresh zombie lying down, so it climbs to its feet over dur seconds */
+export const bossRig = k => { DEF.boss.tpl = [k] };
 export function rise(e, dur = 1.7) { const c = e.c, a = c.acts && c.acts.die; if (!c.mx || !a) return false;
   c.mx.stopAllAction(); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.enabled = true; a.setEffectiveWeight(1);
   const L = a.getClip().duration; a.timeScale = -L / dur; a.time = L; a.play(); c.cur = a; e.state = 'rise'; e.rise = dur; e.face = Math.atan2(P.x - e.x, P.z - e.z); return true }
