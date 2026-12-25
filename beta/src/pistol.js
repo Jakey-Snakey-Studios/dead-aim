@@ -11,7 +11,8 @@ export function buildVM2(g) {
   /* the model's muzzle points along +z; the pivot is the grip, so the muzzle climbs about it */
   V.hold = new THREE.Group(); V.S.add(V.hold); const b = new THREE.Box3().setFromObject(g.scene, true), sz = b.getSize(new THREE.Vector3()), kk = GP[4] / sz.z, m = V.gun = new THREE.Group(), tn = new THREE.Group();
   g.scene.position.sub(new THREE.Vector3((b.min.x + b.max.x) / 2, b.min.y + sz.y * 0.55, b.min.z + sz.z * 0.2)); tn.add(g.scene); tn.rotation.y = Math.PI; tn.scale.setScalar(kk); m.add(tn); m.rotation.order = 'YXZ'; V.hold.add(m);
-  m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; o.material.envMapIntensity = 2.4; o.material.color.setRGB(0.5, 0.53, 0.58); o.material.roughness = 0.72 } });
+  /* 0.29.0 HELD_GUN: this gun has its own small scene, so the street's lamp picture was read at the middle of the map (a red lamp in the garage turned it pink): the amount stays, the colour goes */
+  m.traverse(o => { if (o.isMesh) { o.material.defines = { ...o.material.defines, HELD_GUN: '' }; o.frustumCulled = false; o.castShadow = o.receiveShadow = false; o.material.envMapIntensity = 2.4; o.material.color.setRGB(0.5, 0.53, 0.58); o.material.roughness = 0.72 } });
   for (const n of ['slide', 'hammer', 'mag']) { const o = g.scene.getObjectByName(n); V[n] = o || null; if (o) o.userData.p0 = o.position.clone() }
   V.L = sz.z; V.S.updateMatrixWorld(true); b.setFromObject(m, true);
   let mz = new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y - (b.max.y - b.min.y) * 0.18, b.min.z - 0.01);

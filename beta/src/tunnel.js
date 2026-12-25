@@ -6,7 +6,7 @@ import { THREE, S, PBR, opt, HOLD, glowTex, later, shake, CLOCK } from './core.j
 import { W, LF, LV, addBox, levelBuild, regLevel, bake, boxUV, grime, lintel, bakeLamps } from './world.js';
 import { shapeOf } from './shape.js';
 import { steel } from './detail.js';
-import { unifyWorld } from './cast.js';
+import { unifyWorld } from './cast.js'; import { mark } from './story.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { snd } from './audio.js';
 import { EN, damage } from './actors.js';
@@ -172,7 +172,7 @@ export async function buildTunnel() {
     for (const [x, z, r] of [[18.9, -22.6, -Math.PI / 2], [18.9, -20.4, -Math.PI / 2], [18.9, -10.9, -Math.PI / 2]]) put('valve', x, z, r, { h: 2.1 }); put('crate', 11.6, -22.9, 0.1, { len: 1.3 }); put('crate', 12.9, -22.8, -0.1, { len: 1.2 }); put('rack', 2, -7, Math.PI, { h: 1.9 }); put('rack', 16.6, -6.8, Math.PI, { h: 1.9 }); put('trashbag', 0.2, -22.8, 0.4, { len: 0.9 });
     put('gen', 0.2, -8, 0.5, { len: 1.3 }); put('barrel', 18.9, -8, 0, { h: 0.95 }); put('barrel', 18.7, -9.2, 1, { h: 0.95 }); put('ubox', -1.4, -21, Math.PI / 2, { h: 1.7 });
     return ROOT });
-  unifyWorld(out); bake(out);
+  unifyWorld(out); bake(out); mark(out, ['THEY ARE', 'UNDER THE WATER'], 8, 2.1, -1.82, 0, 2.8, { shaky: 0.4 });
   /* ---------- pieces that move stay out of the still world ---------- */
   for (const o of dyn) out.add(o); for (const l of FLOOD.lamps) if (l.i < NL) FLOOD.water.material.uniforms.lp.value[l.i].set(l.x, l.y, l.z);
   { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); for (const [r, w, a] of [[56, 5, 1], [42, 4, 0.6], [27, 3, 0.35]]) { x.strokeStyle = `rgba(255,255,255,${a})`; x.lineWidth = w; x.beginPath(); x.arc(64, 64, r, 0, 7); x.stroke() } const t = new THREE.CanvasTexture(c), g = new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2);

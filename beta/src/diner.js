@@ -7,7 +7,7 @@ import { W, addBox, levelBuild, regLevel, bake, boxUV, grime, lintel } from './w
 import { shapeOf } from './shape.js';
 import { breakFence } from './fence.js';
 import { steel, poster } from './detail.js';
-import { unifyWorld } from './cast.js';
+import { unifyWorld } from './cast.js'; import { mark } from './story.js';
 
 const H = 3.4, WT = 0.3;  /* ceiling height and wall thickness */
 const V3 = THREE.Vector3;
@@ -225,7 +225,7 @@ export async function buildDiner() {
     const E = 40.5; addBox(0, -E - 5, 60, 5, 0, 9); addBox(0, E + 5, 60, 5, 0, 9); addBox(-E - 5, 0, 5, 60, 0, 9); addBox(E + 5, 0, 5, 60, 0, 9);
     return ROOT;
   });
-  unifyWorld(out); bake(out); out.visible = false; S.add(out);
+  unifyWorld(out); bake(out); mark(out, ['OUT THE BACK'], -7.4, 2.55, 10.17, 0, 2.6, { arrow: 1 }); out.visible = false; S.add(out);
   /* moody: a dimmer sky than the street, warm tungsten pools under the lamps, short reach so the corners stay dark */
   regLevel('diner', out, st, { hemi: 0.55, moon: 1.0, moonC: 0xa8c4f0, fog: 0x101722, lamp: { I: 23, R: 11.5, col: [1, 0.82, 0.6], fill: 0.42 } });
   return out;

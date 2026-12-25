@@ -6,7 +6,7 @@ import { THREE, S, PBR, HOLD, later, shake, clamp } from './core.js';
 import { W, addBox, levelBuild, regLevel, bake, grime } from './world.js';
 import { setKit } from './setkit.js';
 import { steel, poster } from './detail.js';
-import { unifyWorld } from './cast.js';
+import { unifyWorld } from './cast.js'; import { mark } from './story.js';
 import { snd } from './audio.js';
 import { EN, P, spawn, damage, hurtPlayer } from './actors.js';
 import { sparks } from './fx.js';
@@ -86,7 +86,7 @@ export async function buildHospital() {
     /* notices on the walls */
     for (const [i, x, z, r, w] of [[4, 12.6, 17.83, Math.PI, 0.6], [3, 21.6, 17.83, Math.PI, 0.45], [3, 13.6, -5.83, 0, 0.45], [4, 20.4, -5.83, 0, 0.6], [4, 13.2, -6.17, Math.PI, 0.6], [3, 21.2, -6.17, Math.PI, 0.45], [3, 2.17, -13.6, Math.PI / 2, 0.45], [4, 25.83, -11.5, -Math.PI / 2, 0.7], [3, -2.6, LZ + 1.48, Math.PI, 0.45], [4, -10.8, LZ - 1.48, 0, 0.55]]) poster(ROOT, i, x, 1.72, z, r, w, w * 1.32);
     return ROOT });
-  unifyWorld(out); bake(out); for (const o of [...K.dyn, ...late, ...HOSP.floors.map(f => f.g)]) out.add(o);
+  unifyWorld(out); bake(out); for (const o of [...K.dyn, ...late, ...HOSP.floors.map(f => f.g)]) out.add(o); mark(out, ["DON'T WAKE", 'THE WARD'], 12.9, 1.95, 18.16, 0, 2.8, { arrow: 1, shaky: 0.4 });
   { const w = K.norm('optable', /LAmp/); if (w) { w.scale.setScalar(1.6 / Math.max(w.userData.size.x, w.userData.size.z)); w.position.set(-23.4, 3, LZ); w.traverse(o => { o.userData.dyn = true }); out.add(w); HOSP.lamp = w } }
   { const w = K.norm('wheelchair'); if (w) { const g = new THREE.Group(); w.position.y = -0.5; g.add(w); g.scale.setScalar(1.05); g.visible = false; g.traverse(o => { o.userData.dyn = true }); out.add(g); HOSP.fm = g } }
   out.visible = false; S.add(out);

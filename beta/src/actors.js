@@ -592,7 +592,7 @@ export function stepEnemies(dt, sdt) {
     const D = e.D, dx = P.x - e.x, dz = P.z - e.z, dist = Math.hypot(dx, dz) || 0.01, ux = dx / dist, uz = dz / dist;
     e.t += sdt; e.cool -= sdt; e.flinch -= sdt;
     /* Dead Aim 0.4.2: a body in the street getting up (its death clip played backwards); it can be shot, but does not move or swipe */
-    if (e.state === 'rise') { if (c.mx) c.mx.update(sdt); stepKicks(c, sdt); c.root.position.set(e.x, FLOOR.y(e.x, e.z) - (e.sit || 0), e.z); c.root.rotation.y = e.face;  /* 0.30.0 sit: sunk behind a theatre seat */
+    if (e.state === 'rise') { if (c.mx) c.mx.update(sdt); stepKicks(c, sdt); if (e.D.horde) { const k = Math.max(0, e.rise) / (e.riseD || 1); e.sit = k * k * (3 - 2 * k); e.ry = 0 } c.root.position.set(e.x, FLOOR.y(e.x, e.z) - (e.sit || 0), e.z); c.root.rotation.y = e.face;  /* 0.30.0 sit: sunk behind a theatre seat */
       if ((e.rise -= sdt) <= 0) { e.state = 'move'; e.cool = 0.7; if (c.mx) play(c, 'walk', { fade: 0.3 }) } continue }
     // voices (0.17.0): each type has its own, spaced out and capped so a horde murmurs instead of droning; the boss stomps
     e.vox = (e.vox ?? Math.random() * 6) - sdt;
@@ -707,7 +707,7 @@ const BRAIN = {
   },
   boss(e, dt, dist, ux, uz) {
     const c = e.c;
-    if (e.state === 'move') { play(c, 'walk', { ts: 1.1 });
+    if (e.state === 'move') { if (e.shown && e.hold > 0) return [0, 0, 0]; e.shown = false; play(c, 'walk', { ts: 1.1 });
       if (e.hp < e.max * (0.66 - e.phase * 0.33) && e.phase < 2) { e.phase++; e.state = 'roar'; e.t = 0; play(c, 'roar', { once: true }); snd('roar', { vol: 1 }); shake(0.5); HOOK.horde(e.x, e.z); return [0, 0, 0] }
       /* 0.23.0 a charge that ended short left him standing at 3.6 m, his weak spot over the top of the screen, for good: that near, he goes back to the open spot he came in at */
       if (dist < 6.8 && !(e.bk > 0)) e.bk = 0.8;  /* 0.24.0 was 5.2: arms up that near, his ring ran off the top of the screen */
