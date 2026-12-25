@@ -79,8 +79,12 @@ export function warmDraw() { if (!DESK) return; const back = [];
   const dark = o => { let d = false; o.traverse(x => { if (x.isLight) d = true }); return d };  /* a hidden light would change every shader */
   const walk = o => { if (o.userData.never || (!o.visible && dark(o))) return; if (!o.visible || (o.frustumCulled && o.isObject3D)) { back.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false } for (const k of o.children) walk(k) };
   for (const k of S.children) walk(k);
-  R.setViewport(0, 0, 32, 18); R.shadowMap.needsUpdate = true; draw(); const g = R.getContext(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4));
-  for (const [o, v, f] of back) { o.visible = v; o.frustumCulled = f } R.setViewport(0, 0, innerWidth, innerHeight); R.shadowMap.needsUpdate = true }
+  /* 0.32.0 a pool with nothing in it yet (blood, sparks, chips, holes) is skipped by the draw, so the card first met it at the first hit: one of each now */
+  const Z = []; S.traverse(o => { if (o.isInstancedMesh && !o.count) { Z.push(() => { o.count = 0 }); o.count = 1 } const q = o.geometry; if (q && q.isInstancedBufferGeometry && !q.instanceCount) { Z.push(() => { q.instanceCount = 0 }); q.instanceCount = 1 } if (q && q.drawRange && !q.drawRange.count) { Z.push(() => { q.drawRange.count = 0 }); q.drawRange.count = 3 } });
+  /* 0.32.0 both held guns and the muzzle flash too: the first shot of a run used to stop to build them */
+  const A = VMR.alt, gv = VMR.root && VMR.root.visible, aw = A && A.w, fv = A && A.flash && A.flash.visible; if (VMR.root) VMR.root.visible = true; if (A) { A.w = true; if (A.flash) A.flash.visible = true }
+  R.setViewport(0, 0, 32, 18); R.shadowMap.needsUpdate = true; draw(); if (A) { A.w = false; draw(); A.w = aw; if (A.flash) A.flash.visible = fv } if (VMR.root) VMR.root.visible = gv; const g = R.getContext(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4));
+  for (const f of Z) f(); for (const [o, v, f] of back) { o.visible = v; o.frustumCulled = f } R.setViewport(0, 0, innerWidth, innerHeight); R.shadowMap.needsUpdate = true }
 export function fitView() {
   R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight;
   // keep about 34 m of street across the short axis whatever the screen shape
@@ -134,6 +138,8 @@ export const HOLD = { wait: null };
 const getModel = async q => { if (!HOLD.wait) return GL.loadAsync(q); const r = await fetch(q); if (!r.ok) throw new Error(q + ' ' + r.status); const b = await r.arrayBuffer(); await HOLD.wait(); return GL.parseAsync(b, THREE.LoaderUtils.extractUrlBase(q)) };
 export function load(p, keepN = false) { LOAD.req++; prog(); return retry(getModel, p).then(g => { LOAD.done++; prog(); return shrink(dequant(g, keepN), /c_zombie|copzombie|marauder|train\.glb|_facade/.test(p) && PHONE ? 512 : 0) }, e => { LOAD.done++; prog(); throw e }) }
 export const opt = (p, keepN) => load(p, keepN).catch(e => { console.warn('optional asset skipped', p, e); return null });
+/* 0.32.1 a picture a level can do without: three tries, then null */
+export const optTex = p => retry(q => TL.loadAsync(q), p).catch(e => { console.warn('optional picture skipped', p); return null });
 export function tex(n, rep = [1, 1], srgb = false) {
   LOAD.req++;
   const t = TL.load('assets/tex/' + (TOUCH ? 's/' : '') + n + '.webp', () => { LOAD.done++; prog() }, undefined, () => { LOAD.done++; prog() });

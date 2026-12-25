@@ -6,9 +6,12 @@ import { batchStill, shadowOnly, prune } from './batch.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FX, explosion, flash, carBlast } from './fx.js';
 import { snd } from './audio.js';
+import { createLight } from '../lib/jss-light.js';
 import { shapeOf } from './shape.js';
 import { streetLook, stepLook, lookOn } from './look.js';
 
+// the shared studio lighting: lamp glare that fades out, and a moon shadow that moves in whole shadow-pixels. ?light=0 shows the old ones
+const LT = createLight({ S, base: 'assets/light/', lite: TOUCH, use: [], flashes: 0 }), MOON = new THREE.Vector3();
 export const W = { parts: [], boxes: [], cars: [], bars: [], fires: [], lamps: [], spawns: [], props: [], lampP: [], hydP: [], booms: [], dirty: true };
 const STATIC = new THREE.Group(); S.add(STATIC);
 const RW = 6, SW = 9, E = ARENA + 0.5;
@@ -166,7 +169,11 @@ vec2 dh=clamp(vec2(dFdx(rh),dFdy(rh)),-0.12,0.12)*0.022*rk;vec3 gr=sign(dt)*(dh.
   C.lights_fragment_end += `
 {vec3 lnW=inverseTransformDirection(normal,viewMatrix);
 vec2 luv=(vLampW.xz+lnW.xz*0.45+${(-LF.X0).toFixed(1)})/${LF.S.toFixed(1)};
-vec3 lf=texture2D(lampTex[0],luv).rgb;lf*=lf*${LF.K.toFixed(1)};vec4 ld=texture2D(lampTex[1],luv);
+vec3 lf=texture2D(lampTex[0],luv).rgb;lf*=lf*${LF.K.toFixed(1)};
+#ifdef HELD_GUN
+lf=min(dot(lf,vec3(.333)),1.2)*vec3(1.,.95,.88);
+#endif
+vec4 ld=texture2D(lampTex[1],luv);
 vec3 lD=ld.xyz*2.0-1.0;float lH=lampK[0].x,up=max(lD.y,0.12),one=clamp(length(lD),0.0,1.0);
 /* the spot on the ground knows its lamp; from up here the same lamp is nearer and lower */
 vec2 lh=lD.xz/up*lH;float hh=dot(lh,lh);vec3 lv=vec3(lh.x,lH-vLampW.y,lh.y);float l2=max(dot(lv,lv),0.6),g2=hh+lH*lH;vec3 lw=lv*inversesqrt(l2);
@@ -449,7 +456,7 @@ export function lights() {
 export function aimTorch(px, pz, ax, az, on) { const t = W.torch; if (!t) return; const l = Math.hypot(ax, az) || 1;
   t.intensity = on ? 44 : 0; if (W.heroL) W.heroL.position.set(px, 3.2, pz); t.position.set(px + ax / l * 0.5, 2.1, pz + az / l * 0.5); t.target.position.set(px + ax / l * 7, 0, pz + az / l * 7) }
 export function stepWorld(dt, px, pz) { stepLook(dt); stepJobs();
-  if (W.moon) { const d = W.moonDir; if (d) W.moon.position.set(px + d[0], d[1], pz + d[2]); else W.moon.position.set(px - 14, 30, pz + 10); W.moon.target.position.set(px, 0, pz) }
+  if (W.moon) { const d = W.moonDir; if (d) MOON.set(d[0], d[1], d[2]); else MOON.set(-14, 30, 10); W.moon.userData.jssOff = MOON; LT.snap(W.moon, px, 0, pz) }
   if (W.mistT) W.mistT.value += dt;
   // fires: flames and smoke rising, flicker, nearest ones lit
   FX.blazing = W.blaze; if (FX.on) FX.keepFires(W.fires);
@@ -838,7 +845,7 @@ export async function buildLevel() {
   mist();
   // lamp heads glow (the light itself is the baked light map, see bakeLamps)
   { const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(W.lampHeads, 3));
-    const pts = new THREE.Points(hg, new THREE.PointsMaterial({ map: glowTex, color: 0xffb16a, size: 2.2, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); S.add(pts); W.heads = pts }
+    const pts = new THREE.Points(hg, new THREE.PointsMaterial({ map: LT.on ? LT.tex('halo') : glowTex, color: 0xffb16a, size: LT.on ? 4 : 2.2, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); S.add(pts); W.heads = pts }
 
   // spawn points: the four street mouths and gaps along the edges
   W.spawns = [[0, -39], [0, 39], [-39, 0], [39, 0], [-3, -39], [3, 39], [-39, 3], [39, -3], [-25, -38.5], [25, -38.5], [-38.5, -25], [38.5, 25], [-38.5, 30], [38.5, -32], [-20, 38.5], [24, 38.5]];

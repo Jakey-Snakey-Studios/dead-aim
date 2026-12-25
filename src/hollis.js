@@ -9,7 +9,7 @@ import { W, KIT, addBox, levelBuild, regLevel, bake, boxUV, grime, lintel, squar
 import { breakFence } from './fence.js';
 import { steel, poster } from './detail.js';
 import { unifyWorld } from './cast.js';
-import { LOOK } from './look.js';
+import { LOOK } from './look.js'; import { mark } from './story.js';
 import { moreAlive } from './alive.js';
 
 const V3 = THREE.Vector3, X0 = 6.4;
@@ -151,7 +151,7 @@ export async function buildHollis() {
   });
   unifyWorld(out);
   /* 0.23.2 cars that can blow up stay out of the merged street: a wreck used to land on top of its own whole car */
-  const live = []; for (const c of st.cars || []) c.o.traverse(m => { if (m.isMesh && !m.userData.dyn) { m.userData.dyn = true; live.push(m) } }); bake(out); for (const m of live) m.userData.dyn = false;
+  const live = []; for (const c of st.cars || []) c.o.traverse(m => { if (m.isMesh && !m.userData.dyn) { m.userData.dyn = true; live.push(m) } }); bake(out); for (const m of live) m.userData.dyn = false; mark(out, ['GARAGE ROOF', 'BY DAWN'], 9.6, 2.2, 15.27, 0, 2.3, { arrow: 1 });
   if (LOOK.env) { const seen = new Set(); out.traverse(o => { if (!o.isMesh || !o.material) return; for (const m of [].concat(o.material)) if (!seen.has(m) && m.isMeshStandardMaterial && !m.envMap) { seen.add(m); m.envMap = LOOK.env; m.envMapIntensity = m.userData.envK ?? (m.roughness < 0.6 ? 0.8 : 0.4); m.needsUpdate = true } }) }
   out.visible = false; S.add(out);
   /* night, but one you can see in: a blue sky fill, haze that turns distance into shape, and the key light low behind whoever comes down the street */

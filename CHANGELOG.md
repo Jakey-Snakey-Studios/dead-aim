@@ -1,5 +1,8 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.32.1 Live (Dec 25, 2026)
+Jacob: "go live on 32.1". Levels 5 to 7 (Mercy General, The Orpheum, Dawn), the story and the ending, the real skyline, and every fix below are in the public game.
+
 ## 0.32.1 (Dec 25, 2026) Last Breath (Test Page)
 Faults from the second code review, each reproduced in a test before it was fixed.
 - **A win on your last breath counts:** dying just as the last zombie fell left Levels 1 to 4 and Horde Night empty and unable to finish. The win now waits for the continue.

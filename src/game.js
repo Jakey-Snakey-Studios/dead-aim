@@ -1,25 +1,30 @@
 // Dead Aim: an on-rails zombie lightgun shooter on Major Invasion's night block (Hollis & 9th).
 // The camera rides a set route and stops for fights; you aim at the cursor (a lightgun is a mouse) and shoot.
 // Built on Major Invasion's world, zombies, horde, effects and sound; this file is the rail, the gun and the arcade layer.
-import { FLOOR, VMR, glowTex, THREE, $, S, R, cam, DESK, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, LOWGFX, warmGuns, buildShaders, HOLD, warmDraw, TOUCH } from './core.js';
+import { PIC, FLOOR, VMR, glowTex, THREE, $, S, R, cam, DESK, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, LOWGFX, warmGuns, buildShaders, HOLD, warmDraw, TOUCH } from './core.js';
 import { preloadMusic, loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, setSfxVol, setMusicOn, setMusicVol, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, clearAir, FX, explosion, sparks, dust, muzzleLight, impactHit, armourHit } from './fx.js';
-import { LEVELS } from './levels.js'; import { TRAIN } from './subway.js'; import { FLOOD } from './tunnel.js';
+import { LEVELS } from './levels.js'; import { TRAIN } from './subway.js'; import { FLOOD } from './tunnel.js'; import { HOSP } from './hospital.js'; import { SHOW } from './theatre.js'; import { DAWN } from './dawn.js'; import { radio, hush, letterbox } from './story.js';
 import { screenFlash, joinStreet, LINTEL, W, LV, useLevel, lightAll, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, walkDist, clearWalk, flowDir, freeOfBld, resetBarrels, warmWrecks } from './world.js';
 import { stepStill } from './batch.js';
 import { shootFence, blastFence, resetFences, stepFences, rattleAt, burstAt } from './fence.js';
 import { stepAlive, resetAlive, looseAt, shootLoose, blastLoose } from './alive.js';
 import { warmGore, initGore, stepGore, clearGore } from './gore.js';
-import { bossRig, comeIn, strike, react, loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, rewarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS, PKG, fit, DIFF, tellOf, hitBones, hitZone, hitReact, joltBody, stairFeet, CWIND } from './actors.js';
-import { unifyWorld, HITLIGHT, BACK } from './cast.js';
+import { STAIRS, bossRig, comeIn, strike, react, loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, rewarm, warmPicks, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS, PKG, fit, DIFF, tellOf, hitBones, hitZone, hitReact, joltBody, stairFeet, CWIND } from './actors.js';
+import { unifyWorld, HITLIGHT, BACK, play as playClip } from './cast.js';
 import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { loadProbe, finishLook, bulletHole, LOOK } from './look.js';
 import { voxRay } from './shape.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
-export const VERSION = '0.28.2';
+export const VERSION = '0.32.1';
 export const CHANGES = [
-  ['0.28.2 Last Breath', 'Going down as the last one falls no longer leaves you in an empty level: continue, and the win counts', 'Bodies on the floor stay down'],
+  ['0.32.1 Last Breath', 'Going down as the last one falls no longer leaves you in an empty level: continue, and the win counts', 'A lost connection no longer strands you on the loading card', 'Clicks while a level loads are ignored', 'A zombie that wandered off comes back over the edge or up out of its seat, never out of thin air'],
+  ['0.32.0 Skyline', 'Real city buildings round the garage roof, with lit windows that fade as the sun comes up', 'Smoother first shots: the pistol, its flash and everything you pick up are made ready behind the loading card'],
+  ['0.31.0 First Light', 'A new Level 7, the last one: up a parking garage to the roof, in five stops', 'Shoot a parked car and its alarm draws them off', 'Shoot the wedge on the ramp and let the car roll', 'Riot officers: knock the helmet off first', 'They pile up against the roof wall. Shoot the pile down', 'The sun comes up over the last fight, and you get out'],
+  ['0.30.0 The Orpheum', 'A new Level 6: an old picture palace, still running its last show, in five stops', 'Drop the marquee sign and the chandeliers on whoever is under them', 'The Usher blinds you with his torch: shoot it out of his hand', 'A full house watches the film until the reel burns, then they all turn round', 'A new boss, the Leading Man, in front of the burning screen', 'The score comes up over the last thing you saw'],
+  ['0.29.0 Mercy General', 'A new Level 5: a hospital with the lights on, in five stops', 'Shoot through the ward curtains: you can see who is standing behind them', 'The Screamer calls more of them. Hit it before it gets its breath', 'Hold the lift as its doors open on one floor after another', 'A new boss, the Surgeon: shoot what he throws, and drop the lamp on him', 'Every boss gets an entrance, every level an arrival', 'Somebody went this way before you: follow the paint, and listen for the radio', 'The train no longer shakes your aim away'],
+  ['0.28.1 Softer Nights', 'Street lamps glow without the hard white glare', 'Moon shadows hold still while you move'],
   ['0.28.0 The Flooded Line', 'A new Level 4: out of the station into a dead, flooded tunnel, in five stops', 'The drowned lie under the water. Rings give them away: shoot early, or they stand up in front of you', 'Shoot the flare box to light the pump room', 'Fight through a stranded subway car, then hold the junction until the runaway train comes through', 'A new boss, the Motorman: shoot his lantern', 'The first Checkpoint fight starts closer'],
   ['0.27.0 Close Quarters', 'The station stairs are open to the ceiling: you see all of them coming, their feet land on the steps, and bodies lie along the stairs', 'Off the train they walk up the car, turn at the door and come out through the middle of it', 'You step in toward every fight, so they are closer and bigger', 'Normal is harder: zombies take more hits, come faster and in greater numbers, and up to three can swing at once. Easy is as it was', 'Bodies stay in one piece. Headshots still take the head; the heavy guns can still tear one apart up close', 'Cars, crates and lights no longer cut into each other, and nothing blocks the garage fight', 'New bullet impacts from real recordings: bodies, heads, wood, metal and stone each sound different, and you hear them after the shot'],
   ['0.26.1 Shared Look', 'The same finish as Steel Badge on a PC: contact shadows, uneven wear on surfaces and a sharper picture', 'The auto shotgun can be seen in the station'],
@@ -219,7 +224,7 @@ window.JSS_PAD = {
 let NEAR = 12;
 // ---------- the view: a first-person camera on the rail, the gun in hand, a torch on the gun ----------
 const EYE = 1.62, VIEW = { x: 0, z: 0, tx: 0, tz: -1, lx: 0, ly: 1.4, lz: -10, yw: Math.PI, yv: 0, pt: 0, off: 0, lean: 0, sp: 0, bob: 0, kick: 0, fov: 60, h: 1.62, dl: 0, sx: 0, sz: 0, sv: 0, cp: 0, ck: 1, bt: 0 };
-function fitFPS() { cam.near = 0.25; cam.far = DESK ? 78 : 66; const a = innerWidth / innerHeight; const w = (1.78 / Math.max(1.2, a)) ** 0.45;
+function fitFPS() { cam.near = 0.25; cam.far = LV.cur === 'dawn' ? 170 : DESK ? 78 : 66; /* the garage roof looks out over the city */ const a = innerWidth / innerHeight; const w = (1.78 / Math.max(1.2, a)) ** 0.45;
   /* 0.14.0 arcade size: 56 to 47 degrees, as Dead Man's Hand. The held gun keeps its old 56 degree view (VMR.fov), so it doesn't grow */
   cam.fov = clamp(44 * w, 40, 60); VMR.fov = clamp(56 * w, 50, 72); VIEW.fov = cam.fov; cam.updateProjectionMatrix();
   const ds = document.documentElement.style; ds.setProperty('--lk', Math.max(1, innerHeight / 540).toFixed(3)); ds.setProperty('--xs', (1.25 * Math.max(1, innerHeight / 1080)).toFixed(3)) }
@@ -367,7 +372,9 @@ function stepView(dt, rdt) {
     if (G.walkE && G.walkE.alive && !G.walkE.lie) { const q = wrapA(yawTo(G.walkE.x, G.walkE.z) - want); if (Math.abs(q) < 1) want += q * 0.6 } soft = 0.26 }
   /* 0.23.0 (Jacob: "there is something off about how we are making our stages"): every fight used to be seen from the same eye: same height, level, same lens, standing still.
      Now each beat is a shot. cam: h eye height, p tilt, f lens (under 1 is tighter), d metres of slow push in. back: where the light behind the dead comes from, and its colour */
-  { const c = b && b.cam, q = 1 - Math.exp(-rdt * 1.7); VIEW.bt = b && VIEW.bt0 === b ? VIEW.bt + rdt : 0; VIEW.bt0 = b; VIEW.h += ((c && c.h || EYE) - VIEW.h) * q; VIEW.cp += ((c && c.p || 0) - VIEW.cp) * q; VIEW.ck += ((b ? (c && c.f || 1) * 0.94 : 1) - VIEW.ck) * q;
+  if (VIEW.rev) { const Q = VIEW.rev, e = Q.e; Q.t += rdt; if (!e.alive || Q.t >= Q.d || Q.hp - e.hp > 60 || G.state !== 'play') endReveal(); else { const k = clamp((Q.t - 0.35) / (Q.d - 0.9), 0, 1), s = k * k * (3 - 2 * k), h = e.c.t && e.c.t.h || 3, d = Math.max(3, Math.hypot(e.x - VIEW.x, e.z - VIEW.z)); want = yawTo(e.x, e.z); soft = 0.24; pitch = Math.atan((0.35 + (h * 0.86 - 0.35) * s - VIEW.h) / d) - VIEW.cp } }
+  if (VIEW.fly) { want = VIEW.fly.yaw; pitch = VIEW.fly.p; soft = 0.5 }  /* 0.31.0 the lift-off */
+  { const c = b && b.cam, q = 1 - Math.exp(-rdt * 1.7); VIEW.bt = b && VIEW.bt0 === b ? VIEW.bt + rdt : 0; VIEW.bt0 = b; VIEW.h += ((c && c.h || EYE) - VIEW.h) * q; VIEW.cp += ((c && c.p || 0) - VIEW.cp) * q; VIEW.ck += ((VIEW.rev ? 0.62 : b ? (c && c.f || 1) * 0.94 : 1) - VIEW.ck) * (VIEW.rev || VIEW.ck > 0.88 ? q : 1 - Math.exp(-rdt * 5));  /* back to the fight's own lens before anyone can swing */
     const k = Math.min(1, VIEW.bt / 9); VIEW.dl += ((c && c.d || 0) * k * k * (3 - 2 * k) - VIEW.dl) * q; const B = b && b.back || LVL.back; BACK.col.value.lerp(B ? _bc.setRGB(...B[1]) : _bc.setRGB(0, 0, 0), q); if (B) BACK.dir.value.lerp(_bd.set(...B[0]).normalize(), q) }
   { /* critically damped turn with a top speed */ const w0 = 2 / soft, x = w0 * rdt, ex = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), mx = 3.5 * soft, c = clamp(wrapA(VIEW.yw - want), -mx, mx), goal = VIEW.yw - c, tmp = (VIEW.yv + w0 * c) * rdt;
     VIEW.yv = (VIEW.yv - w0 * tmp) * ex; VIEW.yw = wrapA(goal + (c + tmp) * ex) }
@@ -379,8 +386,11 @@ function stepView(dt, rdt) {
   const by = Math.sin(VIEW.bob * 2) * 0.035 * G.speedK, bx = Math.cos(VIEW.bob) * 0.025 * G.speedK;
   VIEW.kick *= Math.exp(-rdt * 14);
   const hx = Math.sin(CLOCK.t * 0.73) * 0.022, hy = Math.sin(CLOCK.t * 1.13 + 1) * 0.012;  /* held by a person, not bolted down */
-  cam.position.set(VIEW.x + bx + sx + hx + Math.sin(VIEW.yw) * VIEW.dl, VIEW.h + by + sy + hy + (P.dead ? -0.9 : 0), VIEW.z + Math.cos(VIEW.yw) * VIEW.dl);
+  /* 0.31.0 the arrival: each level opens from higher up and comes down to your eyes as you start to walk */
+  let up0 = 0; if (VIEW.arr > 0) { VIEW.arr = Math.max(0, VIEW.arr - rdt / 3.4); const k = VIEW.arr, s = k * k * (3 - 2 * k); up0 = s * (LVL.arrive || 0); if (!VIEW.arr) letterbox(false) }
+  cam.position.set(VIEW.x + bx + sx + hx + Math.sin(VIEW.yw) * VIEW.dl, VIEW.h + up0 + by + sy + hy + (P.dead ? -0.9 : 0), VIEW.z + Math.cos(VIEW.yw) * VIEW.dl);
   cam.lookAt(VIEW.lx, VIEW.ly + VIEW.kick * 0.5 + (P.dead ? -1.2 : 0), VIEW.lz);
+  if (VIEW.fly) { const F = VIEW.fly; cam.position.set(F.x + hx, F.y + hy, F.z); cam.lookAt(F.x + Math.sin(VIEW.yw) * 12, F.y + Math.tan(VIEW.pt) * 12, F.z + Math.cos(VIEW.yw) * 12) }
   { const yaw = VIEW.yw; let dy = yaw - (VIEW.yaw ?? yaw); dy = Math.atan2(Math.sin(dy), Math.cos(dy)) / Math.max(rdt, 1e-3); VIEW.yaw = yaw; VIEW.bank = (VIEW.bank || 0) + (clamp(dy * 0.05, -0.035, 0.035) - (VIEW.bank || 0)) * (1 - Math.exp(-rdt * 5)) }  /* 0.14.0 banks into a turn */
   /* 0.15.0 the view follows the crosshair a little, up to 2.9 degrees each way (Steel Badge) */
   { const nx = G.state === 'play' ? clamp(AIM.x / innerWidth * 2 - 1, -1, 1) : 0, ny = G.state === 'play' ? clamp(AIM.y / innerHeight * 2 - 1, -1, 1) : 0, q = 1 - Math.exp(-rdt * 5); VIEW.swx = (VIEW.swx || 0) + (nx - (VIEW.swx || 0)) * q; VIEW.swy = (VIEW.swy || 0) + (ny - (VIEW.swy || 0)) * q; cam.rotateY(-VIEW.swx * 0.05); cam.rotateX(-VIEW.swy * 0.022) }
@@ -485,7 +495,7 @@ function scan(o, d, g, tracerOn) {
   // pickups lying on the street: shoot them to take them
   for (const p of PICK) { const tp = (p.x - o.x) * d.x + (0.55 - o.y) * d.y + (p.z - o.z) * d.z; if (tp < 0.5 || tp > stopT + 0.5 || p.t > p.life || (p.kind === 'gun' && GS.w !== 'rifle')) continue;  /* 0.2.1: a heavy gun in hand is never swapped by a stray round */
     const q = Math.hypot(o.x + d.x * tp - p.x, o.y + d.y * tp - 0.55, o.z + d.z * tp - p.z); if (q < (p.kind === 'gun' ? 1.05 : 0.8)) { collect(p); return true } }
-  if (LVL.id === 'tunnel' && FLOOD.shot(o, d, stopT)) { addScore(500); return true }
+  { const pts = LVL.shot && LVL.shot(o, d, stopT); if (pts) { addScore(pts); return true } }
   let left = (g.pierce || 0) + 1, hitAny = false, endT = stopT;
   for (const h of hits) { if (h.t > stopT || left <= 0) break; left--; hitAny = true; endT = h.t;
     const e = h.e, dx = d.x / (hl || 1), dz = d.z / (hl || 1), boss = e.type === 'boss';
@@ -494,6 +504,7 @@ function scan(o, d, g, tracerOn) {
     if (!(CLOCK.t < e.impT)) { e.impT = CLOCK.t + 0.045; let glow = 0.9; HLF = 9; if (boss) { glow = 0.7 + 0.5 * armourHit(e, hx, hy, hz2, h.t, wk); HLF = 6 } else impactHit(hx, hy, hz2, h.t, h.head, dx, dz, e.D.horde ? 0.7 : 1); HITLIGHT.value.set(hx, hy, hz2, glow);
       if (!boss) { const zn = h.head ? 'head' : hitZone(e, hx, h.y, hz2, dx, dz); hitReact(e, zn, dx, dz, 1.15) } }
     if (wk) weakHit(e);
+    if (e.riot && LVL.armour && LVL.armour(e, h.head ? 'head' : hitZone(e, hx, h.y, hz2, dx, dz), hx, h.y, hz2, dx, dz)) continue;  /* 0.31.0 the riot officer: helmet and vest */
     const zz = h.head && !boss ? 'head' : hitZone(e, hx, h.y, hz2, dx, dz), sk = boss && !wk ? 1 : strike(e, zz === 'head' && !h.head ? 'chest' : zz, hx, h.y, hz2, dx, dz, GS.w);  /* 0.16.0 */
     G.lastHS = h.head && !boss; damage(e, (boss && g.bd || g.dmg) * sk * (boss ? (wk ? 1.9 : 0.75) : h.head ? 3 : 1), dx, dz, GS.w === 'shotgun' ? 1.6 : 1); G.lastHS = false; if (!boss) react(e, dx, dz, GS.w);
     if (e.alive && e.state === 'wind' && !boss) { e.state = 'move'; e.cool = 0.9 * DIFF.stag; e.flinch = Math.max(e.flinch, 0.25) }  // a hit staggers the swipe (Virtua Cop / House of the Dead rule)
@@ -508,7 +519,7 @@ function scan(o, d, g, tracerOn) {
   else if (left > 0 && stopT < 80) {  // the round reached a surface
     const x = o.x + d.x * stopT, y = o.y + d.y * stopT, z = o.z + d.z * stopT; endT = stopT;
     if (prop && prop.obj) { hurtProp(prop.obj, g.dmg * 0.8, false, { blast }); sparks(x, y, z, 4, [1, 0.8, 0.45], 6); impact(prop.obj && prop.mat || (prop.h > 2.5 ? 'stone' : 'car'), x, z); if (prop.h > 2.5) bulletHole(W, x, y, z, d.x, d.y, d.z) }  /* tall = a building front, never a car or barrel that moves */
-    else if (prop) { sparks(x, y, z, 3, [0.9, 0.85, 0.7], 5); if (FX.on) FX.chip(x, y, z, d.x, d.y, d.z); else dust(x, z, -d.x, -d.z); impact(prop.mat || 'stone', x, z); bulletHole(W, x, y, z, d.x, d.y, d.z) }
+    else if (prop) { sparks(x, y, z, 3, [0.9, 0.85, 0.7], 5); if (FX.on) FX.chip(x, y, z, d.x, d.y, d.z); else dust(x, z, -d.x, -d.z); impact(prop.mat || 'stone', x, z); if (!prop.nohole) bulletHole(W, x, y, z, d.x, d.y, d.z) }
     else { if (FX.on) FX.chip(x, y, z, d.x, d.y, d.z); else dust(x, z, -d.x, -d.z); impact('stone', x, z); bulletHole(W, x, y, z, d.x, d.y, d.z) }
   }
   if (tracerOn && Math.random() < 0.55) { const t = Math.min(endT, 60); FX.lines.add({ A: [_mz.x, _mz.y, _mz.z], B: [o.x + d.x * t, o.y + d.y * t, o.z + d.z * t], life: 0.04, w: 0.035, c: [1, 0.85, 0.55], slide: true }) }
@@ -604,6 +615,8 @@ setHooks({
     h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); G.hpDirty = true },
   onPlayerDown() { later(1.3, () => { if (G.state === 'play') contScreen() }) },
   onGun(name) { const k = Object.keys(GUN).find(k => GUN[k].name === name); if (k) giveHeavy(k) },
+  hurl: e => LVL.id === 'hospital' && HOSP.hurl(e),
+  scream() { if (G.phase === 'stop' && G.stopNode) { G.q.push('walker', 'walker', 'runner', 'walker'); banner('It Called More', 'Shoot The Screamer First') } },
   /* 0.14.0 the Marauder calls for help each time he is badly hurt */
   horde() { if (G.phase === 'stop' && G.stopNode) { G.q.push('walker', 'walker', 'walker', 'runner'); banner('He Calls For Help', LVL.boss ? LVL.boss.hint : 'Shoot The Red Ring') } },
   blast
@@ -636,7 +649,7 @@ function unseen(x, z, yaw = camYaw(), ox = VIEW.x, oz = VIEW.z) { const dx = x -
 const DOORT = new Map(), turn = (L, gap) => { let f = null; for (const p of L) { const k = p[0].toFixed(1) + (p[2] || ''), t = DOORT.get(k) ?? -9; if (CLOCK.t - t > gap && (!f || t < f.t)) f = { p, k, t: t + Math.random() } } if (f) DOORT.set(f.k, CLOCK.t); return f && f.p };
 /* 0.23.0 set entrances (Jacob: "zombies spawn everywhere"). A story fight names its ways in, like the gunmen of Dead Man's Hand: points of b.from that sit together are one way (a doorway, a corner, a window),
    b.top is one more (over the bus, up off the track). A group of two to four files in through one way, then the next group through the next way in the list. Nobody comes from anywhere else */
-function waysOf(b) { if (b.ways) return b.ways; const L = []; for (const p of b.from || []) { let w = L.find(w => w.P.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 3)); if (!w) L.push(w = { P: [], i: 0, top: /^(ledge|roof|drown)$/.test(p[2]), t: -9 }); w.P.push(p) } if (Array.isArray(b.top)) L.splice(1, 0, { P: b.top, i: 0, top: true, t: -9 }); return b.ways = L }
+function waysOf(b) { if (b.ways) return b.ways; const L = []; for (const p of b.from || []) { let w = L.find(w => w.P.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 3)); if (!w) L.push(w = { P: [], i: 0, top: /^(ledge|roof|drown|seat)$/.test(p[2]), t: -9 }); w.P.push(p) } if (Array.isArray(b.top)) L.splice(1, 0, { P: b.top, i: 0, top: true, t: -9 }); return b.ways = L }
 function wayIn(b, type) { const W = waysOf(b); if (SW.n <= 0) { SW.w = SW.w === undefined ? 0 : (SW.w + 1) % W.length; SW.n = b.horde ? 6 + (Math.random() * 5 | 0) : 2 + (Math.random() * 3 | 0); SW.fresh = true }
   let w = W[SW.w]; if (w.top && (type === 'horde' || type === 'boss')) { SW.w = (SW.w + 1) % W.length; w = W[SW.w] } if (w.top && CLOCK.t - w.t < 1.1) return null; w.t = CLOCK.t; const p = w.P[w.i++ % w.P.length]; SW.n--;
   if (SW.fresh) { SW.fresh = false; snd('zmoan', { vol: 0.8, x: p[0], z: p[1] }) }  /* you hear where to look before you see them */
@@ -666,12 +679,12 @@ const AISLE = -0.72, WALK = 2.3, TURN = 0.38; function stepOut(dt) { for (const 
   const q = o.t * L; let x, z, tx, tz; if (q < WALK - TURN) { x = WALK - q; z = 0; tx = -1; tz = 0 } else if (q < WALK - TURN + arc) { const a = (q - WALK + TURN) / TURN; x = TURN * (1 - Math.sin(a)); z = TURN * (1 - Math.cos(a)); tx = -Math.cos(a); tz = Math.sin(a) } else { x = 0; z = TURN + q - (WALK - TURN + arc); tx = 0; tz = 1 }
   e.x = o.x + x; e.z = AISLE + z; e.vx = tx * o.v; e.vz = tz * o.v; e.lost = e.stuck = 0; e.hold = Math.min(e.hold || 0, 0); e.face = Math.atan2(tx, tz); e.c.root.position.x = e.x; e.c.root.position.z = e.z; e.c.root.rotation.y = e.face } }
 /* 0.27.0 what lies where it fell: along the slope of the stairs, not flat across them, and never through the side of the train */
-const UPV = new THREE.Vector3(0, 1, 0), _sn = new THREE.Vector3(), _sq = new THREE.Quaternion(), _sy = new THREE.Quaternion(); let RAMPS = null;
-const rampAt = (x, z) => { if (LV.cur !== 'subway') return null; RAMPS ||= W.boxes.filter(b => b.ramp); let f = null; for (const b of RAMPS) if (Math.abs(x - b.cx) <= b.hx + 0.01 && Math.abs(z - b.cz) <= b.hz + 0.01) { if (b.ramp[0] || b.ramp[1]) return b; f = b } return f };
+const UPV = new THREE.Vector3(0, 1, 0), _sn = new THREE.Vector3(), _sq = new THREE.Quaternion(), _sy = new THREE.Quaternion(); let RAMPS = null, RAMPL = '';
+const rampAt = (x, z) => { if (!STAIRS.has(LV.cur)) return null; RAMPS ||= W.boxes.filter(b => b.ramp); let f = null; for (const b of RAMPS) if (Math.abs(x - b.cx) <= b.hx + 0.01 && Math.abs(z - b.cz) <= b.hz + 0.01) { if (b.ramp[0] || b.ramp[1]) return b; f = b } return f };
 const rampT = (b, x, z) => b.ramp[0] ? clamp(((x - b.cx) / b.hx * b.ramp[0] + 1) / 2, 0, 1) : b.ramp[1] ? clamp(((z - b.cz) / b.hz * b.ramp[1] + 1) / 2, 0, 1) : 1, STEPS = 25;
-const treadY = (x, z) => { const b = rampAt(x, z); if (!b) return 0; const t = rampT(b, x, z); return b.ramp[0] || b.ramp[1] ? Math.min(b.h, b.h * Math.ceil(t * STEPS) / STEPS) : b.h };
+const treadY = (x, z) => { const b = rampAt(x, z); if (!b) return 0; const t = rampT(b, x, z); return b.ramp[0] || b.ramp[1] ? Math.min(b.h, LV.cur === 'dawn' ? b.h * t : b.h * Math.ceil(t * (LV.cur === 'orpheum' ? 17 : STEPS)) / (LV.cur === 'orpheum' ? 17 : STEPS)) : b.h };
 const byTrain = (x, z) => LV.cur === 'subway' && TRAIN.state !== 'away' && z < 2.9 && Math.abs(x - TRAIN.x) < 28.3;
-function stepFallen(dt) { if (LV.cur !== 'subway') { FLOOR.up = null; RAMPS = null; return } FLOOR.up = treadY;
+function stepFallen(dt) { if (RAMPL !== LV.cur) { RAMPL = LV.cur; RAMPS = null } if (!STAIRS.has(LV.cur)) { FLOOR.up = null; RAMPS = null; return } FLOOR.up = treadY;
   for (const e of EN) { if (e.D.horde && !e.c.m) { const q = e.c.root.position; if (!e.alive && byTrain(q.x, q.z) && q.z < 2.7) q.z += (2.7 - q.z) * Math.min(1, dt * 7); continue } const R = e.c.root; if (e.alive) { e.fwd = !e.cl && byTrain(e.x, e.z); const b = rampAt(e.x, e.z); e.st = !!b; if (b && !e.cl && !e.fly && e.state !== 'rise' && !e.crawl) stairFeet(e.c, treadY); continue }
     if (e.cl) continue; const q = R.position; if (byTrain(q.x, q.z) && e.fwd && q.z < 2) q.z += (2 - q.z) * Math.min(1, dt * 7);
     const b = rampAt(q.x, q.z); if (!b) continue; const [ax, az] = b.ramp, sl = !!(ax || az), t = rampT(b, q.x, q.z), y = b.h * t + (sl ? 0.17 : 0.01); if (e.ky && q.y > y) continue; e.ky = 0; e.spin = 0; q.y += (y - q.y) * Math.min(1, dt * 12);
@@ -679,7 +692,9 @@ function stepFallen(dt) { if (LV.cur !== 'subway') { FLOOR.up = null; RAMPS = nu
 /* 0.28.0 the drowned: it lies under the water, where rings give it away for a second and a half (shoot them and it never gets up), then stands up out of it */
 function drown(e) { if (!rise(e, 1.5)) return; e.c.cur.paused = true; e.rise = 99; for (const [t, k] of [[0, 0.7], [0.4, 0.9], [0.8, 1.1], [1.15, 1.3]]) later(t, () => { if (e.alive) FLOOD.ripple(e.x, e.z, k) }); snd('goo', { vol: 0.35, x: e.x, z: e.z, rate: 0.7 });
   later(1.35 * DIFF.tell, () => { if (!e.alive) return; e.c.cur.paused = false; e.rise = 1.5; e.face = Math.atan2(VIEW.x - e.x, VIEW.z - e.z); snd('splash', { vol: 0.8, x: e.x, z: e.z }); snd('zmoan', { vol: 0.7, x: e.x, z: e.z }); FLOOD.ripple(e.x, e.z, 1.7) }) }
-function enter(type, p) { const e = spawn(type, p[0], p[1]); e.way = p[2]; if (p[2] === 'drown') { drown(e); return e } if (p[2] === 'ledge' || p[2] === 'roof') { comeIn(e, p[2], p[0], p[1], p[3]); return e } if (p[2] === 'door') { e.out = { x: p[0], z: Math.max(p[1], 1.6), v: type === 'walker' ? 2.3 : 3.4, t: 0 }; if (e.c.gore) { e.shT = 0.6; e.c.gore.u.uSh.value = 0 } stepOut(0.001); return e } if (p[2] === 'stair') { e.x = p[0]; e.z = p[1]; e.ry = 4.4; return e } if ((p[2] === 'dark' || p[2] === 'from' && !unseen(p[0], p[1])) && e.c.gore) { e.shT = 0; e.c.gore.u.uSh.value = 0 } return e }
+const enter = (type, p) => arrive(spawn(type, p[0], p[1]), p);
+/* 0.32.1 how a body comes in at a way in, new or brought back: over the edge, up out of a seat, through the door, or out of the dark. Never just there */
+function arrive(e, p) { const type = e.type; e.way = p[2]; if (p[2] === 'drown') { drown(e); return e } if (p[2] === 'seat') { if (e.D.horde) { e.state = 'rise'; e.rise = e.riseD = 0.9; e.sit = 1; e.face = Math.atan2(P.x - e.x, P.z - e.z) } else rise(e, 1); return e } if (p[2] === 'ledge' || p[2] === 'roof') { comeIn(e, p[2], p[0], p[1], p[3]); return e } if (p[2] === 'door') { e.out = { x: p[0], z: Math.max(p[1], 1.6), v: type === 'walker' ? 2.3 : 3.4, t: 0 }; if (e.c.gore) { e.shT = 0.6; e.c.gore.u.uSh.value = 0 } stepOut(0.001); return e } if (p[2] === 'stair') { e.x = p[0]; e.z = p[1]; e.ry = p[3] || 4.4; if (p[4] && e.c.gore) { e.shT = 0; e.c.gore.u.uSh.value = 0 } return e } if ((p[2] === 'dark' || p[2] === 'from' && !unseen(p[0], p[1])) && e.c.gore) { e.shT = 0; e.c.gore.u.uSh.value = 0 } return e }
 function stepShow(dt) { if ((SW.ht = (SW.ht || 0) - dt) <= 0) { SW.ht = 0.2; for (const e of EN) if (e.alive && !e.lie && e.type !== 'boss' && !e.D.horde) { const u = unseen(e.x, e.z); e.hidK = u === 'hid' || u === 'off' && Math.hypot(e.x - VIEW.x, e.z - VIEW.z) > 5 } } for (const e of EN) if (e.shT !== undefined) { e.shT += dt / 1.3; const k = Math.min(1, e.shT); if (e.c.gore) e.c.gore.u.uSh.value = k; if (k >= 1) e.shT = undefined } }
 /* the first few of a wave you have to turn round for: already out there, walking, when your eyes arrive */
 function waiting(b, n, ox = VIEW.x, oz = VIEW.z) { const base = Math.atan2(b.look[0] - ox, b.look[1] - oz), half = halfW(); let c = 0;
@@ -688,6 +703,7 @@ function waiting(b, n, ox = VIEW.x, oz = VIEW.z) { const base = Math.atan2(b.loo
 function plan(x, z) { BODIES.push([x, z, 0]) }
 function planNext(from) { BODIES.length = 0; if (LVL.mode) return; const nx = ROUTE[STOPS[from + 1]], s0 = from < 0 ? 0 : ROUTE[STOPS[from]].s; if (!nx) return; const len = nx.s - s0;
   for (let k = 0, n = len > 12 ? 1 : 0; k < n; k++) for (let i = 0; i < 12; i++) { routeAt(s0 + rnd(0.45, 0.85) * len, _r); const sd = (Math.random() < 0.5 ? -1 : 1) * rnd(0.9, 1.7), x = _r.x + _r.tz * sd, z = _r.z - _r.tx * sd; if (!blocked(x, z)) { plan(x, z); break } }
+  /* 0.29.0 bodies a stage puts there itself (stop.lie): they get up when you arrive */ for (const [x, z] of nx.stop.lie || []) plan(x, z);
   /* 0.23.0 no more bodies getting up in the middle of a fight: with set ways in, that was the one thing left that came from nowhere */ }
 function stepBodies(dt, now = false) { if (!now && (SW.bt = (SW.bt || 0) - dt) > 0) return; SW.bt = 0.25; for (let i = BODIES.length - 1; i >= 0; i--) { const [x, z] = BODIES[i]; if (!now && !(unseen(x, z) || Math.hypot(x - VIEW.x, z - VIEW.z) > 24)) continue; BODIES.splice(i, 1); const e = spawn('walker', x, z); if (!rise(e, 1.15)) { e.alive = false; e.dead = 6; e.c.root.visible = false; continue } e.lie = true; e.c.cur.paused = true; e.rise = 99; FX.blood.add(x, z, rnd(1, 1.4)) } }
 const wake = (e, d = 0) => { e.lie = false; later(d, () => { if (!e.alive) return; e.c.cur.paused = false; e.rise = 1.15; e.face = Math.atan2(VIEW.x - e.x, VIEW.z - e.z); snd('zmoan', { vol: 0.7, x: e.x, z: e.z }) }) };
@@ -716,18 +732,22 @@ function startBeat(i) {
   G.beatA = 0; G.runN = 0; SW.n = 0; SW.w = undefined; if (Array.isArray(b.from)) for (const w of waysOf(b)) { w.i = 0; w.t = -9 }
   /* 0.20.0 when you have to turn for it, the front of the wave is already on its way */
   /* 0.23.0 one you walked past on the way in is behind you now: the camera swung round to it and off the shot. It is gone */
-  if (Array.isArray(b.from) && !LVL.mode && i === 0) for (const e of EN) if (e.alive && !e.lie && e.type !== 'boss' && unseen(e.x, e.z)) { e.alive = false; e.dead = 6; e.c.root.visible = false }
+  if (Array.isArray(b.from) && !LVL.mode && i === 0) for (const e of EN) if (e.alive && !e.lie && !e.sit && e.type !== 'boss' && unseen(e.x, e.z)) { e.alive = false; e.dead = 6; e.c.root.visible = false }
   { let n = Math.max(0, G.pre || 0); G.pre = 0; if (!n && !b.horde && !b.boss && !b.train && !b.from && Math.abs(wrapA(yawTo(b.look[0], b.look[1]) - VIEW.yw)) > halfW() * 1.3) n = waiting(b, 3); for (; n > 0; n--) { const j = G.q.indexOf('walker'); if (j < 0) break; G.q.splice(j, 1) } }
   /* 0.2.1: the beat's crate waits until the heavy gun in hand is spent */
   const crate = () => { if (G.state === 'end' || G.state === 'title') return; if (GS.w !== 'rifle') return later(1, crate); /* 0.21.0 only where a shot from your eye reaches it: it could land behind a turnstile, glowing and out of reach */ const a0 = Math.atan2(b.look[0] - VIEW.x, b.look[1] - VIEW.z); let cx = 0, cz = 0; for (let i = 0; i < 24; i++) { const a = a0 + rnd(-0.3, 0.3), L = i < 10 ? 7.5 : 7.5 - (i - 9) * 0.27, sx = Math.sin(a), sz = Math.cos(a); cx = VIEW.x + sx * L; cz = VIEW.z + sz * L; if (!blocked(cx, cz) && !rayCover(VIEW.x, VIEW.z, sx, sz, L - 0.3, 0.45)) break } dropGun(cx, cz, b.crate) }; if (b.crate) later(0.6, crate);
-  if (b.hint) later(2.6, () => { if (G.stopNode?.stop.beats[G.beat] === b) banner(b.hint[0], b.hint[1]) });
+  if (b.screamer) later(b.wait ? b.wait : 0.8, () => { if (G.stopNode?.stop.beats[G.beat] !== b) return; const e = spawn('runner', b.screamer[0], b.screamer[1]); e.scr = true; if (e.c.gore) { e.shT = 0; e.c.gore.u.uSh.value = 0 } });
+  if (b.hint) later(b.boss ? 5.5 : 2.6, () => { if (G.stopNode?.stop.beats[G.beat] === b) banner(b.hint[0], b.hint[1]) });
   if (b.rattle) rattleAt(b.rattle[0], b.rattle[1], b.rattle[2]);
   if (b.burst) later(b.burst[2], () => { if (G.state !== 'play' || G.stopNode?.stop.beats[G.beat] !== b) return; if (burstAt(b.burst[0], b.burst[1], 1)) { W.dirty = true; for (const [x, z] of b.burst[3]) { const j = G.q.indexOf('walker'); if (j < 0) break; G.q.splice(j, 1); spawn('walker', x, z) }  /* the ones who were pushing stand right behind the boards as they fly */ dust(b.burst[0], b.burst[1]); shake(0.45); snd('crumble', { vol: 1, x: b.burst[0], z: b.burst[1], rate: 0.8 }); snd('zmoan', { vol: 0.9, x: b.burst[0], z: b.burst[1] }) } });
   if (b.boss) later(1.2, () => { const BN = LVL.boss || { rig: 'boss', name: 'The Marauder', hint: 'Shoot The Red Ring' }; bossRig(BN.rig); document.querySelector('#boss .lb').textContent = BN.name; /* 0.20.1 the map ends about 16 m past this stop: asking for 23 m or more always failed and the fallback put it on top of you. Now: as far out as the street allows, never nearer than 10 m */
     let p = b.at || null; for (let k = 0; k < 6 && !p; k++) { const q = spawnPoint({ look: b.look, d: [Math.max(10, 15 - k), 15] }, 'boss'); if (q && Math.hypot(q[0] - VIEW.x, q[1] - VIEW.z) > 9.5) p = q }
-    if (!p) { const a = Math.atan2(b.look[0] - VIEW.x, b.look[1] - VIEW.z); let d = 16; while (d > 10 && blocked(VIEW.x + Math.sin(a) * d, VIEW.z + Math.cos(a) * d)) d -= 0.5; p = [VIEW.x + Math.sin(a) * d, VIEW.z + Math.cos(a) * d] }  /* 0.5.1: the boss enters in plain view, never behind cover */ const e = spawn('boss', p[0], p[1]); e.hp = e.max = 4600; e.home = [p[0], p[1]]; if (e.c.gore) { e.shT = 0; e.c.gore.u.uSh.value = 0 } G.boss = e; $('boss').classList.add('on'); music('boss'); banner(BN.name, BN.hint); shake(0.4); if (LVL.id === 'tunnel') FLOOD.setBoss(e) });
+    if (!p) { const a = Math.atan2(b.look[0] - VIEW.x, b.look[1] - VIEW.z); let d = 16; while (d > 10 && blocked(VIEW.x + Math.sin(a) * d, VIEW.z + Math.cos(a) * d)) d -= 0.5; p = [VIEW.x + Math.sin(a) * d, VIEW.z + Math.cos(a) * d] }  /* 0.5.1: the boss enters in plain view, never behind cover */ const e = spawn('boss', p[0], p[1]); e.hp = e.max = 4600; e.home = [p[0], p[1]]; if (e.c.gore) { e.shT = 0; e.c.gore.u.uSh.value = 0 } G.boss = e; $('boss').classList.add('on'); music('boss'); reveal(e, BN); if (LVL.id === 'tunnel') FLOOD.setBoss(e) });
   if (b.horde) { banner('Here They Come', TOUCH || PADS.on ? 'Aim For The Heads' : 'Shoot Above The Screen For A Grenade'); G.nadeHint = true; snd('roar', { vol: 0.8 }) }
 }
+/* 0.31.0 a boss is shown before it is fought: two and a half seconds from its boots to its face, the lens closing in, everyone held where they stand. Shooting it cuts the shot short */
+function reveal(e, BN) { VIEW.rev = { e, t: 0, d: 2.5, hp: e.hp }; letterbox(true); shake(0.3); snd('roar', { vol: 0.9, x: e.x, z: e.z, rate: 0.85 }); e.hold = 2.5; e.shown = true; e.cool = Math.max(e.cool || 0, 3); for (const o of EN) if (o !== e && o.alive) { o.hold = Math.max(o.hold || 0, 2.4); o.cool = Math.max(o.cool || 0, 3.2) } { const k = ['roar', 'throw', 'attack'].find(k => e.c.acts && e.c.acts[k]); if (k) playClip(e.c, k, { once: true, fade: 0.2, ts: k === 'roar' ? 0.9 : 0.6 }) } later(1.15, () => { if (e.alive) { banner(BN.name, BN.hint); shake(0.45) } }) }
+function endReveal() { if (!VIEW.rev) return; VIEW.rev = null; letterbox(false) }
 function startStop(ni) {
   G.stopNode = ROUTE[ni]; G.phase = 'stop'; { let k = 0; for (const e of EN) if (e.lie && Math.hypot(e.x - ROUTE[ni].p[0], e.z - ROUTE[ni].p[1]) < 14) wake(e, 0.3 + 0.8 * k++) } G.stop = STOPS.indexOf(ni); G.stopTaken = 0; cullBehind();
   $('stL').textContent = 'Stop ' + (G.stop + 1) + ' Of ' + STOPS.length; $('st').textContent = G.stopNode.stop.name;
@@ -764,7 +784,7 @@ function stepDirector(dt) {
     /* 0.14.0 the last wave of a stop: push in along the rail, up to 1.5 m */
     { const S0 = G.stopNode, nx = ROUTE[STOPS[G.stop + 1]]; if (nx && S0.stop.beats.length > 1 && G.beat === S0.stop.beats.length - 1 && G.beatT <= 0) G.s = Math.max(G.s, Math.min(G.s + dt * 0.3, S0.s + 1.5, nx.s - 1)) }
     const b = G.stopNode.stop.beats[G.beat]; G.beatT -= dt;
-    if (G.beatT <= 0 && G.q.length) { G.beatA += dt; /* 0.20.0 it builds: two or three to begin with, one more about every two seconds, up to eight on a PC and six on a phone. Only two ever swing at once */
+    if (G.beatT <= 0 && G.q.length && !VIEW.rev) { G.beatA += dt; /* 0.20.0 it builds: two or three to begin with, one more about every two seconds, up to eight on a PC and six on a phone. Only two ever swing at once */
       const cap = b.horde ? (b.cap ? b.cap() : 150) : Math.min((TOUCH ? 6 : 8) + DIFF.more, 2.6 + DIFF.more + G.beatA * (0.5 + 0.15 * DIFF.more));
       if (alive() < cap && (G.spT -= dt) <= 0) { const t = G.q.shift(), p = entrance(b, G.spFail > 1.5, t); if (p) { enter(t, p); G.spFail = 0; if (p[2] === 'from' && inView(p[0], p[1]) && !hidden(p[0], p[1])) G.pops = (G.pops || 0) + 1 } else { G.q.unshift(t); G.spFail += 0.25; if (G.spFail > 5) { G.q.shift(); G.spFail = 2 } }
         G.spT = t === 'horde' ? 0.05 : !p ? 0.12 : alive() < 2 ? 0.25 : ++G.runN % 4 === 0 ? rnd(1.1, 1.9) : rnd(0.35, 0.75) } }
@@ -781,15 +801,15 @@ function stepDirector(dt) {
         e.lost = (e.lost || 0) + 0.5; if (e.crawl && e.lost >= 2.5) { damage(e, 999, 0, 0); continue }  /* 0.19.0 a crawler can't climb after you: out of sight, it bleeds out */
         if (e.lost < 4) continue; e.lost = 0; e.re = (e.re || 0) + 1;  /* 0.6.2: 4 s out of sight (was 7) */
         /* 0.5.1: the boss is never dropped; out of sight 7 s, he walks back into plain view */
-        if (e.type === 'boss') { const q = unseen(e.x, e.z) && entrance(b, 1); if (q) { e.x = q[0]; e.z = q[1]; e.vx = e.vz = 0; e.c.root.position.set(e.x, 0, e.z) } continue }
+        if (e.type === 'boss') { const q = unseen(e.x, e.z) && entrance(b, 1, 'boss'); if (q) { e.x = q[0]; e.z = q[1]; e.vx = e.vz = 0; e.c.root.position.set(e.x, 0, e.z); if (e.c.gore && !unseen(e.x, e.z)) { e.shT = 0; e.c.gore.u.uSh.value = 0 } } continue }
         /* 0.6.2: it walks back in where you can see it (it used to re-enter from cover or off-screen, and could get lost again) */
         /* 0.20.0 moved only while you can't see it, to a place you can't see. In plain sight it tries another way round; after three tries it drops where it stands */
         if (!unseen(e.x, e.z)) { e.slot = undefined; e.vx = rnd(-3, 3); e.vz = rnd(-3, 3); if (e.re > 3) damage(e, 999, 0, 0); continue }
-        const p = e.re <= 4 && entrance(b, 1); if (p) { e.x = p[0]; e.z = p[1]; e.vx = e.vz = 0; e.c.root.position.set(e.x, e.fly || 0, e.z) } else { e.alive = false; e.dead = 6; e.c.root.visible = false } } }
+        const p = e.re <= 4 && entrance(b, 1); if (p) { e.x = p[0]; e.z = p[1]; e.vx = e.vz = 0; e.c.root.position.set(e.x, e.fly || 0, e.z); if (/^(ledge|roof|seat|drown)$/.test(p[2])) arrive(e, p); else if (e.c.gore && !unseen(e.x, e.z)) { e.shT = 0; e.c.gore.u.uSh.value = 0 } } else { e.alive = false; e.dead = 6; e.c.root.visible = false } } }
     if (G.beatT <= 0 && !G.q.length && nearAlive() === 0 && !G.boss) {
       if (G.beat + 1 < G.stopNode.stop.beats.length) startBeat(G.beat + 1);
       else { const bonus = 1000 * (G.stop + 1) + (G.stopTaken === 0 ? 2000 : 0); addScore(bonus); clearAir(); if (HSP) { HSP.remove(); HSP = null } banner(G.stopTaken === 0 ? 'Flawless' : 'Clear', '+' + bonus.toLocaleString()); snd('radio', { vol: 0.5 });
-        if (G.stop === STOPS.length - 1) { G.phase = 'done'; later(1.8, win) } else { startWalk(); G.stopNode = null; music('fight') } }
+        if (G.stop === STOPS.length - 1) { if (LVL.finale) { G.phase = 'done'; clearPickups(); LVL.finale(win, VIEW, letterbox) } else if (ROUTE_LEN - G.s > 1) { startWalk(); G.stopNode = null } else { G.phase = 'done'; later(1.8, win) } } else { startWalk(); G.stopNode = null; music('fight') } }
     }
   }
   routeAt(G.s, _r);
@@ -805,15 +825,19 @@ function stepDirector(dt) {
 /* 0.26.0 in the boss fight a gun's name goes by the ammo count, off the boss */
 function banner(t, s = '', low = false) { $('msg').classList.toggle('low', low); $('msg').classList.toggle('gun', !!G.boss && Object.values(GUN).some(g => g.name === t)); $('msgT').textContent = t; $('msgS').textContent = s; const m = $('msg'); m.classList.remove('on'); void m.offsetWidth; m.classList.add('on') }
 const post = cap => { if (SHOWCASE) try { parent.postMessage({ jssCap: cap }, '*') } catch (e) {} };
-export function start(li = 0) { return startLevel(li, true) }
+export function start(li = 0) { if (G.state === 'load' || G.state === 'ride') return Promise.resolve(); /* 0.32.1 the title's buttons are still there under the black card: a click while a level loads does nothing */ return startLevel(li, true) }
 /* 0.6.0: load (the first time) and enter a level. fresh: a new run (score and stats reset); otherwise the run carries on from the last level */
 /* 0.15.2 the next level is read in and built only while nobody is fighting: building Rosie's in the first seconds of play froze the street for a third of a second at a time */
 HOLD.wait = () => new Promise(r => { const q = () => G.state === 'play' && !G.paused ? setTimeout(q, 200) : r(); q() });
-const lvLoad = li => { const L = LEVELS[li]; if (!L.build) return Promise.resolve(); if (!L.ready) L.r0 = LOAD.done; return L.ready || (L.ready = L.build()) };
+const lvLoad = li => { const L = LEVELS[li]; if (!L.build) return Promise.resolve(); if (!L.ready) L.r0 = LOAD.done; return L.ready || (L.ready = L.build().catch(e => { L.ready = null; throw e })) };  /* 0.32.1 a failed build is forgotten, so the next try is a real one */
+/* 0.32.1 the connection dropped while a level was read in: it tries again by itself, then asks; a click, a key or a pad button tries once more, Esc goes back to the title */
+const lvSafe = async (li, live) => { for (let n = 1; ; n++) { try { return await lvLoad(li) } catch (e) { console.warn('level did not load', e); if (!live()) return; if (n % 3) { $('fadeT').textContent = 'Reconnecting'; await new Promise(r => setTimeout(r, 1500 * (n % 3))) } else { $('fadeT').textContent = 'Connection Lost · Shoot To Try Again';
+  const esc = await new Promise(r => { let tm = 0, held = true; const end = v => { clearInterval(tm); removeEventListener('pointerdown', go); removeEventListener('keydown', key); r(v) }, go = () => end(false), key = e => end(e.key === 'Escape'); addEventListener('pointerdown', go); addEventListener('keydown', key); tm = setInterval(() => { const d = [...(navigator.getGamepads?.() || [])].some(p => p && p.buttons.some(b => b.pressed)); if (d && !held) end(false); held = d }, 80) });
+  if (!live()) return; if (esc) { LV.n++; LOAD.onProg = null; toTitle(); return } $('fadeT').textContent = 'Reconnecting' } if (!live()) return } } };
 async function startLevel(li, fresh) {
   const L = LEVELS[li]; if (!L) return; const me = ++LV.n; G.lv = li;
-  if (L.build && !LV.all[L.id]) { G.state = 'load'; fadeBar(0); fadeTo(1, L.full || L.name, true); const r0 = L.r0 ?? LOAD.done; LOAD.onProg = () => fadeBar(0.7 * (LOAD.done - r0) / Math.max(1, LOAD.req - r0)); LOAD.onProg(); await lvLoad(li); LOAD.onProg = null; if (me !== LV.n) return; fadeBar(0.7) }
-  const wid = L.world || L.id, moved = LV.cur !== wid; useLevel(wid);  /* 0.9.0: a mode can play on another level's world */ setRoute(L); L.reset?.();
+  if (L.build && !LV.all[L.id]) { G.state = 'load'; fadeBar(0); fadeTo(1, L.full || L.name, true); const r0 = L.r0 ?? LOAD.done; LOAD.onProg = () => fadeBar(0.7 * (LOAD.done - r0) / Math.max(1, LOAD.req - r0)); LOAD.onProg(); await lvSafe(li, () => me === LV.n); if (me !== LV.n) return; LOAD.onProg = null; $('fadeT').textContent = L.full || L.name; fadeBar(0.7) }
+  const wid = L.world || L.id, moved = LV.cur !== wid; useLevel(wid); fitFPS();  /* 0.9.0: a mode can play on another level's world */ setRoute(L); L.reset?.();
   clearEnemies(); clearPickups(); clearFX(); clearGore(); resetAlive(); resetFences(); W.dirty = true; DOORT.clear(); clearLater(); if (resetBarrels) resetBarrels(); for (const n of NADES) S.remove(n.m); NADES.length = 0;
   resetPlayer(ROUTE[0].p[0], ROUTE[0].p[1]); P.c.root.visible = false; P.max = P.hp = SET.easy ? 7 : 5;  /* 0.15.0 lives, as in the others */ P.frags = fresh ? 3 : Math.max(3, P.frags);
   if (fresh) Object.assign(G, { score: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, conts: 0, taken: 0, t0: CLOCK.t, runFrom: li });
@@ -824,9 +848,9 @@ async function startLevel(li, fresh) {
   VIEW.h = EYE; VIEW.dl = VIEW.cp = VIEW.bt = VIEW.sx = VIEW.sz = VIEW.sv = 0; VIEW.ck = 1;
   if (moved) { cam.position.set(VIEW.x, EYE, VIEW.z); cam.lookAt(VIEW.lx, VIEW.ly, VIEW.lz); cam.updateMatrixWorld(); R.shadowMap.needsUpdate = true;
     /* 0.15.1 another level has other lights, so its shaders are new the first time: build them behind the black card instead of freezing for 4 s */
-    if (!LV.warm.has(wid)) { LV.warm.add(wid); if (!$('fade').classList.contains('bar')) fadeBar(0); G.state = 'load'; fadeTo(1, L.full || L.name, true); fadeBar(0.7); await new Promise(r => setTimeout(r, 60)); rewarm(); await buildShaders(cam, null, k => fadeBar(0.7 + 0.27 * k)); if (me !== LV.n) return; fadeBar(1); await paint(); warmDraw(); unwarm(); G.state = 'play'; G.t0 += CLOCK.t - G.moveT0; G.lv0.t = G.moveT0 = CLOCK.t } }
+    if (!LV.warm.has(wid)) { LV.warm.add(wid); if (!$('fade').classList.contains('bar')) fadeBar(0); G.state = 'load'; fadeTo(1, L.full || L.name, true); fadeBar(0.7); await new Promise(r => setTimeout(r, 60)); rewarm(); await buildShaders(cam, null, k => fadeBar(0.7 + 0.27 * k)); if (me !== LV.n) { unwarm(); return } fadeBar(1); await paint(); VM2.env = LOOK.env || null; warmDraw(); unwarm(); if (DESK) for (let i = 0; i < 5; i++) { R.shadowMap.needsUpdate = true; draw(); await paint(); if (me !== LV.n) return } /* 0.32.0 the first full-size pictures take the card 40-80 ms each: they are made under the loading card */ G.state = 'play'; G.t0 += CLOCK.t - G.moveT0; G.lv0.t = G.moveT0 = CLOCK.t } }
   $('stL').textContent = L.place; $('st').textContent = L.time; setGun('rifle'); for (const id of ['title', 'end', 'cont', 'pause', 'tally']) $(id).classList.remove('on'); $('boss').classList.remove('on');
-  $('hud').classList.add('on'); document.body.classList.add('play'); ambience(true); music('fight'); banner(L.mode ? L.name : 'Level ' + (li + 1), L.mode ? L.tag : L.full || L.name); post(L.place + ', ' + L.time);
+  $('hud').classList.add('on'); document.body.classList.add('play'); ambience(true); music('fight'); banner(L.mode ? L.name : 'Level ' + (li + 1), L.mode ? L.tag : L.full || L.name); post(L.place + ', ' + L.time); VIEW.rev = VIEW.fly = null; VIEW.arr = L.arrive ? 1 : 0; letterbox(!!L.arrive); hush(); if (L.radio) later(3.2, () => { if (G.lv === li && G.state === 'play') radio(L.radio) });
   document.documentElement.classList.remove('sc-wait'); hud(true); fadeTo(0);
 }
 /* the black card between levels (and over a level's first load) */
@@ -848,7 +872,7 @@ function endScreen(won) {
   $('end').classList.add('on'); post(won ? LVL.clear : 'Game Over'); if (G.bot && SHOWCASE) later(5, start);
   try { const b = +localStorage.getItem('da_best') || 0; if (G.score > b) localStorage.setItem('da_best', G.score) } catch (e) {}
 }
-function win() { if (G.state === 'cont') { later(0.5, win); return } /* 0.28.2 the last one fell as you did: the win waits for you to continue (it was thrown away, and the empty level never ended) */ if (G.state !== 'play') return; if (LEVELS[G.lv + 1] && !LEVELS[G.lv + 1].mode && !LVL.mode) tally(); else endScreen(true) }  /* 0.9.0: a mode ends on the score, never chains */
+function win() { if (G.state === 'cont') { later(0.5, win); return } /* 0.32.1 the last one fell as you did: the win waits for you to continue (it was thrown away, and the empty level never ended) */ if (G.state !== 'play') return; if (LEVELS[G.lv + 1] && !LEVELS[G.lv + 1].mode && !LEVELS[G.lv + 1].soon && !LVL.mode) tally(); else endScreen(true) }  /* 0.9.0: a mode ends on the score, never chains */
 const rankOf = (acc, hsr, taken, conts, won) => { const gp = acc * 0.5 + hsr * 100 * 0.3 + Math.max(0, 100 - taken) * 0.2 - conts * 12; return !won ? 'D' : gp >= 62 ? 'S' : gp >= 50 ? 'A' : gp >= 38 ? 'B' : 'C' };
 /* 0.6.0: the tally after each level (its own kills, headshots, accuracy, score and rank), then the ride on to the next */
 function tally() { if (TOUCH) lvLoad(G.lv + 1).catch(() => {});
@@ -863,7 +887,7 @@ function nextLevel() { if (G.state !== 'tally') return; G.state = 'ride'; $('tal
   fadeTo(1, 'Level ' + (n + 1) + ' · ' + (N.full || N.name)); setTimeout(() => startLevel(n, false), 900) }
 export function pause() { if (G.state !== 'play') return; G.paused = true; AIM.down = false; $('pause').classList.add('on'); document.body.classList.remove('play'); pauseAudio(true); document.documentElement.classList.add('paused') }
 export function resume() { G.paused = false; $('pause').classList.remove('on'); document.body.classList.add('play'); pauseAudio(false); document.documentElement.classList.remove('paused'); last = performance.now() }
-function toTitle() { G.state = 'title'; G.paused = false; clearEnemies(); clearPickups(); useLevel('block'); setRoute(LEVELS[0]); fadeTo(0); ['pause', 'end', 'cont', 'tally'].forEach(i => $(i).classList.remove('on')); $('hud').classList.remove('on'); document.body.classList.remove('play'); ambience(false); music(null); pauseAudio(false); $('title').classList.add('on') }
+function toTitle() { G.state = 'title'; G.paused = false; clearLater(); VIEW.rev = VIEW.fly = null; VIEW.arr = 0; letterbox(false); hush(); clearEnemies(); clearPickups(); useLevel('block'); fitFPS(); setRoute(LEVELS[0]); fadeTo(0); ['pause', 'end', 'cont', 'tally'].forEach(i => $(i).classList.remove('on')); $('hud').classList.remove('on'); document.body.classList.remove('play'); ambience(false); music(null); pauseAudio(false); $('title').classList.add('on') }
 
 // ---------- HUD ----------
 let hudN = 0;
@@ -891,7 +915,7 @@ const LOCKS = []; function stepLocks() { let n = 0; const sh = Math.min(innerWid
   for (let i = n; i < LOCKS.length; i++) if (LOCKS[i].on) { LOCKS[i].on = false; LOCKS[i].style.display = 'none' } }
 /* 0.15.2 paint each on-screen overlay once, all but invisible, before the title: the browser froze for up to a fifth of a second the first time each one showed */
 async function warmHud() { const w = document.createElement('div'); w.style.cssText = 'position:fixed;inset:0;opacity:.01;pointer-events:none;z-index:9999';
-  for (const id of ['hud', 'msg', 'hurt', 'xh', 'boss']) { const c = $(id).cloneNode(true); c.classList.add('on', 'hit'); c.style.cssText += ';display:block;opacity:1;animation:none'; w.appendChild(c) }
+  for (const id of ['hud', 'msg', 'hurt', 'xh', 'boss']) { const c = $(id).cloneNode(true); c.classList.add('on', 'hit'); c.style.cssText += ';display:block;opacity:1;animation:none'; /* 0.32.1 with what only shows after the first shot: spent rounds, the combo line */ const q = s => c.querySelector(s); if (id === 'hud') { q('#rds').innerHTML = '<i></i><i class="x"></i>'.repeat(4); for (const [s, t] of [['#cb', 'X2 Combo'], ['#wn', '.44 Magnum'], ['#gn', '3'], ['#am', '6789']]) { q(s).textContent = t; q(s).classList.add('on') } } w.appendChild(c) }
   for (const k of ['lock', 'lock hot', 'pop', 'pop hs']) { const d = document.createElement('div'); d.className = k; d.textContent = k[0] === 'p' ? '100' : ''; d.style.cssText = 'display:block;width:40vh;height:40vh'; w.appendChild(d) }
   document.body.appendChild(w); for (let i = 0; i < 3; i++) await new Promise(r => setTimeout(r, 50)); w.remove() }
 function stepXH(dt) { const el = $('xh'); el.style.transform = `translate(${AIM.x}px,${AIM.y}px) scale(var(--xs,1))`;  /* scale after the move, so it stays centred on the aim */ if (xhT > 0 && (xhT -= dt) <= 0) el.classList.remove('hit', 'kill') }
@@ -914,7 +938,7 @@ function tick(rdt, doDraw = true) {
   let dt = Math.min(0.05, rdt); if (CAM.stop > 0) { CAM.stop -= dt; dt *= 0.08 } const sdt = dt * timeScale();
   CLOCK.t += sdt; stepLater(); beginFX();
   if (G.state === 'play') {
-    VM.visible = !SET.lg && !P.dead; if (VMR.fill) { const u = LVL.id === 'subway' || LVL.id === 'tunnel' ? 2 : LVL.id === 'diner' ? 1 : 0; VMR.fill.intensity = [1.1, 1.6, 2][u]; VMR.fill.color.setHex(u === 2 ? 0xe2e8f0 : 0xffd2a0); VMR.fill.position.x = u ? -0.3 : 0.25 }  /* 0.26.1 indoors the light sits on the side of the gun that faces you: from the right it only caught the top edge */ stepDirector(sdt); stepBodies(sdt); stepShow(sdt);
+    VM.visible = !SET.lg && !P.dead && !VIEW.fly; if (VMR.fill) { const u = LVL.id === 'subway' || LVL.id === 'tunnel' || LVL.id === 'hospital' || LVL.id === 'dawn' ? 2 : LVL.id === 'diner' || LVL.id === 'orpheum' ? 1 : 0; VMR.fill.intensity = [1.1, 1.6, 2][u]; VMR.fill.color.setHex(u === 2 ? 0xe2e8f0 : 0xffd2a0); VMR.fill.position.x = u ? -0.3 : 0.25 }  /* 0.26.1 indoors the light sits on the side of the gun that faces you: from the right it only caught the top edge */ stepDirector(sdt); stepBodies(sdt); stepShow(sdt);
     if ((CLOCK.f & 7) === 0) flow(P.x, P.z);
     stepView(sdt, rdt); if (G.bot) stepBot(rdt); stepGun(sdt); stepNades(sdt);
     frontOnly(sdt); stepEnemies(dt, sdt); stepOut(sdt); stepClimb(); stepFallen(sdt); stepPickups(sdt); LVL.step?.(sdt);
@@ -924,7 +948,7 @@ function tick(rdt, doDraw = true) {
   } else if (G.state === 'cont') { stepView(sdt, rdt); G.contT -= rdt; $('cN').textContent = Math.max(0, Math.floor(G.contT)); if (G.contT <= 0) endScreen(false) }
   else if (G.state === 'tally') { G.tallyT -= rdt; $('tC').textContent = 'Continue In ' + Math.max(0, Math.ceil(G.tallyT)); if (G.tallyT <= 0) nextLevel() }
   else if (G.state === 'ride' || G.state === 'load') {}
-  else { G.speedK = 0; stepTitleCam() }
+  else { G.speedK = 0; if (G.state !== 'end' && G.state !== 'tally') stepTitleCam() }  /* the score comes up over the last thing you saw */
   drawHorde(sdt); stepProps(sdt); stepWorld(sdt, VIEW.x + VIEW.tx * 10, VIEW.z + VIEW.tz * 10); stepFX(sdt); HITLIGHT.value.w = Math.max(0, HITLIGHT.value.w - sdt * HLF); stepGore(sdt); stepAlive(sdt, VIEW.x, VIEW.z, EN, G.state === 'play' && G.phase === 'move' ? VIEW : null);
   if (G.state === 'play') stepAmbience(sdt, W.fires, [-25, -25]);
   FX.blobs.begin(); for (const e of EN) if (e.alive || e.dead < 3) FX.blobs.put(e.x, e.z, e.type === 'boss' ? 3.4 : 1.2); FX.blobs.end();
@@ -967,7 +991,7 @@ $('bGFX').textContent = LOWGFX ? 'Low' : 'High';
 $('bGFX').onclick = () => { try { localStorage.setItem('da_gfx', LOWGFX ? 'high' : 'low') } catch (e) {} location.reload() };
 $('bPlay').onclick = () => { unlock(); start(0) };
 $('bAgain').onclick = () => start(G.runFrom || 0);
-$('lvRow').innerHTML = LEVELS.map((L, i) => `<button class="lv" data-lv="${i}"><img src="ui/lv-${L.id}.webp?v=${VERSION}" alt=""><span><small>${L.mode ? 'Survival' : 'Level ' + (i + 1)}</small>${L.name}</span></button>`).join('');
+$('lvRow').innerHTML = LEVELS.map((L, i) => L.soon ? '' : `<button class="lv" data-lv="${i}"><img src="ui/lv-${L.id}.webp?v=${VERSION}" alt=""><span><small>${L.mode ? 'Survival' : 'Level ' + (i + 1)}</small>${L.name}</span></button>`).join('');
 $('lvRow').addEventListener('click', e => { const b = e.target.closest('[data-lv]'); if (b) { unlock(); start(+b.dataset.lv) } });
 $('bNext').onclick = nextLevel; $('bMenu').onclick = toTitle; $('cont').onclick = () => { if (G.contT < 9.2) doContinue() };   /* any shot counts, after a beat so a panicked trigger can't skip the screen */
 $('pResume').onclick = resume; $('pRestart').onclick = () => { resume(); start(G.lv || 0) }; $('pQuit').onclick = toTitle;
@@ -980,7 +1004,7 @@ const CREDITS = [['Zombies And Moves', 'Meshy; Adobe Mixamo; "Umbra Marauder Rig
   ['Cars', 'Daniel Zhabotinsky; "Mercedes Benz Sprinter 2006" by Max; "Generic Civil Service Vehicles Pack" by Comrade1280; "Dodge Charger Police NYPD" by David_Holiday'],
   ['Buildings And Street', '"Realistic Chicago Buildings" and "London, Kinnaird House" by 99.Miles; "Old Apartment Building" and "Modular Apartment Building" by jimbogies; "Buildings Front" by Zambur; "Concrete Barrier" by Myjato; "Abandoned Street Lights Pack" by sergeilihandristov; "Street Asset Pack" by vmatthew; "Dumpster" by TheMadraver; "Chain Link Fence" by Kain Hunter; "Red Brick Pile" by 3DWALKABOUT; "Debris Pack" by pranavy94'],
   ["Rosie's Diner", '"Bar Counter American Diner" by Skapeloff; "Diner Classic Leather Bench" by blinkee; "Rusty Old Diner Table" by cansuaydin; "Diner Door" by MickChambers; "Jukebox" by I_Live; "Commercial Refrigerator" by allenbranch; "Commercial Stove" by christiangadelha1; "Commercial Deep Fryer" by JaystGames; "Old Kitchen Cabinets" by GameDevNick; "Wooden Fence" by DmitriyGDS'],
-  ['Station', '"New York City Subway Car Type-R142" by yarankepang'], ['Flooded Tunnel', '"Subway Section: Train Tunnel" by UPWARD; "Centrifugal Water Pump" by Poly-Arms; "Work Light" by HippoStance; "Road Flare" by amt16; "Pirate Ship Lantern" by Stuffin3D.com (CC0)'], ['Surfaces And Effects', 'ambientCG; Poly Haven; Kenney; Quaternius (CC0)'], ['Sound And Music', 'Sonniss GDC Bundles; FunWithSound (CC0); Holst, "Mars", United States Air Force Heritage of America Band'], ['Lettering', 'Cinzel; Zilla Slab (SIL Open Font License)']];
+  ['Station', '"New York City Subway Car Type-R142" by yarankepang'], ['Flooded Tunnel', '"Subway Section: Train Tunnel" by UPWARD; "Centrifugal Water Pump" by Poly-Arms; "Work Light" by HippoStance; "Road Flare" by amt16; "Pirate Ship Lantern" by Stuffin3D.com (CC0)'], ['Mercy General', '"Hospital Bed" by loxfear; "Curtain -Emergency -Injection -Hospital" by Mehdi Shahsavan; "Hospital Trolley" by creative_beast; "Crutch and IV Drip" by Matt LeMoine; "Rusty medical cart" by CarlosTorresVFX; "Wheelchair" by Maxence Rouillet; "Realistic Medical Equipment and Accessories Set" by daonware; "Operating Table" by shashkinv1ad'], ['The Orpheum', '"Theater Chair - Red Velvet" by Glowbox 3D; "Curtains" by CommunicationNode; "Popcorn Machine" by Jared64; "Eumig Film Projector" by AleixoAlonso; "CINEMA PROJECTOR" by yomans; "Lustre Luxe" by Apophisie'], ['Dawn', '"EC 135" by GRIP420; "Road Gate Barrier" by ngooiwong; "ESMAD Helmet" by Juan Pablo Camacho; car alarm by Bluezone Corporation'], ['Surfaces And Effects', 'ambientCG; Poly Haven; Kenney; Quaternius (CC0)'], ['Sound And Music', 'Sonniss GDC Bundles; FunWithSound (CC0); Holst, "Mars", United States Air Force Heritage of America Band'], ['Lettering', 'Cinzel; Zilla Slab (SIL Open Font License)']];
 const lst = (h, l) => `<h4>${h}</h4><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul>`;
 $('chgB').innerHTML = CHANGES.map(c => lst(c[0], c.slice(1))).join('');
 $('credB').innerHTML = CREDITS.map(c => lst(c[0], [c[1]])).join('') + '<p style="margin-top:1.4em">Sketchfab models by the named artists are used under CC BY 4.0 (creativecommons.org/licenses/by/4.0), resized and retextured for the game.</p>';
@@ -1004,11 +1028,11 @@ $('ver').textContent = 'v' + VERSION; applySet(); volApply();
   joinStreet();
   R.shadowMap.autoUpdate = false;  // the moon's shadows redraw every other frame (half the shadow cost; nothing moves far in 33 ms)
   makePlayer(); W.P = P; W.EN = EN; P.c.root.visible = false; buildVM();
-  warmPools({ worker: 33, officer: 33, cop: 9, runner: 34, boss: 1, motor: 1 });  /* 0.9.2: +22 each for horde zombies swapped to full rigs up close */
-  dropGun(0, -60, 'shotgun'); dropGun(4, -60, 'hmg'); explosion(0, -60, 0.1, { loud: false });
+  warmPools({ worker: 33, officer: 33, cop: 9, runner: 34, boss: 1, motor: 1, surgeon: 1, lead: 1 });  /* 0.9.2: +22 each for horde zombies swapped to full rigs up close */
+  warmPicks(); explosion(0, -60, 0.1, { loud: false });
   for (const v of Object.values(VMG)) v.g.visible = true; vmFlash.visible = true;
   cam.position.set(2.8, EYE, 30); cam.lookAt(0, 1.4, 0); cam.updateMatrixWorld();
-  warmGuns(); warmWrecks(); warmGore(); await loadStep(0.85, 'Loading The Guns'); await Promise.all([buildShaders(cam, null, k => loadBar(0.85 + 0.12 * k, 'Loading The Guns')), warmHud()]); await loadStep(0.98, 'Ready');  /* 0.15.1 every shader builds side by side while the page stays alive */
+  VM2.env = LOOK.env || null; /* 0.32.0 as in play: with another reflection picture the pistol was built twice, the second time on the first frame (a third of a second) */ warmGuns(); warmWrecks(); warmGore(); await loadStep(0.85, 'Loading The Guns'); await Promise.all([buildShaders(cam, null, k => loadBar(0.85 + 0.12 * k, 'Loading The Guns')), warmHud()]); await loadStep(0.98, 'Ready');  /* 0.15.1 every shader builds side by side while the page stays alive */
   R.shadowMap.needsUpdate = true; draw(); VM2.w = false; draw(); VM2.w = VM2.on;  /* both kinds of held gun are drawn once here, so neither compiles mid-play */ warmDraw();
   unwarm(); clearFX(); clearGore(); clearPickups(); for (const [k, v] of Object.entries(VMG)) v.g.visible = k === 'rifle'; vmFlash.visible = false;
   $('ld').style.display = 'none'; $('bPlay').style.display = 'inline-block'; $('lvRow').style.visibility = 'visible'; $('title').classList.add('in');
@@ -1021,5 +1045,5 @@ $('ver').textContent = 'v' + VERSION; applySet(); volApply();
 
 // ---------- test hook ----------
 setHeadQuery(() => G.lastHS);
-window.__da = { FLOOD, stopAt, dropGun, unseen: (...a) => unseen(...a), blocked, waysOf, entrance: b => entrance(b), HSTAT, G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, bodyHit, headBone, tick: (dt, d = true) => tick(dt, d), draw, fire, DIFF, SET, weakPos, hitBones, popFlash, spawn, setGun, giveHeavy, throwNade, startReload,
+window.__da = { PIC, FLOOD, HOSP, SHOW, DAWN, /* tests: one body posed at a moment of a clip */ show: (rig, x, z, clip, k) => { bossRig(rig === 'scr' ? 'runner' : rig); const e = spawn('boss', x, z), c = e.c, a = c.acts[clip] || c.acts.walk; bossRig('boss'); c.mx.stopAllAction(); a.reset().play(); a.time = a.getClip().duration * k; c.mx.update(0); c.root.rotation.y = 0; return Object.keys(c.acts).join() }, stopAt, dropGun, unseen: (...a) => unseen(...a), blocked, waysOf, entrance: b => entrance(b), HSTAT, G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, bodyHit, headBone, tick: (dt, d = true) => tick(dt, d), draw, fire, DIFF, SET, weakPos, hitBones, popFlash, spawn, setGun, giveHeavy, throwNade, startReload,
   manual(on) { G.manual = on }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight } };

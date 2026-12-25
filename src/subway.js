@@ -5,7 +5,7 @@
    tunnel at each end; the ticket hall is south of the platform's east half (x 14..30, z 11.5..25) behind a turnstile line, with
    stairs up to the street west, east and south. A service passage leaves the platform's west end and turns a corner. */
 import { THREE, S, opt, HOLD, glowTex } from './core.js';
-import { shapeOf } from './shape.js'; import { W, addBox, levelBuild, regLevel, bake, grime, lintel } from './world.js';
+import { mark } from './story.js'; import { shapeOf } from './shape.js'; import { W, addBox, levelBuild, regLevel, bake, grime, lintel } from './world.js';
 import { steel, turnstile, poster } from './detail.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { unifyWorld } from './cast.js';
@@ -62,7 +62,7 @@ export async function buildSubway() {
       ROOT.add(new THREE.Points(hg, new THREE.PointsMaterial({ map: glowTex, color: 0xd8e6ff, size: 0.8, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))) }
     return ROOT;
   });
-  unifyWorld(out); bake(out); out.visible = false; S.add(out);
+  unifyWorld(out); bake(out); mark(out, ['DOWN HERE'], -25.98, 2.1, 10.2, Math.PI / 2, 2.1, { arrow: 1, shaky: 0.4 }); out.visible = false; S.add(out);
   if (tr) buildTrain(tr, tj, out);
   /* underground: no sky, cold fluorescent pools that reach a little further than the diner's bulbs, and black tunnels */
   regLevel('subway', out, st, { hemi: 0.22, moon: 0.12, spec: 0.4, fog: 0x05070a, lamp: { I: 15, R: 9.5, col: [0.86, 0.94, 1.0], fill: 0.36 } });
