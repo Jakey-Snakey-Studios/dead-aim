@@ -14,7 +14,8 @@ const ambBus = AC.createGain(); ambBus.gain.value = 1; ambBus.connect(master);
 const BUF = {}, BED = {};
 const G = {
   rifle: 6, tail: 4, shell: 4, boom: 2, hitstone: 3, hitmetal: 3, hitcar: 2, hitglass: 2, flesh: 4, gore: 5, goo: 4, rico: 3,
-  zmoan: 3, zdie: 2, rshriek: 2, agrowl: 2, roar: 2, bstep: 3, ashot: 2,
+  bbody: 5, bhead: 4, bwood: 4, bstone: 5, bmetal: 4,  /* 0.27.0 bullet impacts (tools/impacts.py) */
+  saiga: 3, fifty: 3, zmoan: 3, zdie: 2, rshriek: 2, agrowl: 2, roar: 2, bstep: 3, ashot: 2, splash: 2,
 };
 const ONE = ['shotgun', 'pump', 'rocket', 'pistol', 'reload', 'rack', 'pin', 'sub', 'adie1', 'dalert', 'dcharge', 'hurt', 'swish', 'ping', 'click', 'radio', 'crumble', 'jet', 'ship', 'ambcity', 'ambhum', 'ambfire', 'ambwind', 'train', 'ambrain', 'thunder'];
 const NAMES = [...ONE, ...Object.entries(G).flatMap(([k, n]) => Array.from({ length: n }, (_, i) => k + (i + 1)))];
@@ -47,25 +48,26 @@ export function snd(n, { vol = 1, rate = 1, det = 0.08, x = null, z = null, gap 
 }
 // the rifle: a close mechanical crack, a body layer an octave down, and a distant street tail, each from a different take
 export function gunshot(pistol) {
-  if (pistol) { snd('pistol', { vol: 0.8, det: 0.06, gap: 0.02 }); snd('tail', { vol: 0.3, delay: 0.02, gap: 0.05, rate: 1.15 }); return }
+  /* 0.24.0 the .44: the Desert Eagle take, with a second one slowed under it for weight and the street answering */ if (pistol) { snd('pistol', { vol: 0.9, rate: 0.94, det: 0.05, gap: 0.02 }); snd('pistol', { vol: 0.5, rate: 0.6, det: 0.04, gap: 0, delay: 0.004 }); snd('tail', { vol: 0.42, delay: 0.02, gap: 0.05, rate: 0.95 }); return }
   snd('rifle', { vol: 0.85, det: 0.07, gap: 0.02 });
   snd('rifle', { vol: 0.45, rate: 0.62, det: 0.04, gap: 0, delay: 0.004 });  // 0.20.0: more body
   snd('tail', { vol: 0.42, det: 0.06, gap: 0.06, delay: 0.03 });
   if (Math.random() < 0.4) snd('shell', { vol: 0.32, det: 0.15, gap: 0.08, delay: 0.32 + Math.random() * 0.12 });
 }
 // 0.20.0 heavy weapons. Shotgun: the SPAS-12 blast and its pump (Pole Position). Heavy MG: the rifle takes slowed and
-// thickened (no recorded HMG in the library yet). Rocket: the launch cut from Pole Position's Warfare 2 RPG recording.
+// thickened. 0.25.0: the auto shotgun is Dramatic Cat's Saiga-12, the .50 cal Pole Position's .50 calibre rifle, both recorded. Rocket: Pole Position's Warfare 2 RPG.
 export function heavyShot(k) {
-  if (k === 'shotgun') { snd('shotgun', { vol: 1, det: 0.05, gap: 0.05 }); snd('rifle', { vol: 0.35, rate: 0.5, det: 0.04, gap: 0, delay: 0.003 }); snd('tail', { vol: 0.5, rate: 0.85, delay: 0.03, gap: 0.1 }); /* 0.27.0: auto shotgun, no pump */ duck(0.6, 0.4) }
-  else if (k === 'hmg') { snd('rifle', { vol: 0.9, rate: 0.74, det: 0.05, gap: 0.02 }); snd('rifle', { vol: 0.45, rate: 0.46, det: 0.04, gap: 0, delay: 0.004 }); snd('tail', { vol: 0.45, rate: 0.8, det: 0.06, gap: 0.07, delay: 0.03 }); if (Math.random() < 0.5) snd('shell', { vol: 0.3, rate: 0.8, delay: 0.3 + Math.random() * 0.1, gap: 0.06 }) }
+  if (k === 'shotgun') { snd('saiga', { vol: 0.8, det: 0.04, gap: 0.05 }); snd('rifle', { vol: 0.35, rate: 0.46, det: 0.04, gap: 0, delay: 0.003 }); snd('tail', { vol: 0.5, rate: 0.85, delay: 0.03, gap: 0.1 }); /* 0.27.0: auto shotgun, no pump */ duck(0.6, 0.4) }
+  else if (k === 'hmg') { snd('fifty', { vol: 0.6, det: 0.05, gap: 0.02, len: 0.4, max: 6 }); snd('rifle', { vol: 0.45, rate: 0.46, det: 0.04, gap: 0, delay: 0.004 }); snd('tail', { vol: 0.45, rate: 0.8, det: 0.06, gap: 0.07, delay: 0.03 }); if (Math.random() < 0.5) snd('shell', { vol: 0.3, rate: 0.8, delay: 0.3 + Math.random() * 0.1, gap: 0.06 }) }
   // 0.33.2: every round is a short clipped crack (was the whole 0.6 s take with three voices allowed: about four sounds a second for
   // 25 rounds, uneven, and silent once the voice count stuck); a low layer and the street tail carry the roar
   else if (k === 'mini') { snd('rifle', { vol: 0.62, rate: 0.95, det: 0.1, gap: 0.035, len: 0.11, max: 6 }); snd('rifle', { vol: 0.3, rate: 0.55, det: 0.05, gap: 0, len: 0.16, max: 9, delay: 0.004 }); snd('tail', { vol: 0.3, rate: 0.9, gap: 0.16, delay: 0.02, max: 3 }) }
   else { snd('rocket', { vol: 1, det: 0.05, gap: 0.2 }); snd('tail', { vol: 0.5, rate: 0.6, delay: 0.05, gap: 0.2 }); duck(0.55, 0.6) }
 }
 // a bullet striking something: the surface decides the sound
-const SURF = { stone: 'hitstone', metal: 'hitmetal', car: 'hitcar', glass: 'hitglass', flesh: 'flesh', alien: 'goo' };
-export function impact(surf, x, z) { snd(SURF[surf] || 'hitstone', { vol: surf === 'flesh' || surf === 'alien' ? 0.5 : 0.45, x, z, gap: 0.035, max: 4 });
+/* 0.27.0 (Jacob: "bullet impact sounds need work"): each surface has its own layered takes, a head sounds different from a body, and every hit lands just after the shot instead of under it */
+const SURF = { stone: ['bstone', 0.6], metal: ['bmetal', 0.6], car: ['bmetal', 0.65], glass: ['hitglass', 0.6], wood: ['bwood', 0.75], flesh: ['bbody', 0.95], head: ['bhead', 1], alien: ['goo', 0.5] };
+export function impact(surf, x, z) { const [n, v] = SURF[surf] || SURF.stone, d = x == null ? 0 : Math.hypot(x - CAM.x, z - CAM.z); snd(n, { vol: v, x, z, gap: 0.045, max: 4, det: 0.12, delay: 0.035 + Math.min(0.06, d * 0.003) });
   if ((surf === 'stone' || surf === 'metal' || surf === 'car') && Math.random() < 0.16) snd('rico', { vol: 0.32, x, z, gap: 0.15, delay: 0.02 }) }
 // explosions: the blast, a low distant layer, then everything else ducks under it for a beat
 export function blastSound(x, z, big = 1) { snd('boom', { vol: 0.95 * big, x, z, gap: 0.05, det: 0.1 }); snd('sub', { vol: 0.7 * big, x, z, gap: 0.1, delay: 0.05 }); duck(0.35, 1.3) }

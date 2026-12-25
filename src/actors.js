@@ -1,12 +1,12 @@
 // The player (Brannigan, the leather-jacket brawler from Knuckle Row, on his Mixamo rig with a rifle on the hand bone) and the invaders.
 // Every enemy has a readable tell before it hurts you: rings, laser lines, glows.
-import { THREE, S, cam, TOUCH, PHONE, rnd, clamp, angDiff, CLOCK, CAM, shake, hitStop, kick, shotCam, later, load, opt, _v, glowTex } from './core.js';
+import { FLOOR, THREE, S, cam, TOUCH, PHONE, rnd, clamp, angDiff, CLOCK, CAM, shake, hitStop, kick, shotCam, later, load, opt, _v, glowTex } from './core.js';
 import { TPL, template, rig, play, clipLen, bone, strideTs } from './cast.js';
-import { W, collide, rayCover, los, flowDir, hurtProp } from './world.js';
+import { W, LV, collide, rayCover, los, flowDir, clearWalk, blocked, hurtProp } from './world.js';
 import { FX, muzzle, tracer, sparks, hitFX, dust, gibs, brass, explosion, ring, laser, flash } from './fx.js';
 import { snd, gunshot, heavyShot, impact } from './audio.js';
 import { hordeBody, nearReady } from './horde.js';
-import { wound, cutPart, burst, chunks, cleanRig, holdGore } from './gore.js';
+import { wound, cutTop, cutPart, burst, chunks, cleanRig, holdGore } from './gore.js';
 // what a bullet hits decides its sound (0.17.0)
 const surf = o => !o ? 'stone' : W.cars.includes(o) ? 'car' : o.type === 'window' ? 'glass' : (W.lampP.includes(o) || W.hydP.includes(o)) ? 'metal' : 'stone';
 
@@ -26,6 +26,8 @@ export async function loadCast() {
     template('cop', 'assets/lo/c_mixamo_copzombie.glb', 1.78, { rim: RIM.zed, hi: 'assets/hi/z_cop.glb' }),
     // 0.17.0: the stalker is cut (one prowl clip, legs sank 0.4 m into the street, no hit or death clip); runners take its slots
     template('boss', 'assets/lo/c_mixamo_marauder.glb', 3.3, { rim: RIM.boss, boost: 1.0 }),
+    /* 0.28.0 the Motorman (the flooded tunnel's boss): the dead transit officer, half as big again as you */
+    template('motor', 'assets/lo/c_zombie_officer.glb', 2.9, { rim: RIM.boss, hi: 'assets/hi/z_officer.glb' }).then(t => { const C = t && t.clips; if (C) { C.throw = C.throw || C.attack; C.roar = C.roar || C.attack } }),
     load('assets/v2/rifle.glb').then(g => { RIFLE = g.scene }),
     // 0.20.0: Brannigan's heavy weapons (Quaternius, CC0): barrel on +X, origin at the grip, muzzle points in guns.json
     fetch('assets/guns/guns.json').then(r => r.json()).then(j => Object.assign(GJ, j)).catch(() => {}),
@@ -284,7 +286,7 @@ function shoot(px, pz, ox, oy, oz, dx, dz, dmg, len, kb = 1, fall = false, pierc
     for (let k = 1; k <= pierce && k < _hits.length && _hits[k][0] < far; k++) { d *= 0.8; const [t, e] = _hits[k]; FX.flashS.add({ x: px + dx * t, y: 1.15, z: pz + dz * t, life: 0.04, s0: 0.45, s1: 0.7, c: [1, 0.9, 0.8], a0: 0.7, a1: 0 }); damage(e, d, dx, dz, kb) } }
   const hx = px + dx * (cov ? cov.t : bt), hz = pz + dz * (cov ? cov.t : bt);
   tracer(ox, oy, oz, hx, cov ? 0.9 : best ? 1.2 : 0.4, hz);
-  if (cov) { const o = cov.box.obj; sparks(hx, 0.9, hz, 3); FX.puff.add({ x: hx, y: 0.9, z: hz, vx: -dx, vy: 0.6, vz: -dz, life: 0.6, s0: 0.25, s1: 0.8, c: [0.6, 0.58, 0.55], a0: 0.7, a1: 0, drag: 2 });
+  if (cov) { const o = cov.box.obj; sparks(hx, 0.9, hz, 3); (FX.dust || FX.puff).add({ x: hx, y: 0.9, z: hz, vx: -dx, vy: 0.6, vz: -dz, life: 0.6, s0: 0.25, s1: 0.8, c: [0.6, 0.58, 0.55], a0: 0.7, a1: 0, drag: 2 });
     FX.chunks.add({ x: hx, y: 0.9, z: hz, vx: -dx * 2 + rnd(-1, 1), vy: rnd(2, 4), vz: -dz * 2 + rnd(-1, 1), s: [0.06, 0.05, 0.06], col: new THREE.Color(0x8a857e), life: 2 });
     impact(surf(o), hx, hz);
     if (o) hurtProp(o, dmg * 0.25, false, HOOK); return }
@@ -356,7 +358,7 @@ function stepNades(dt) {
 }
 // the frag's own punch on top of the shared explosion: a dust shockwave ring and extra hit-stop
 function fragBlast(x, z) {
-  for (let i = 0; i < (TOUCH ? 12 : 20); i++) { const a = i / (TOUCH ? 12 : 20) * 6.283; FX.puff.add({ x: x + Math.cos(a) * 0.6, y: 0.25, z: z + Math.sin(a) * 0.6, vx: Math.cos(a) * 11, vy: 0.3, vz: Math.sin(a) * 11, life: 0.9, s0: 0.9, s1: 2.4, c: [0.55, 0.52, 0.48], a0: 0.45, a1: 0, drag: 4 }) }
+  for (let i = 0; i < (TOUCH ? 12 : 20); i++) { const a = i / (TOUCH ? 12 : 20) * 6.283; (FX.dust || FX.puff).add({ x: x + Math.cos(a) * 0.6, y: 0.25, z: z + Math.sin(a) * 0.6, vx: Math.cos(a) * 11, vy: 0.3, vz: Math.sin(a) * 11, life: 0.9, s0: 0.9, s1: 2.4, c: [0.55, 0.52, 0.48], a0: 0.45, a1: 0, drag: 4 }) }
   hitStop(0.05); HOOK.blast(x, z, NR, 180);
 }
 
@@ -370,27 +372,28 @@ const DEF = {
   drone: { tpl: ['drone'], hp: 60, sp: [4, 4.6], r: 0.55, reach: 12, tell: 0.7, dmg: 8, cool: 2.8, alien: true, score: 25, fly: 3 },
   // 0.29.0: the horde (src/horde.js): instanced, baked-animation bodies; fast and fragile, they win by numbers
   horde: { tpl: ['h_worker', 'h_officer', 'h_runner'], hp: 70, sp: [3.8, 5.0], r: 0.34, reach: 1.55, tell: 0.75, dmg: 5, cool: 1.2, alien: false, score: 5, horde: true },
-  boss: { tpl: ['boss'], hp: 4700, sp: [2.1, 2.1], r: 1.1, reach: 16, tell: 1.1, dmg: 30, cool: 3.2, alien: true, score: 500 }
+  boss: { tpl: ['boss'], hp: 4700, sp: [2.1, 2.1], r: 1.1, reach: 16, tell: 1.35, dmg: 30, cool: 3.2, alien: true, score: 500 }
 };
 const POOL = {};
 export function newRig(key) { const c = rig(TPL[key]); if (key === 'trooper') attachGun(c); return c }
 function getRig(key) { const p = POOL[key] || (POOL[key] = []); const c = p.pop() || newRig(key); c.root.visible = true; c.m.position.y = c.t.y; S.add(c.root); return c }
-function freeRig(key, c) { if (c.horde) return; unkick(c); cleanRig(c); if (c.kicks) c.kicks.length = 0; S.remove(c.root); c.root.rotation.set(0, 0, 0); if (c.m) c.m.rotation.x = 0; if (c.mats) for (const m of c.mats) if (m.userData.e0) m.emissive.copy(m.userData.e0); c.root.position.y = 0; (POOL[key] || (POOL[key] = [])).push(c) }
+function freeRig(key, c) { if (c.horde) return; unkick(c); cleanRig(c); if (c.kicks) c.kicks.length = 0; S.remove(c.root); c.root.rotation.set(0, 0, 0); c.root.scale.setScalar(1); if (c.m) c.m.rotation.x = 0; if (c.mats) for (const m of c.mats) if (m.userData.e0) m.emissive.copy(m.userData.e0); c.root.position.y = 0; (POOL[key] || (POOL[key] = [])).push(c) }
 export function warmPools(n) { for (const [k, cnt] of Object.entries(n)) { if (!TPL[k]) continue; for (let i = 0; i < cnt; i++) { const c = newRig(k); c.root.position.set(i * 2 - 20, 0, -12); S.add(c.root); (POOL[k] || (POOL[k] = [])).push(c) } } }
 /* 0.15.2 one of each waiting zombie back in the scene while a level's shaders are built: each level has its own lights, so its own zombie shaders */
 export function rewarm() { for (const p of Object.values(POOL)) if (p.length) { p[0].root.visible = true; S.add(p[0].root) } }
 export function unwarm() { for (const p of Object.values(POOL)) for (const c of p) S.remove(c.root) }
 /* Dead Aim 0.4.2: start a fresh zombie lying down, so it climbs to its feet over dur seconds */
+export const bossRig = k => { DEF.boss.tpl = [k] };
 export function rise(e, dur = 1.7) { const c = e.c, a = c.acts && c.acts.die; if (!c.mx || !a) return false;
   c.mx.stopAllAction(); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.enabled = true; a.setEffectiveWeight(1);
   const L = a.getClip().duration; a.timeScale = -L / dur; a.time = L; a.play(); c.cur = a; e.state = 'rise'; e.rise = dur; e.face = Math.atan2(P.x - e.x, P.z - e.z); return true }
 export function spawn(type, x, z) {
   type = ZONLY[type] || type;
   const D = DEF[type], key = D.tpl[(Math.random() * D.tpl.length) | 0], c = D.horde ? hordeBody() : getRig(key);
-  const e = { type, D, key, c, x, z, vx: 0, vz: 0, face: Math.atan2(-x, -z), hp: D.hp, max: D.hp, r: D.r, sp: rnd(...D.sp), state: 'move', t: 0, cool: rnd(0.5, 1.5), alive: true, dead: 0, wob: rnd(0, 6), fly: D.fly || 0, flinch: 0, sx: 0, sz: 0, burst: 0, phase: 0 };
+  const e = { type, D, key, c, x, z, vx: 0, vz: 0, face: Math.atan2(-x, -z), hp: D.hp * (type === 'walker' || type === 'runner' ? DIFF.hp : 1), max: D.hp, r: D.r, sp: rnd(...D.sp) * (type === 'boss' ? 1 : DIFF.sp), state: 'move', t: 0, cool: rnd(0.5, 1.5), alive: true, dead: 0, wob: rnd(0, 6), fly: D.fly || 0, flinch: 0, sx: 0, sz: 0, burst: 0, phase: 0 };
   if (D.horde) c.hb = hordeBody(e).hb;  /* 0.12.0 the baked head track: headshots land on the head that is drawn */
   if (key === 'cop' && type === 'walker') e.sp *= 0.95;
-  c.root.position.set(x, e.fly, z); c.root.rotation.set(0, e.face, 0);
+  c.root.position.set(x, e.fly || FLOOR.y(x, z), z); c.root.rotation.set(0, e.face, 0);
   // 0.34.0 (Jacob: "Some zombies weren't animating while walking"): a reused rig still held its clamped death clip, so the walk
   // cross-faded in from it, and the setTime below rewound the mixer clock to before that fade began: the walk sat at weight 0
   // (the zombie slid along in its last pose) until the clock caught up again. Clear the rig first; no fade to rewind.
@@ -404,8 +407,8 @@ export function clearEnemies() { for (const e of EN) freeRig(e.key, e.c); EN.len
 /* 0.8.0 hit flash and jolt, applied every frame (the jolt tilts the model inside its root, so the mixer never fights it) */
 let G_HS = () => false; export const setHeadQuery = f => G_HS = f;
 /* 0.14.0 Easy and Normal: tell = how long a swipe is telegraphed, wind = how many wind up at once, grace = seconds in view before
-   the first swipe, hit = hit area, inv = safety after a hit, dmg = damage taken */
-export const DIFF = { tell: 1, wind: 2, grace: 0.7, hit: 1, inv: 1.2, dmg: 1 };
+   the first swipe, hit = hit area, inv = safety after a hit, dmg = damage taken. 0.27.0 hp = how tough walkers and runners are, sp = how fast they come, stag = how long a hit holds one up, more = extra bodies in a fight */
+export const DIFF = { tell: 1, wind: 2, grace: 0.7, hit: 1, inv: 1.2, dmg: 1, hp: 1, sp: 1, stag: 1, more: 0 };
 export const tellOf = e => e.D.tell * DIFF.tell;
 /* 0.14.0 hits land on the part they strike (Steel Badge's springs): the struck bone is kicked and springs back, on top of the clip.
    The clip's own pose is put back before the mixer runs, because the mixer only rewrites a bone when its clip value changes */
@@ -420,7 +423,7 @@ function stepKicks(c, dt) { holdGore(c); const K = c.kicks; if (!K || !K.length)
 /* which part a round struck: the bone nearest to the hit, seen along the shot */
 export function hitZone(e, x, y, z, dx, dz) { const H = hitBones(e.c); if (!H) return null; let best = null, bd = 1e9;
   for (const n in H) { H[n].getWorldPosition(_kv); const lat = (_kv.x - x) * -dz + (_kv.z - z) * dx, d = lat * lat + (_kv.y - y) ** 2; if (d < bd) { bd = d; best = n } } return best }
-export function hitReact(e, zone, dx, dz, power = 1) { const c = e.c, H = hitBones(c); if (!H || !zone || (c.kicks && c.kicks.length > 14)) return; const side = new THREE.Vector3().crossVectors(_kUp, _kv.set(dx, 0, dz)).normalize();
+export function hitReact(e, zone, dx, dz, power = 1) { if (e.cl && e.alive) return; const c = e.c, H = hitBones(c); if (!H || !zone || (c.kicks && c.kicks.length > 14)) return; const side = new THREE.Vector3().crossVectors(_kUp, _kv.set(dx, 0, dz)).normalize();
   if (zone === 'head') { kickBone(c, H.head, side, 18 * power); kickBone(c, H.chest, side, 5 * power) }
   else if (zone === 'chest') { kickBone(c, H.chest, side, 11 * power); kickBone(c, H.gut, _kUp, (Math.random() < 0.5 ? -1 : 1) * 7 * power) }
   else if (zone === 'gut') { kickBone(c, H.gut, side, -11 * power); kickBone(c, H.head, side, -6 * power) }
@@ -428,54 +431,71 @@ export function hitReact(e, zone, dx, dz, power = 1) { const c = e.c, H = hitBon
   else { kickBone(c, H[zone], side, 15 * power); kickBone(c, H.gut, side, -5 * power); e.flinch = Math.max(e.flinch, 0.35) } }
 /* a round on a body that is still falling jolts it again: a shove along the ground only, never up */
 export function joltBody(e, zone, dx, dz) { e.jug = (e.jug || 0) + 1; e.kx = (e.kx || 0) + dx * 1.1; e.kz = (e.kz || 0) + dz * 1.1; hitReact(e, zone, dx, dz, 0.9); hitStop(0.012) }
-function bodyHit(e, dt) { const c = e.c; if (!c || !c.m) return; unkick(c);
+/* 0.27.0 feet on stairs: the body walks a smooth ramp, so its feet went through the treads. Each foot that would be under its step is lifted onto it and the knee bends to suit (undone before the clip plays on) */
+const FT = [['LeftUpLeg', 'LeftLeg', 'LeftFoot'], ['RightUpLeg', 'RightLeg', 'RightFoot']], _f = [0, 0, 0, 0, 0, 0].map(() => new THREE.Vector3()), _fq = new THREE.Quaternion(), _fr = new THREE.Quaternion(), _ff = new THREE.Quaternion();
+function turnBone(b, r) { b.parent.getWorldQuaternion(_fq); b.quaternion.premultiply(_fq).premultiply(r).premultiply(_fq.invert()); b.updateMatrixWorld(true) }
+function unfoot(c) { if (c.fbase) { for (const [b, q] of c.fbase) b.quaternion.copy(q); c.fbase.length = 0 } }
+export function stairFeet(c, tread) { if (!c.m || !c.mx) return; if (c.ft === undefined) { c.ft = FT.map(L => L.map(n => bone(c, new RegExp('(^|rig|:)' + n + '$')))); if (c.ft.some(L => L.some(b => !b))) c.ft = null } if (!c.ft) return; const [H, K, A, G, U, V] = _f; c.fbase ||= []; c.root.updateMatrixWorld(true);
+  for (const L of c.ft) { L[0].getWorldPosition(H); L[1].getWorldPosition(K); L[2].getWorldPosition(A); const up = tread(A.x, A.z) + 0.1 - A.y; if (up <= 0.004) continue; for (const b of L) c.fbase.push([b, b.quaternion.clone()]); L[2].getWorldQuaternion(_ff);
+    G.copy(A); G.y += Math.min(up, 0.45); const a = H.distanceTo(K), b = K.distanceTo(A), d = clamp(H.distanceTo(G), Math.abs(a - b) + 0.02, a + b - 0.005); U.copy(A).sub(K); V.copy(H).sub(K); const cur = U.angleTo(V), want = Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1)); U.cross(V); if (U.lengthSq() < 1e-6) U.set(-1, 0, 0).applyQuaternion(c.root.quaternion); turnBone(L[1], _fr.setFromAxisAngle(U.normalize(), cur - want));
+    L[2].getWorldPosition(A); turnBone(L[0], _fr.setFromUnitVectors(U.copy(A).sub(H).normalize(), V.copy(G).sub(H).normalize())); L[2].parent.getWorldQuaternion(_fq); L[2].quaternion.copy(_fq.invert()).multiply(_ff); L[2].updateMatrixWorld(true) } }
+function bodyHit(e, dt) { const c = e.c; if (!c || !c.m) return; unfoot(c); unkick(c);
   if (e.jolt) { e.jolt *= Math.exp(-dt * 9); if (e.jolt < 0.004) e.jolt = 0; c.m.rotation.x = -e.jolt * 0.32 * (e.alive ? 1 : 0.5) } }
 /* 0.16.0 what a round does to the body it hits, after the House of the Dead 2 Remake: a hole where it went in, blood thrown across the screen, and
    a reaction that fits the part. Arms come off and spin it round; a lost leg drops it, and it crawls at you. Returns the share of the round's damage */
 const SIDE = z => z.endsWith('L') ? 'L' : 'R', _wp3 = new THREE.Vector3();
-export function strike(e, zn, x, y, z, dx, dz, w) { e.zn = zn; const c = e.c, big = w === 'hmg' || w === 'shotgun', H = hitBones(c), b = H && zn && H[zn];
+export function strike(e, zn, x, y, z, dx, dz, w) { e.zn = zn; e.lw = w; const c = e.c, big = w === 'hmg' || w === 'shotgun', H = hitBones(c), b = H && zn && H[zn];
   if (!c.gore) { burst(x, y, z, dx, dz, e.type === 'boss' ? 0.8 : 0.6); return 1 }
   if (!b) return 1; b.getWorldPosition(_wp3); let ox = x - _wp3.x, oy = y - _wp3.y, oz = z - _wp3.z; const al = ox * dx + oz * dz; ox -= al * dx; oz -= al * dz; const l = Math.hypot(ox, oy, oz), m = zn === 'chest' || zn === 'gut' ? 0.15 : 0.05, q = l > m ? m / l : 1;
   const px = _wp3.x + ox * q - dx * 0.11, py = _wp3.y + oy * q, pz = _wp3.z + oz * q - dz * 0.11; if (!(CLOCK.t < e.buT)) { e.buT = CLOCK.t + 0.05; burst(px, py, pz, dx, dz, zn === 'head' ? 0.9 : big ? 1.1 : 0.8); chunks(px, py, pz, dx, dz, big ? 5 : 3, 0.7) }
   if (zn === 'head') return 1;
-  if (zn === 'chest' || zn === 'gut') { wound(c, b, px, py, pz, w === 'hmg' ? 0.13 : w === 'shotgun' ? 0.05 : w === 'mini' ? 0.05 : 0.062); return 1 }
-  wound(c, b, px, py, pz, 0.045); const arm = /arm|fore/.test(zn), p = (arm ? 'arm' : 'leg') + SIDE(zn), n = (e.lh ||= {})[p] = (e.lh[p] || 0) + (big ? 2 : 1);
-  if (n >= 2 || Math.random() < 0.6) { if (cutPart(c, c.t.key, p, dx, dz, big ? 1.3 : 1) && !arm && !e.crawl) { fallCrawl(e); e.vx += dx * 7; e.vz += dz * 7 } } return arm ? 0.6 : 0.5 }
+  if (zn === 'chest' || zn === 'gut') { if ((e.tw = (e.tw || 0) + 1) > 2 && w !== 'hmg' || e.tw > 1 && w === 'hmg') return 1;  /* 0.21.0 a third hole met the others and left the shoulders floating over the legs */ wound(c, b, px, py, pz, w === 'hmg' ? 0.1 : w === 'shotgun' ? 0.05 : w === 'mini' ? 0.05 : 0.062); return 1 }
+  if (e.cl) { wound(c, b, px, py, pz, 0.05); return 0.8 }  /* 0.22.0 in the middle of a jump nothing comes off and nothing jerks: it lands first, or it dies and drops */
+  wound(c, b, px, py, pz, 0.045); const arm = /arm|fore/.test(zn); if (big && CLOCK.t < e.lt) return arm ? 0.6 : 0.5; e.lt = CLOCK.t + 0.05;  /* 0.27.0 nine pellets are one shot, not nine */ const p = (arm ? 'arm' : 'leg') + SIDE(zn), n = (e.lh ||= {})[p] = (e.lh[p] || 0) + (big ? 2 : 1);
+  /* 0.27.0 (Jacob: "all zombies are blowing apart"): the first round took a limb off three times in five. Now it takes three to the same limb, or a heavy gun and some luck */
+  if (n >= 3 || Math.random() < (big ? 0.3 : 0.08)) { if (cutPart(c, c.t.key, p, dx, dz, big ? 1.3 : 1) && !arm && !e.crawl) { fallCrawl(e); e.vx += dx * 7; e.vz += dz * 7 } } return arm ? 0.6 : 0.5 }
 function fallCrawl(e) { e.crawl = true; e.state = 'move'; e.t = 0; e.hold = e.flinch = 0.75; e.cool = Math.max(e.cool, 1.4); e.sp = Math.min(e.sp, 1.5); play(e.c, 'crawl', { fade: 0.32, ts: 1.4 }); snd('zdie', { vol: 0.4, x: e.x, z: e.z, gap: 0.1, max: 3, rate: 1.15 }) }
 /* a living body that was hit: the clip for that part, thrown back a step, and no attack until it recovers */
 const REACT = { chest: ['stagF', 'hit2', 'stagF'], gut: ['gut', 'gut', 'hit1'], leg: ['hit1', 'stumble'] };
-export function react(e, dx, dz, w) { const c = e.c, zn = e.zn; if (!e.alive || !c.gore || !zn || e.state === 'rise') return; if (e.crawl) { e.vx += dx * 1.5; e.vz += dz * 1.5; e.hold = Math.max(e.hold || 0, 0.22); return }
+export function react(e, dx, dz, w) { const c = e.c, zn = e.zn; if (e.cl) return; if (!e.alive || !c.gore || !zn || e.state === 'rise') return; if (e.crawl) { e.vx += dx * 1.5; e.vz += dz * 1.5; e.hold = Math.max(e.hold || 0, 0.22); return }
   if (w === 'mini' && e.hold > 0.2) return;
   const L = /arm|fore/.test(zn) ? ['stag' + SIDE(zn)] : REACT[/leg|thigh/.test(zn) ? 'leg' : zn] || REACT.chest; let k = L[Math.random() * L.length | 0]; if (k === e.lr && zn === 'chest') k = Math.random() < 0.5 ? 'stagL' : 'stagR'; e.lr = k; if (!c.acts[k]) return;
-  play(c, k, { once: true, fade: 0.05, ts: k === 'stumble' ? 2.2 : 1.7 }); const d = w === 'shotgun' || w === 'hmg' ? 0.85 : 0.68; e.hold = e.flinch = d; e.vx = dx * 2.6; e.vz = dz * 2.6; if (e.state !== 'move') e.state = 'move'; e.cool = Math.max(e.cool, 0.9) }
+  play(c, k, { once: true, fade: 0.05, ts: k === 'stumble' ? 2.2 : 1.7 }); const d = w === 'shotgun' || w === 'hmg' ? 0.85 : 0.68 * DIFF.stag; e.hold = e.flinch = d; e.vx = dx * 2.6; e.vz = dz * 2.6; if (e.state !== 'move') e.state = 'move'; e.cool = Math.max(e.cool, 0.9 * DIFF.stag) }
 export function damage(e, dmg, dx, dz, kb = 1, blast = false) {
-  if (!e.alive) return; e.hp -= dmg; const y = e.fly ? e.fly : e.type === 'boss' ? 2 : 1.1;
+  if (!e.alive) return;
+  /* 0.23.0 (Jacob: "the boss died in 2 seconds"): every part of his fight gets played. Nothing takes him past the next change of phase until he has roared, and he shrugs off most of what lands while he roars */
+  if (e.type === 'boss') { if (e.state === 'roar') dmg *= 0.15; const stop = e.phase < 2 ? e.max * (0.66 - e.phase * 0.33) - 1 : 0; if (e.hp - dmg < stop && e.phase < 2) dmg = Math.max(0, e.hp - stop) } e.hp -= dmg; const y = e.fly ? e.fly : e.type === 'boss' ? 2 : 1.1;
   if (blast) hitFX(e.x, y, e.z, dx, dz, e.D.alien, true); else if (Math.random() < 0.35) (e.D.alien ? FX.ichor : FX.blood).add(e.x + dx * rnd(0.6, 1.6), e.z + dz * rnd(0.6, 1.6), rnd(0.6, 1.1));  /* 0.14.0 a round's own spark is thrown where it lands (game.js scan) */
   /* 0.8.0 every hit reads: a jolt back through the whole body (Dead Man's Hand flinch), plus a short stagger */
   if (e.type !== 'boss') { e.jolt = Math.min(0.9, (e.jolt || 0) + (G_HS() ? 0.55 : 0.35) * Math.min(1.5, kb)); e.flinch = Math.max(e.flinch, 0.12) }
   if (e.type !== 'boss') { e.vx += dx * 1.6 * kb; e.vz += dz * 1.6 * kb; if (Math.random() < (kb > 1 ? 0.6 : 0.3) && e.state === 'move' && !e.c.gore) { e.flinch = 0.18; if (e.c.acts.hit) play(e.c, 'hit', { once: true, ts: 2.2, fade: 0.05 }) } }
   if (e.state === 'wind' && e.D.mark) { e.state = 'move'; e.cool = Math.max(e.cool, 0.9) }  /* 0.15.0 a hit breaks the attack */
   if (e.state === 'wind' && e.type === 'trooper' && Math.random() < 0.5) { e.state = 'move'; e.cool = 0.8 }  // a hit breaks the aim
-  impact(e.type === 'drone' || e.type === 'boss' ? 'metal' : e.D.alien ? 'alien' : 'flesh', e.x, e.z);
+  impact(e.type === 'drone' ? 'metal' : e.type !== 'boss' && G_HS() ? 'head' : 'flesh', e.x, e.z);
   if (e.hp <= 0) kill(e, dx, dz, blast);
 }
 function kill(e, dx, dz, blast) {
   e.alive = false; e.dead = 0; P.kills++; hitStop(blast ? 0.06 : e.D.horde ? 0.015 : 0.06);  /* 0.8.0 Dead Man's Hand kill stop */ HOOK.onKill(e, blast);  // 0.29.0: a horde kill barely stops the clock (a minigun into 200 would be slow motion)
-  const c = e.c; e.kx = dx * (blast ? 7 : 4); e.kz = dz * (blast ? 7 : 4); e.ky = blast ? rnd(4, 7) : 0; e.spin = blast ? rnd(-8, 8) : 0;
+  const c = e.c; e.kx = dx * (blast ? 7 : 4); e.kz = dz * (blast ? 7 : 4); if (e.fwd) { e.kx *= 0.3; e.kz = Math.abs(e.kz) * 0.3 }
+  /* 0.27.0 a body comes in two only for a heavy gun up close, a bit less than half the time (any second body shot used to do it) */
+  { const heavy = e.lw === 'hmg' || e.lw === 'shotgun', body = e.zn === 'chest' || e.zn === 'gut'; e.blow = blast ? Math.random() < 0.28 : heavy && body && Math.random() < (Math.hypot(e.x - P.x, e.z - P.z) < 5 ? 0.45 : 0.12) } e.ky = blast ? rnd(4, 7) : 0; e.spin = blast ? rnd(-8, 8) : 0;
   { const v = { walker: 'zdie', horde: 'zdie', runner: 'rshriek', trooper: 'adie1', boss: 'roar' }[e.type]; if (v) snd(v, { vol: e.type === 'boss' ? 1 : 0.55, x: e.x, z: e.z, gap: 0.08, max: 3, rate: e.type === 'runner' ? 0.8 : 1 }) }
   /* 0.16.0 a horde zombie whose head is about to burst swaps to a full body for it, while some are spare */
-  if (c.horde && !blast && e.zn === 'head' && HFULL[e.key] && (POOL[HFULL[e.key]] || []).length > 4) promote(e);
+  if (c.horde && !blast && (e.zn === 'head' || e.blow) && HFULL[e.key] && (POOL[HFULL[e.key]] || []).length > 4) promote(e);
   if (e.c.gore) return void gutKill(e, dx, dz, blast);
   if (blast && e.type !== 'boss') chunks(e.x, 1, e.z, dx, dz, TOUCH ? 5 : 12, 1.4), burst(e.x, 1.1, e.z, dx, dz, 1.3);
   dropLoot(e, dx, dz) }
 const DIE = { head: ['dieHead', 'dieB', 'dieF', 'dieHead'], chest: ['dieB', 'dieHead', 'dieF2'], gut: ['dieF', 'dieF2'], armL: ['dieL'], armR: ['dieR'], leg: ['dieF'] };
-function gutKill(e, dx, dz, blast) { const c = e.c, k = c.t.key, zn = blast ? null : e.zn || 'chest', arm = zn && /arm|fore/.test(zn);
-  if (blast) { for (const p of ['head', 'armL', 'armR', 'legL', 'legR']) if (Math.random() < (p === 'head' ? 0.35 : 0.5)) cutPart(c, k, p, dx, dz, 1.6); burst(e.x, 1.1, e.z, dx, dz, 1.5) }
+/* 0.22.0 (Jacob: "when the torso blows out, the rest of the body has to go limp, not have a lingering animation"): the death clips open with a stagger. Limp skips it: straight to where the knees go */
+const SLUMP = { dieHead: 0.42, dieB: 0.46, dieF: 0.5, dieF2: 0.5, dieL: 0.3, dieR: 0.42 };
+function gutKill(e, dx, dz, blast) { const c = e.c, k = c.t.key, zn = blast ? null : e.zn || 'chest', arm = zn && /arm|fore/.test(zn), body = zn === 'chest' || zn === 'gut', big = e.lw === 'hmg' || e.lw === 'shotgun';
+  const top = e.blow && !e.crawl && cutTop(c, k, dx, dz, blast ? 1.5 : big ? 1.25 : 1), limp = top || body || blast; if (top) { e.kx *= 0.35; e.kz *= 0.35 }
+  if (top) ; else if (blast) { for (const p of ['head', 'armL', 'armR', 'legL', 'legR']) if (Math.random() < 0.25) cutPart(c, k, p, dx, dz, 1.6); burst(e.x, 1.1, e.z, dx, dz, 1.5) }
   else if (zn === 'head') cutPart(c, k, 'head', dx, dz, 1.1, Math.random() < 0.4);
-  else { const H = hitBones(c), b = H && H[arm || /leg|thigh/.test(zn) ? 'chest' : zn]; if (b) { b.getWorldPosition(_wp3); wound(c, b, _wp3.x - dx * 0.1, _wp3.y, _wp3.z - dz * 0.1, 0.1); burst(_wp3.x, _wp3.y, _wp3.z, dx, dz, 1.15); chunks(_wp3.x, _wp3.y, _wp3.z, dx, dz, 8) } snd('gore', { vol: 0.5, x: e.x, z: e.z, gap: 0.05, max: 3 }) }
+  else { const H = hitBones(c), b = H && H[arm || /leg|thigh/.test(zn) ? 'chest' : zn]; if (b) { b.getWorldPosition(_wp3); if (!(e.tw > 1)) wound(c, b, _wp3.x - dx * 0.13, _wp3.y, _wp3.z - dz * 0.13, 0.09); burst(_wp3.x, _wp3.y, _wp3.z, dx, dz, 1.15); chunks(_wp3.x, _wp3.y, _wp3.z, dx, dz, 8) } snd('gore', { vol: 0.5, x: e.x, z: e.z, gap: 0.05, max: 3 }) }
   /* sometimes the body has not heard the news: headless, it staggers on for a moment before it drops */
-  const d = Math.hypot(e.x - P.x, e.z - P.z), walk = zn === 'head' && !e.crawl && d > 2.6 && Math.random() < 0.28 && c.acts.stumble;
-  const L = DIE[arm ? 'arm' + SIDE(zn) : !zn ? 'chest' : /leg|thigh/.test(zn) ? 'leg' : zn], die = L[Math.random() * L.length | 0], fall = () => { if (e.crawl) { if (c.cur) c.cur.setEffectiveTimeScale(0) } else play(c, c.acts[die] ? die : 'die', { once: true, fade: 0.07, ts: die === 'dieHead' ? 2.1 : 2.3 }) };
+  const d = Math.hypot(e.x - P.x, e.z - P.z), walk = zn === 'head' && !e.crawl && !e.fwd && !e.st && d > 2.6 && Math.random() < 0.28 && c.acts.stumble;
+  const L = e.fwd ? ['dieF', 'dieF2'] : top ? ['dieHead', 'dieF2', 'dieHead'] : DIE[arm ? 'arm' + SIDE(zn) : !zn ? 'chest' : /leg|thigh/.test(zn) ? 'leg' : zn], die = L[Math.random() * L.length | 0], fall = () => { if (e.crawl) { if (c.cur) c.cur.setEffectiveTimeScale(0) } else { play(c, c.acts[die] ? die : 'die', { once: true, fade: limp ? 0.1 : 0.07, ts: limp ? 2.5 : die === 'dieHead' ? 2.1 : 2.3 }); if (limp && SLUMP[die] && c.cur) c.cur.time = c.cur.getClip().duration * SLUMP[die] } };
   if (walk) { e.dead = -0.95; e.kx = -dx * 1.1; e.kz = -dz * 1.1; play(c, 'stumble', { fade: 0.08, ts: 1.7 }); later(0.95, () => { if (EN.includes(e)) { e.kx = dx * 1.5; e.kz = dz * 1.5; fall() } }) } else fall();
   later(walk ? 1.9 : 1, () => { if (EN.includes(e)) FX.pool.add(c.root.position.x + dx * 0.4, c.root.position.z + dz * 0.4, rnd(0.9, 1.5)) }); dropLoot(e, dx, dz, true) }
 function dropLoot(e, dx, dz, posed = false) { const c = e.c;
@@ -494,10 +514,10 @@ function dropLoot(e, dx, dz, posed = false) { const c = e.c;
   DROPCD.t = 14;
 }
 // keep a falling or lying body on the street: the lowest joint rests 6 cm up (0.17.0; some death clips end in mid-air)
-const _gb = new THREE.Vector3();
+const _gb = new THREE.Vector3(), _gu = new THREE.Vector3();
 export function groundBody(c, dt) { if (!c.bones) { c.bones = []; c.m.traverse(o => { if (o.isBone) c.bones.push(o) }) }
-  c.root.updateMatrixWorld(true); let lo = 1e9; for (const b of c.bones) { b.getWorldPosition(_gb); if (_gb.y < lo) lo = _gb.y }
-  if (lo < 1e8) c.m.position.y -= (lo - c.root.position.y - 0.06) * Math.min(1, dt * 14) }
+  c.root.updateMatrixWorld(true); let lo = 1e9; const R = c.root.position, U = _gu.set(0, 1, 0); if (c.root.rotation.x || c.root.rotation.z) U.applyQuaternion(c.root.quaternion); for (const b of c.bones) { const h = b.getWorldPosition(_gb).sub(R).dot(U); if (h < lo) lo = h }
+  if (lo < 1e8) c.m.position.y -= (lo - 0.06) * Math.min(1, dt * 14) }
 // ---------- enemy shots: fast visible bolts you can dodge ----------
 const BOLTS = [];
 function bolt(x, y, z, tx, tz, sp, dmg, col = [0.36, 1, 0.62]) { const dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz) || 1; BOLTS.push({ x, y, z, vx: dx / d * sp, vz: dz / d * sp, life: 1.2, dmg, col });
@@ -541,7 +561,7 @@ function promoteNear() {
   for (let i = 0; i < Math.min(PROMO_N, _near.length) && n < PROMO_N; i++) if (!_near[i].promo) { promote(_near[i]); n++ }
 }
 function promote(e) { const k = HFULL[e.key], c = getRig(k);
-  c.root.position.set(e.x, 0, e.z); c.root.rotation.set(0, e.face, 0);
+  c.root.position.set(e.x, FLOOR.y(e.x, e.z), e.z); c.root.rotation.set(0, e.face, 0);
   if (c.mx) { c.mx.stopAllAction(); c.cur = null; if (e.state === 'wind' && c.acts.attack) play(c, 'attack', { once: true, ts: 1.6, fade: 0 }); else { play(c, 'run', { fade: 0 }) || play(c, 'walk', { fade: 0 }); c.mx.setTime(rnd(0, 1)) } }
   e.c = c; e.key = k; e.promo = true; e.ha = null }
 function demote(e) { freeRig(e.key, e.c); e.key = HBACK[e.key]; e.c = hordeBody(e);
@@ -554,43 +574,94 @@ export function stepEnemies(dt, sdt) {
   let animN = 0;
   promoteNear();
   for (let i = EN.length - 1; i >= 0; i--) { const e = EN[i], c = e.c; bodyHit(e, sdt);
-    if (!e.alive) { e.dead += dt; if (e.ky || e.kx) { c.root.position.x += e.kx * dt; c.root.position.z += e.kz * dt; e.kx *= Math.exp(-dt * 4); e.kz *= Math.exp(-dt * 4);
-        if (e.ky) { e.ky -= 20 * dt; c.root.position.y = Math.max(e.fly ? 0 : 0, c.root.position.y + e.ky * dt); c.root.rotation.x += e.spin * dt * 0.3; if (c.root.position.y <= 0 && e.ky < 0) { e.ky = 0; e.spin = 0; c.root.rotation.x = 0 } } }
+    if (!e.alive) { e.dead += dt; if (e.cl) { const q = e.cl; if (!q.f) { const near = q.s0 < q.split; q.f = { x: e.x, y: c.root.position.y, z: e.z, t: 0, g: near ? q.ny : null, p: c.m.rotation.x }; const s = near ? Math.min(q.ns, q.s0) : Math.max(q.fs, q.s0); q.tx = q.ax + q.ux * s; q.tz = q.az + q.uz * s; e.kx = e.kz = 0 }
+        /* shot on the way over: it drops off the side it was on, far enough out that no part of it lies through the boards */
+        q.f.t += dt; const g0 = q.f.g ?? FLOOR.y(q.tx, q.tz), k = Math.min(1, q.f.t / Math.max(0.3, Math.sqrt(Math.max(0, q.f.y - g0) / 7))); e.x = q.f.x + (q.tx - q.f.x) * k; e.z = q.f.z + (q.tz - q.f.z) * k; c.root.position.set(e.x, g0 + (q.f.y - g0) * (1 - k * k), e.z); c.m.rotation.x = q.f.p * (1 - k); if (k >= 1) e.cl = null }
+      else if (e.ky || e.kx) { c.root.position.x += e.kx * dt; c.root.position.z += e.kz * dt; e.kx *= Math.exp(-dt * 4); e.kz *= Math.exp(-dt * 4);
+        if (e.ky) { e.ky -= 20 * dt; const g0 = FLOOR.y(c.root.position.x, c.root.position.z); c.root.position.y = Math.max(g0, c.root.position.y + e.ky * dt); c.root.rotation.x += e.spin * dt * 0.3; if (c.root.position.y <= g0 && e.ky < 0) { e.ky = 0; e.spin = 0; c.root.rotation.x = 0 } } }
       if (e.fly && c.root.position.y > 0) c.root.position.y = Math.max(0, c.root.position.y - dt * 6);
-      /* 0.14.0 a body lies 3 s, then blinks out over 1.1 s, slowly at first (Jacob's rule from the other shooters); the instanced horde still sinks */
-      if (e.D.horde) { if (e.dead > 2.4) c.root.position.y -= dt * 0.9 } else if (e.dead > 3 && e.dead < 4.1) { const k = e.dead - 3; c.root.visible = Math.floor(k * (6 + k * 10)) % 2 === 0 }
+      /* 0.22.0 (Jacob: "can dead bodies melt into the ground instead of blinking?"): it lies for 3 s, then its flesh runs, it flattens into a spreading pool and is gone */
+      if (e.dead > 3) { const k = clamp((e.dead - 3) / 2.1, 0, 1), m = k * k * (3 - 2 * k); if (!e.melt) { e.melt = 1; FX.pool.add(c.root.position.x, c.root.position.z, rnd(1.5, 1.9)) } if (c.gore) c.gore.u.uMe.value = k; c.root.scale.set(1 + 0.16 * m, 1 - 0.93 * m, 1 + 0.16 * m) }
+      if (e.dead < 1.8 && !e.cl && !e.fly && e.type !== 'boss') clearWall(c.root.position);
       if (c.mx && e.dead < 2.5) { c.mx.update(sdt); if (!e.fly && !e.ky) groundBody(c, sdt); stepKicks(c, sdt) }
-      if (e.dead > (e.D.horde ? 3.6 : 4.1)) { freeRig(e.key, c); EN.splice(i, 1) } continue }
+      if (e.dead > 5.1) { freeRig(e.key, c); EN.splice(i, 1) } continue }
     const D = e.D, dx = P.x - e.x, dz = P.z - e.z, dist = Math.hypot(dx, dz) || 0.01, ux = dx / dist, uz = dz / dist;
     e.t += sdt; e.cool -= sdt; e.flinch -= sdt;
     /* Dead Aim 0.4.2: a body in the street getting up (its death clip played backwards); it can be shot, but does not move or swipe */
-    if (e.state === 'rise') { if (c.mx) c.mx.update(sdt); stepKicks(c, sdt); c.root.position.set(e.x, 0, e.z); c.root.rotation.y = e.face;
+    if (e.state === 'rise') { if (c.mx) c.mx.update(sdt); stepKicks(c, sdt); c.root.position.set(e.x, FLOOR.y(e.x, e.z), e.z); c.root.rotation.y = e.face;
       if ((e.rise -= sdt) <= 0) { e.state = 'move'; e.cool = 0.7; if (c.mx) play(c, 'walk', { fade: 0.3 }) } continue }
     // voices (0.17.0): each type has its own, spaced out and capped so a horde murmurs instead of droning; the boss stomps
     e.vox = (e.vox ?? Math.random() * 6) - sdt;
     if (e.vox <= 0 && dist < 26) { e.vox = 4 + Math.random() * 6; const v = { walker: 'zmoan', horde: Math.random() < 0.3 ? 'rshriek' : 'zmoan', runner: 'rshriek', trooper: 'agrowl', drone: 'dalert' }[e.type]; if (v) snd(v, { vol: 0.42, x: e.x, z: e.z, gap: 0.5, max: 2, rate: e.key === 'cop' ? 0.9 : 1 }) }
     if (e.type === 'boss' && Math.hypot(e.vx, e.vz) + (e.state === 'move' || e.state === 'charge' ? 1 : 0) > 0.5) { e.step = (e.step ?? 0) - sdt; if (e.step <= 0) { e.step = e.state === 'charge' ? 0.36 : 0.62; snd('bstep', { vol: 0.8, x: e.x, z: e.z, gap: 0.2 }) } }
-    let mvx = 0, mvz = 0, sp = e.sp;
+    if (e.cl && stepOver(e, sdt)) { if (c.mx) c.mx.update(sdt); stepKicks(c, sdt); continue }
+    let mvx = 0, mvz = 0, sp = e.sp; const RB = LV.cur === 'subway' ? onStair(e) : null;
     const brain = BRAIN[e.type]; const r = brain(e, sdt, dist, ux, uz); if (r) { mvx = r[0]; mvz = r[1]; sp = r[2] ?? sp }
+    /* 0.20.0 the further out it is, the faster it comes: a pack closes in from the dark, then slows to a shamble near you */
+    if (e.state === 'move' && !e.crawl && dist > 6) sp *= Math.min(e.D.horde ? 1.5 : e.type === 'runner' ? 1.3 : 2.2, 1 + (dist - 6) * 0.2);  /* 0.27.0 from 6 m out, was 9: they are on you sooner */ if (e.hidK && e.state === 'move' && !e.crawl) sp = Math.max(sp, 4.2);  /* still behind the corner: it hurries, so the way in never stands empty */
+    if (RB) { mvx = RB[0]; mvz = RB[1]; if (!e.crawl) { sp = Math.max(sp, 3.6); if (c.mx && !(e.hold > 0) && e.state === 'move') play(c, 'run', { fade: 0.2 }) } }  /* 0.21.0 on the stairs there is one way to go: straight down, at a run */
     if (e.flinch > 0) sp *= 0.25; if ((e.hold = (e.hold || 0) - sdt) > 0) { mvx = mvz = 0 }  /* 0.16.0 a body that is reeling goes where the round sent it */
     // steer: blend toward the wanted velocity, plus separation
     let sx = 0, sz = 0; if (!e.fly) { const k0 = ((e.x + 50) / 2 | 0) * 100 + ((e.z + 50) / 2 | 0);
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const L = H.get(k0 + a * 100 + b); if (!L) continue; for (const o of L) { if (o === e) continue; const ox = e.x - o.x, oz = e.z - o.z, d = ox * ox + oz * oz, R = e.r + o.r + 0.1; if (d < R * R && d > 1e-4) { const dd = Math.sqrt(d); sx += ox / dd * (R - dd); sz += oz / dd * (R - dd) } } } }
     const k = 1 - Math.exp(-sdt * 8); e.vx += (mvx * sp - e.vx) * k; e.vz += (mvz * sp - e.vz) * k;
-    e.x += (e.vx + sx * 6) * sdt; e.z += (e.vz + sz * 6) * sdt; if (!e.fly) collide(e, e.r);
+    if (RB) { if (RB[0]) { sz = 0; e.vz = 0 } else { sx = 0; e.vx = 0 } }
+    e.x += (e.vx + sx * 6) * sdt; e.z += (e.vz + sz * 6) * sdt; if (!e.fly) collide(e, e.D.horde ? e.r : e.r + 0.08, e.type === 'boss' ? 1.2 : 0);
     /* 0.12.1 (Jacob, Review 1: "clipped and no good"): the crowd and the lunges pushed zombies into the camera, where the near plane
        slices their heads open. Nothing on foot comes closer than 1.2 m; every reach is 1.55 m or more, so swipes still land */
-    if (!e.fly && e.type !== 'boss') { const qx = e.x - P.x, qz = e.z - P.z, qd = Math.hypot(qx, qz); if (qd < 1.2 && qd > 1e-3) { e.x = P.x + qx / qd * 1.2; e.z = P.z + qz / qd * 1.2; const vr = (e.vx * qx + e.vz * qz) / qd; if (vr < 0) { e.vx -= vr * qx / qd; e.vz -= vr * qz / qd } } }
+    if (!e.fly) { const near = e.type === 'boss' ? 3.4 : 1.2, qx = e.x - P.x, qz = e.z - P.z, qd = Math.hypot(qx, qz); /* 0.20.1 the Marauder too: its charge used to run right through you */ if (qd < near && qd > 1e-3) { e.x = P.x + qx / qd * near; e.z = P.z + qz / qd * near; const vr = (e.vx * qx + e.vz * qz) / qd; if (vr < 0) { e.vx -= vr * qx / qd; e.vz -= vr * qz / qd } } }
+    if (!e.D.horde && !e.crawl && !e.fly && !RB && e.state === 'move' && !(e.hold > 0) && e.type !== 'boss') tryOver(e);
     const fx = e.state === 'move' && Math.hypot(e.vx, e.vz) > 0.5 && dist > 6 ? Math.atan2(e.vx, e.vz) : Math.atan2(ux, uz);
     e.face += clamp(angDiff(e.face, fx), -9 * sdt, 9 * sdt);
-    c.root.position.set(e.x, e.fly ? e.fly + Math.sin(e.t * 2 + e.wob) * 0.25 : 0, e.z); c.root.rotation.y = e.face;
+    c.root.position.set(e.x, e.fly ? e.fly + Math.sin(e.t * 2 + e.wob) * 0.25 : FLOOR.y(e.x, e.z), e.z); c.root.rotation.y = e.face;
     // every on-screen enemy animates every frame; only off-screen ones update at half rate
     if (c.mx && c.cur && e.alive && e.state !== 'wind') { const cn = c.cur.getClip().name, a = c.cur; if (/^(Walk|Run|walk|run|Prowl)$/.test(cn) || cn === 'Run Fast') { const cs = a.getClip().userData && a.getClip().userData.speed; if (cs > 0.2) a.setEffectiveTimeScale(clamp(Math.hypot(e.vx, e.vz) / cs, 0.4, 2.4)) } }
     if (c.mx) { _sph.center.set(e.x, 1, e.z); const off = !FRU.intersectsSphere(_sph); if (!off || ((animN++ + (CLOCK.f | 0)) & 1)) c.mx.update(off ? sdt * 2 : sdt); stepKicks(c, sdt) }
   }
 }
+/* ---- 0.22.0 over, through and up things. One way of moving for all of it: a short list of keys along a line (how far, how high, how far it leans, which clip), run as one smooth curve, so no
+   step of it starts or stops with a jerk (Jacob: "I like the jump, but it was interrupted"). s: metres along the line, 0 at the thing it crosses; p: lean, nose down is plus; fall: this stretch is a drop.
+   vault: over a fence, a dumpster, a turnstile. thru: crawls in through a window ("they need to crawl through, not walk over"). ledge: hauls itself up off the tracks ("make them crawl up from the
+   platform instead"). roof: over the top of the train and down its side ("some could be crawling over the top of the train") */
+const PATH = {
+  vault(h, H, s, q) { const u = (0.42 + h * 0.2) * q, d = Math.sqrt(Math.max(0.2, h - 0.42) / 7) + 0.05, a = H + 0.42; return { up: u, end: u + d + 0.42 * q, ns: -H - 1.15, fs: H + 1.15, split: 0, k: [
+    { t: 0, s, y: 0, p: 0, c: 'climb', ts: 0.6 / u, f: 0.14 }, { t: u * 0.3, s: -a, y: 0.06 * h, p: 0 }, { t: u * 0.66, s: -a * 0.8, y: h * 0.5, p: 0.12, c: 'land', ts: 0.03, f: u * 0.32 }, { t: u, s: H * 0.2, y: Math.max(0.1, h - 0.4), p: 0.1 },
+    { t: u + d, s: H + 0.72, y: 0, p: 0, fall: 1, c: 'land', ts: 1.7, keep: 1 }, { t: u + d + 0.42 * q, s: H + 0.8, y: 0, p: 0 }] } },
+  thru(h, H, s, q) { return { end: 2.2 * q, ns: -1.25, fs: 1.1, split: 0, k: [
+    { t: 0, s, y: 0, p: 0, c: 'crawl', ts: 1.8, f: 0.4 }, { t: 0.38 * q, s: -0.8, y: h * 0.5, p: -0.95 }, { t: 0.8 * q, s: -0.42, y: h * 0.93, p: -0.22 }, { t: 1.25 * q, s: 0.08, y: h + 0.02, p: 0.04 }, { t: 1.55 * q, s: 0.45, y: h * 0.86, p: 0.42, c: 'land', ts: 0.03, f: 0.28 },
+    { t: 1.82 * q, s: 0.72, y: 0, p: 0, fall: 1, c: 'land', ts: 1.6, keep: 1 }, { t: 2.2 * q, s: 0.8, y: 0, p: 0 }] } },
+  ledge() { return { end: 3.1, ns: -0.75, fs: 0.9, split: 0.1, ny: -1.3, k: [
+    { t: 0, s: -0.72, y: -1.3, p: -0.7, c: 'crawl', ts: 1.7, f: 0 }, { t: 0.5, s: -0.56, y: -1.18, p: -1.2 }, { t: 1.1, s: -0.34, y: -0.78, p: -1.12 }, { t: 1.6, s: 0.08, y: -0.2, p: -0.55 }, { t: 2, s: 0.55, y: 0, p: 0 }, { t: 2.65, s: 1.2, y: 0, p: 0, c: 'walk', ts: 1, f: 0.45 }, { t: 3.1, s: 1.55, y: 0, p: 0 }] } },
+  roof(h) { return { end: 4, ns: -1.6, fs: 1.7, split: -0.15, ny: h, k: [
+    { t: 0, s: -3.2, y: h - 1.5, p: -1.25, c: 'crawl', ts: 1.8, f: 0 }, { t: 0.55, s: -3, y: h - 0.7, p: -1.1 }, { t: 1, s: -2.45, y: h + 0.06, p: -0.2 }, { t: 2.1, s: -0.95, y: h + 0.07, p: 0 }, { t: 2.6, s: -0.3, y: h - 0.03, p: 0.3 }, { t: 2.92, s: 0.3, y: h - 0.2, p: 0.75, c: 'land', ts: 0.03, f: 0.34 },
+    { t: 3.52, s: 1.1, y: 0, p: 0, fall: 1, c: 'land', ts: 1.6, keep: 1 }, { t: 4, s: 1.2, y: 0, p: 0 }] } } };
+function onPath(e, P0, ax, az, ux, uz, box) { e.cl = Object.assign(P0, { ax, az, ux, uz, box, t: 0, i: -1, s0: P0.k[0].s, off: 0 }); P0.ny ??= null; e.vx = e.vz = 0; e.kx = e.kz = 0; e.state = 'move'; unkick(e.c); if (e.c.kicks) e.c.kicks.length = 0; e.jolt = 0; e.ry = undefined; return true }
+/* a zombie that comes in by the tracks or over the train: x, z is the point on the edge it crosses, and it comes out along +z */
+export function comeIn(e, kind, x, z, h = 0) { onPath(e, PATH[kind](h), x, z, 0, 1, null); e.face = 0; stepOver(e, 0) }
+function tryOver(e) { for (const b of W.boxes) { if (!b.climb || !b.on || b.ramp || b.h < 0.4) continue; const dx = e.x - b.cx, dz = e.z - b.cz, R = b.hx + b.hz + 0.7; if (Math.abs(dx) > R || Math.abs(dz) > R) continue;
+    const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c, vx = e.vx * b.c - e.vz * b.s, vz = e.vx * b.s + e.vz * b.c, ox = Math.abs(lx) - b.hx, oz = Math.abs(lz) - b.hz, ax = ox > oz; if ((ax ? ox : oz) > 0.45 || (ax ? oz : ox) > 0.12) continue;
+    const sd = Math.sign(ax ? lx : lz) || 1, v = ax ? vx : vz; if (v * sd > -0.25) continue; const H = ax ? b.hx : b.hz, half = (ax ? b.hz : b.hx) - 0.4; let side = clamp(ax ? lz : lx, -Math.max(0, half), Math.max(0, half));
+    /* one body to a place: the next one along shuffles sideways to a free stretch, or waits its turn */
+    const L = EN.filter(o => o !== e && o.alive && o.cl && o.cl.box === b).map(o => o.cl.side); const free = q => Math.abs(q) <= Math.max(0, half) && L.every(o => Math.abs(o - q) > 0.85); if (!free(side)) { let f = null; for (let k = 1; k < 9 && f === null; k++) for (const g of [k * 0.3, -k * 0.3]) if (free(side + g)) { f = side + g; break } if (f === null || Math.abs(f - side) > 1) { e.hold = 0.25; e.vx = e.vz = 0; return true } side = f }
+    const ux = ax ? -sd * b.c : -sd * b.s, uz = ax ? sd * b.s : -sd * b.c, px = ax ? 0 : side, pz = ax ? side : 0, s = -Math.abs(ax ? lx : lz), q = e.type === 'runner' ? 0.8 : 1;
+    onPath(e, PATH[b.thru ? 'thru' : 'vault'](b.h, H, s, q), b.cx + px * b.c + pz * b.s, b.cz - px * b.s + pz * b.c, ux, uz, b); e.cl.side = side; e.cl.dx = e.x - (e.cl.ax + ux * s); e.cl.dz = e.z - (e.cl.az + uz * s); snd('flesh', { vol: 0.3, x: e.x, z: e.z, gap: 0.15, rate: 0.6 }); return true } return false }
+const herm = (K, i, n, t) => { const a = K[i], b = K[i + 1], h = b.t - a.t, k = clamp((t - a.t) / h, 0, 1), m = j => { if (j === 0 || j === K.length - 1 || K[j].fall || K[j + 1] && K[j + 1].fall && n !== 's') return j === 0 ? 0 : (K[j][n] - K[j - 1][n]) / (K[j].t - K[j - 1].t) * (K[j].fall ? 0 : 1); const p = K[j - 1], q = K[j + 1]; return (q[n] - p[n]) / (q.t - p.t) }, k2 = k * k, k3 = k2 * k; return (2 * k3 - 3 * k2 + 1) * a[n] + (k3 - 2 * k2 + k) * h * m(i) + (3 * k2 - 2 * k3) * b[n] + (k3 - k2) * h * m(i + 1) };
+function stepOver(e, dt) { const q = e.cl, c = e.c, K = q.k; q.t += dt; e.lost = e.stuck = 0; e.hold = e.flinch = 0; let i = 0; while (i < K.length - 2 && q.t >= K[i + 1].t) i++;
+  while (q.i < i) { const k = K[++q.i]; if (k.fall) { dust(e.x, e.z); snd('flesh', { vol: 0.25, x: e.x, z: e.z, rate: 0.7, gap: 0.1 }) } if (!k.c || !c.mx) continue; if (k.keep && c.cur === c.acts[k.c]) c.cur.setEffectiveTimeScale(k.ts); else play(c, k.c, { once: k.c === 'land' || k.c === 'climb', fade: k.f || 0, ts: k.ts }) }
+  const t = Math.min(q.t, K[K.length - 1].t), s = q.s0 = herm(K, i, 's', t), p = herm(K, i, 'p', t), B = K[i + 1], kf = clamp((t - K[i].t) / (B.t - K[i].t), 0, 1), y = B.fall ? K[i].y + (B.y - K[i].y) * (0.25 * kf + 0.75 * kf * kf) : herm(K, i, 'y', t), sl = q.dx === undefined ? 0 : Math.max(0, 1 - q.t / 0.35);
+  e.x = q.ax + q.ux * s + (q.dx || 0) * sl; e.z = q.az + q.uz * s + (q.dz || 0) * sl; e.face += clamp(angDiff(e.face, Math.atan2(q.ux, q.uz)), -10 * dt, 10 * dt); c.m.rotation.x = p;
+  c.root.position.set(e.x, (y > -0.01 ? FLOOR.y(e.x, e.z) : 0) + y, e.z); c.root.rotation.y = e.face;
+  if (q.t >= q.end) { e.cl = null; c.m.rotation.x = 0; e.cool = Math.max(e.cool, 0.4); if (e.crawl) play(c, 'crawl', { fade: 0.2 }); else play(c, e.type === 'runner' ? 'run' : 'walk', { fade: 0.28 }) } return true }
+/* 0.22.0 (Jacob: "clip"): a body falls clear of walls and fences, never half through them */
+function clearWall(p) { for (const b of W.boxes) { if (!b.on || b.ramp || b.h < 0.5 || Math.max(b.hx, b.hz) < 0.9) continue; const dx = p.x - b.cx, dz = p.z - b.cz, r = 0.95; if (Math.abs(dx) > b.hx + b.hz + r || Math.abs(dz) > b.hx + b.hz + r) continue; const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c, qx = clamp(lx, -b.hx, b.hx), qz = clamp(lz, -b.hz, b.hz); let ex = lx - qx, ez = lz - qz; const d = Math.hypot(ex, ez); if (d >= r || d < 1e-3) continue; const k = (r - d) / d * 0.14; ex *= k; ez *= k; p.x += ex * b.c + ez * b.s; p.z += -ex * b.s + ez * b.c } }
+/* which way is down, if it stands on a stair or the landing over one */
+const _rb = [0, 0];
+function onStair(e) { if (e.type === 'boss') return null; let L = null; for (const b of W.boxes) { if (!b.ramp || Math.abs(e.x - b.cx) > b.hx + 0.35 || Math.abs(e.z - b.cz) > b.hz + 0.35) continue; if (b.ramp[0] || b.ramp[1]) { L = b; break } L = b } if (!L) return null;
+  if (!L.ramp[0] && !L.ramp[1]) { const f = L; L = null; for (const b of W.boxes) if (b.ramp && (b.ramp[0] || b.ramp[1]) && Math.hypot(b.cx - f.cx, b.cz - f.cz) < 6) L = b; if (!L) return null }
+  _rb[0] = -L.ramp[0]; _rb[1] = -L.ramp[1]; if (L.ramp[0]) e.z = clamp(e.z, L.cz - L.hz + 0.55, L.cz + L.hz - 0.55); else e.x = clamp(e.x, L.cx - L.hx + 0.55, L.cx + L.hx - 0.55); return _rb }
 // walk the flow field, or go straight when the path is clear and close
-function seek(e, dist, ux, uz) { if (!(CLOCK.t < e.goT) && dist < 7 && los(e.x, e.z, P.x, P.z)) { if (dist < (e.sd ?? 99) - 0.04) { e.sd = dist; e.sT = CLOCK.t } else if (CLOCK.t - e.sT > 0.6) { e.goT = CLOCK.t + 1.8; e.sd = 99 } return [ux, uz] } const f = flowDir(e.x, e.z); if (f.x || f.z) return [f.x, f.z]; return [ux, uz] }
+function seek(e, dist, ux, uz) { if (dist < 7 && clearWalk(e.x, e.z, P.x, P.z)) return [ux, uz]; const f = flowDir(e.x, e.z); if (f.x || f.z) return [f.x, f.z]; return [ux, uz] }
+export const CWIND = 1.2;  /* how long the Marauder winds up a charge */
 const BRAIN = {
   walker(e, dt, dist, ux, uz) { return stand(e, dt, dist, ux, uz, false) },
   runner(e, dt, dist, ux, uz) { return stand(e, dt, dist, ux, uz, true) },
@@ -628,19 +699,24 @@ const BRAIN = {
     const c = e.c;
     if (e.state === 'move') { play(c, 'walk', { ts: 1.1 });
       if (e.hp < e.max * (0.66 - e.phase * 0.33) && e.phase < 2) { e.phase++; e.state = 'roar'; e.t = 0; play(c, 'roar', { once: true }); snd('roar', { vol: 1 }); shake(0.5); HOOK.horde(e.x, e.z); return [0, 0, 0] }
-      if (e.cool <= 0) { if (dist > 5 && dist < 16 && Math.random() < 0.45) { e.state = 'cwind'; e.t = 0; e.cx = ux; e.cz = uz } else { e.state = 'throw'; e.t = 0; e.tx = P.x + P.vx * 0.9; e.tz = P.z + P.vz * 0.9; play(c, 'throw', { once: true, ts: 1.2 }) } return [0, 0, 0] }
-      return seek(e, dist, ux, uz) }
+      /* 0.23.0 a charge that ended short left him standing at 3.6 m, his weak spot over the top of the screen, for good: that near, he goes back to the open spot he came in at */
+      if (dist < 6.8 && !(e.bk > 0)) e.bk = 0.8;  /* 0.24.0 was 5.2: arms up that near, his ring ran off the top of the screen */
+      if ((e.bk = (e.bk || 0) - dt) > 0 && dist < 10) { const hx = (e.home ? e.home[0] : e.x - ux) - e.x, hz = (e.home ? e.home[1] : e.z - uz) - e.z, h = Math.hypot(hx, hz); if (h > 1 && (e.cool > 0 || !seenNow(e))) return [hx / h, hz / h, 2.6] }
+      if (e.cool <= 0 && seenNow(e)) { if (dist > 5 && dist < 16 && Math.random() < 0.45) { e.state = 'cwind'; e.t = 0; e.cx = ux; e.cz = uz } else { e.state = 'throw'; e.t = 0; e.tx = P.x + P.vx * 0.9; e.tz = P.z + P.vz * 0.9; play(c, 'throw', { once: true, ts: 1.2 }) } return [0, 0, 0] }
+      return dist < 7.4 ? [0, 0, 0] : seek(e, dist, ux, uz) }
     if (e.state === 'roar') { if (e.t > clipLen(c, 'roar') * 0.9) { e.state = 'move'; e.cool = 1.5 } return [0, 0, 0] }
-    if (e.state === 'throw') { const k = e.t / tellOf(e); ring(e.tx, e.tz, 4, k);
+    if (e.state === 'throw') { const k = e.t / tellOf(e); /* 0.24.0 no more red circles on the road: they read as targets and nothing was in them. The one ring on his weak point is the warning */
       if (e.t >= tellOf(e)) { e.state = 'move'; e.cool = e.D.cool * (e.phase ? 0.75 : 1); explosion(e.tx, e.tz, 1.1); HOOK.blast(e.tx, e.tz, 4, 32, null, false, true); FX.ichor.add(e.tx, e.tz, 3) } return [0, 0, 0] }
-    if (e.state === 'cwind') { const cw = 0.95 * DIFF.tell, k = e.t / cw; for (let s = 1; s <= 7; s++) ring(e.x + e.cx * s * 2.2, e.z + e.cz * s * 2.2, 1.3, k * 0.8);
+    if (e.state === 'cwind') { const cw = CWIND * DIFF.tell, k = e.t / cw;
       if (e.t >= cw) { e.state = 'charge'; e.t = 0; play(c, 'run', { ts: 1.4 }) || play(c, 'walk', { ts: 2.4 }); snd('roar', { vol: 0.7, rate: 1.1 }) } return [0, 0, 0] }
-    if (e.state === 'charge') { if (Math.hypot(P.x - e.x, P.z - e.z) < 2 && !e.hitP) { e.hitP = true; hurtPlayer(e.D.dmg, e.cx, e.cz) }
+    if (e.state === 'charge') { if (Math.hypot(P.x - e.x, P.z - e.z) < 3.7 && !e.hitP) { e.hitP = true; hurtPlayer(e.D.dmg, e.cx, e.cz); e.t = 9; e.bk = 2.4 }  /* it hits, stops, and backs off down the street */
       if (e.t > 1.1) { e.state = 'move'; e.hitP = false; e.cool = e.D.cool; shake(0.3) } return [e.cx, e.cz, 13] }
   }
 };
 const _vs = new THREE.Sphere(new THREE.Vector3(), 0.01);
-const seenNow = e => { _vs.center.set(e.x, 1.2, e.z); return FRU.intersectsSphere(_vs) };
+/* 0.20.0 seen = its chest is well inside the picture. Nobody starts a swing unseen, and one that leaves the picture drops the swing it had started */
+const _vp = new THREE.Vector3(), seenNow = e => { _vp.set(e.x, e.crawl ? 0.5 : 1.25, e.z).applyMatrix4(cam.matrixWorldInverse); if (_vp.z > -0.3) return false; _vp.applyMatrix4(cam.projectionMatrix); return Math.abs(_vp.x) < 0.94 && Math.abs(_vp.y) < 1.1 };
+const lostIt = e => { if (seenNow(e)) return false; e.state = 'move'; e.t = 0; e.cool = Math.max(e.cool, 0.5); return true };
 const winding = () => { let n = 0; for (const o of EN) if (o.alive && o.state === 'wind') n++; return n };
 /* 0.15.0 street zombies fight like the other shooters' crooks: come in, take a mark a few metres out where you can see all of them, wind up
    under a closing ring, then lunge. Shoot it before the ring closes and the lunge never comes. The horde still walks right up (melee, below) */
@@ -650,8 +726,8 @@ function slotOf(e) { if (e.slot === undefined || !(CLOCK.t < e.slT)) { e.slT = C
   const m = cam.matrixWorld.elements; return Math.atan2(-m[8], -m[10]) + e.slot }
 /* no legs left to stand on: it drags itself in and claws at you from the edge of view */
 function crawler(e, dt, dist, ux, uz) { const c = e.c; if (e.state === 'lunge' || e.state === 'wind' && e.t > 9) e.state = 'move';
-  if (e.state === 'move') { const vis = seenNow(e); if (vis) e.vis = (e.vis || 0) + dt; play(c, 'crawl', { ts: dist > 4.8 || dist < 4 ? 1.5 : 0.5 }); if (dist < 5 && e.cool <= 0 && vis && winding() < DIFF.wind) { e.state = 'wind'; e.t = 0; snd('zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 0.9, gap: 0.25, max: 2 }) } return dist > 4.6 ? [ux, uz] : dist < 4.1 ? [-ux, -uz, 1.6] : [0, 0, 0]  /* nearer than this it is under the bottom edge of the view */ }
-  const T = tellOf(e) * 1.1; ring(e.x + ux * 0.3, e.z + uz * 0.3, 0.8, e.t / T); if (e.t >= T) { e.state = 'move'; e.cool = e.D.cool + 0.6; hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }) } return [0, 0, 0] }
+  if (e.state === 'move') { const vis = seenNow(e); if (vis) e.vis = (e.vis || 0) + dt; play(c, 'crawl', { ts: dist > 5.8 || dist < 5 ? 1.5 : 0.5 }); if (dist < 6 && e.cool <= 0 && vis && winding() < DIFF.wind) { e.state = 'wind'; e.t = 0; snd('zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 0.9, gap: 0.25, max: 2 }) } return dist > 5.6 ? [ux, uz] : dist < 5.1 ? [-ux, -uz, 1.6] : [0, 0, 0]  /* nearer than this it is under the bottom edge of the view */ }
+  if (lostIt(e)) return [0, 0, 0]; const T = tellOf(e) * 1.1; if (e.t >= T) { e.state = 'move'; e.cool = e.D.cool + 0.6; hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }) } return [0, 0, 0] }
 function stand(e, dt, dist, ux, uz, fast) {
   if (e.crawl) return crawler(e, dt, dist, ux, uz);
   const c = e.c, M = e.mk || (e.mk = e.D.mark + (Math.random() * 2 - 1) * 0.35);
@@ -659,22 +735,26 @@ function stand(e, dt, dist, ux, uz, fast) {
     if (see && dist < M + 0.45 && e.cool <= 0 && e.vis > DIFF.grace && winding() < DIFF.wind) { e.state = 'wind'; e.t = 0; e.sw = false; snd(fast ? 'rshriek' : 'zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 1.1, gap: 0.25, max: 2 }) }
     const back = see && dist < M - 0.9, hold = see && dist < M;
     if (c.mx && e.flinch <= 0) play(c, !hold && (fast || dist > 9 && e.key === 'cop') ? 'run' : 'walk', { ts: fast && !hold ? 1.2 : 1 });
-    if (back) return [-ux, -uz, 1.7]; if (see && dist < M + 3 && los(e.x, e.z, P.x, P.z)) { const a = slotOf(e), tx = P.x + Math.sin(a) * (M - 0.1) - e.x, tz = P.z + Math.cos(a) * (M - 0.1) - e.z, l = Math.hypot(tx, tz); if (l < 0.12) return [0, 0, 0];
-      /* 0.16.0 a parked car between it and its place: no headway for 0.6 s sends it round by the open street */ if (CLOCK.t < e.goT) { const f = flowDir(e.x, e.z); if (f.x || f.z) return [f.x, f.z, e.sp] } else if (l < (e.pl ?? 99) - 0.04) { e.pl = l; e.pt = 0 } else if ((e.pt = (e.pt || 0) + dt) > 0.6 && l > 0.5) { e.goT = CLOCK.t + 1.8; e.pl = 99; e.pt = 0; e.slot = undefined }
-      return [tx / l, tz / l, hold ? Math.min(1.6, l * 3) : e.sp] }
+    if (back) return [-ux, -uz, 1.7]; if (see && dist < M + 3) { const a = slotOf(e), gx = P.x + Math.sin(a) * (M - 0.1), gz = P.z + Math.cos(a) * (M - 0.1), tx = gx - e.x, tz = gz - e.z, l = Math.hypot(tx, tz); if (l < 0.12) return [0, 0, 0];
+      /* 0.20.0 it goes straight to its place only when the ground between is clear; otherwise round by the open street */
+      if (!blocked(gx, gz) && clearWalk(e.x, e.z, gx, gz)) return [tx / l, tz / l, hold ? Math.min(1.6, l * 3) : e.sp]; if (!hold) return seek(e, dist, ux, uz) }
     if (hold) { const s = Math.sin(e.wob + e.t * 0.8) > 0 ? 1 : -1; return [-uz * s, ux * s, 0.6] }
     return seek(e, dist, ux, uz) }
-  if (e.state === 'wind') { const T = tellOf(e); ring(e.x + ux * 0.4, e.z + uz * 0.4, 0.9, e.t / T); if (!e.sw && e.t > T - 0.35) { e.sw = true; if (c.acts.attack) play(c, 'attack', { once: true, ts: 1.4, fade: 0.08 }) }
+  if ((e.state === 'wind' || e.state === 'lunge') && lostIt(e)) return [0, 0, 0];
+  if (e.state === 'wind') { const T = tellOf(e); if (!e.sw && e.t > T - 0.35) { e.sw = true; if (c.acts.attack) play(c, 'attack', { once: true, ts: 1.4, fade: 0.08 }) }
     if (e.t >= T) { e.state = 'lunge'; e.t = 0; e.ls = Math.max(2, (dist - 1.7) / 0.3) } return [ux * 0.1, uz * 0.1] }
   if (e.state === 'lunge') { if (dist < 2.2) { hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }); e.state = 'move'; e.t = 0; e.cool = e.D.cool + rnd(0, 0.8) } else if (e.t > 0.7) { e.state = 'move'; e.cool = e.D.cool } return [ux, uz, e.ls * 1.25] }
 }
 function melee(e, dt, dist, ux, uz, fast) {
+  if (e.crawl) return crawler(e, dt, dist, ux, uz);  /* 0.24.0 one of the horde with a leg gone got up again and walked on it */
   const c = e.c;
   if (e.state === 'move') { if (c.mx && e.flinch <= 0) play(c, fast || dist > 9 && e.key === 'cop' ? 'run' : 'walk', { ts: fast ? 1.2 : 1 });
     /* 0.14.0 nobody swipes from outside the screen, or before you have had time to see them */ const vis = seenNow(e); if (vis) e.vis = (e.vis || 0) + dt;
     if (dist < e.D.reach && e.cool <= 0 && vis && e.vis > DIFF.grace && winding() < DIFF.wind) { e.state = 'wind'; e.t = 0;  /* Dead Aim 0.2.0: arcade fairness, at most two swipes wind up at once, each telegraphed 0.7 to 0.9 s */ if (c.acts.attack) play(c, 'attack', { once: true, ts: 1.6, fade: 0.08 }); if (Math.random() < 0.5) snd(e.type === 'runner' ? 'rshriek' : 'zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 1.1, gap: 0.25, max: 2 }) }
+    if ((e.back = (e.back || 0) - dt) > 0) return [-ux, -uz, 2.6];  /* one pressed against you gives ground (it used to jump 7 m away) */
     return seek(e, dist, ux, uz) }
-  if (e.state === 'wind') { ring(e.x + ux * 0.9, e.z + uz * 0.9, 0.9, e.t / tellOf(e));
+  if (e.state === 'wind' && lostIt(e)) return [0, 0, 0];
+  if (e.state === 'wind') {
     if (e.t >= tellOf(e)) { e.state = 'move'; e.cool = e.D.cool; if (dist < e.D.reach + 0.3) { hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }) } e.vx += ux * (fast ? 7 : 3); e.vz += uz * (fast ? 7 : 3) } return [ux * 0.2, uz * 0.2] }
 }
 
@@ -713,4 +793,4 @@ export function stepPickups(dt) {
     if (p.t > p.life) unpick(p, i) }
 }
 export function clearPickups() { DROPCD.t = 6; for (let i = PICK.length - 1; i >= 0; i--) unpick(PICK[i], i) }
-export { PK, GUNS, GJ, rifleGroup, prefitGroup };  /* Dead Aim: the first-person gun models */
+export { PK, PKG, fit, GUNS, GJ, rifleGroup, prefitGroup };  /* Dead Aim: the first-person gun models */

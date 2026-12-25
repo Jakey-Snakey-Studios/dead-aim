@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { makeFinish } from './finish.js';
 export { THREE };
 
 export const $ = id => document.getElementById(id);
@@ -15,15 +16,23 @@ export const SHOWCASE = /showcase/.test(location.hash);
 /* 0.7.0 PC first (Jacob, 20 Dec 2026): a desktop browser is the target. DESK gets the high tier (full draw resolution, 2048
    moon shadows, full anisotropic filtering, a longer haze); touch keeps the iPad budget it had so touch play still runs */
 export const DESK = !TOUCH;
+/* Low Graphics or the full look: why is told above shrink() */
+let GFXQ = Q.get('gfx'); try { GFXQ = GFXQ || localStorage.getItem('da_gfx') } catch (e) {}
+export const LOWGFX = GFXQ ? GFXQ === 'low' : TOUCH;
+/* 0.13.0 style frame: the street look (sky, wet-street reflections, lamp highlights and light cones) on PC High only; ?sf=0 turns it off to compare */
+export const HIFX = DESK && !LOWGFX && Q.get('sf') !== '0';
 document.documentElement.classList.toggle('touch', TOUCH);
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 export const ARENA = 40;
+/* 0.21.0 how high the ground is under a point (world.js fills it in for the street, where the road and the walks are raised). Feet, bodies, blood and shadows all stand on it */
+export const FLOOR = { y: () => 0 };
 
 // ---------- renderer ----------
-export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH, powerPreference: 'high-performance' });
+/* with the shared look (finish.js) the picture is smoothed in its own buffer, so smoothing the canvas too would only cost time */
+export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH && !(HIFX && Q.get('look') !== '0'), powerPreference: 'high-performance' });
 export let PR = +Q.get('pr') || Math.min(devicePixelRatio, DESK ? 2 : 1.25); // desktop draws at the screen's full resolution (up to 2x); touch keeps 1.25
 const PR_MIN = TOUCH ? 0.85 : 0.75;  /* 0.15.2 a PC on a slow graphics chip may drop too (it was stuck at full size) */
 R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
@@ -38,29 +47,32 @@ export const cam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 1, 
    kerbs, road paint and walls flickered against each other from about 20 m out), then the held gun and arms (layer 1) over it with
    their own 2 cm near plane on a cleared depth buffer */
 export const VMR = { root: null, near: 0.02, S: new THREE.Scene(), rig: new THREE.Group() }; VMR.rig.matrixAutoUpdate = false; VMR.S.add(VMR.rig);
-export const draw = () => { const v = VMR.root; cam.layers.set(0); if (!v || !v.visible) return R.render(S, cam);
-  R.render(S, cam);
+/* the finishing pass (finish.js), PC High only; null draws straight to the screen. The held gun goes in after the contact shadows, so it never shades the street */
+export const PIC = HIFX ? makeFinish(R, S, cam) : null;
+export const draw = () => { const v = VMR.root, gun = v && v.visible; cam.layers.set(0); if (PIC && PIC.on) return PIC.render(S, gun ? drawGun : null); R.render(S, cam); if (gun) drawGun() };
+function drawGun() {
   /* 0.15.0 the pistol and hands bring their own scene and camera (pistol.js) */
-  if (VMR.alt && VMR.alt.w) { const V = VMR.alt, ac = R.autoClear, su = R.shadowMap.needsUpdate; V.cam.aspect = cam.aspect; V.cam.updateProjectionMatrix(); R.autoClear = false; R.shadowMap.needsUpdate = false; R.clearDepth(); R.render(V.S, V.cam); R.autoClear = ac; R.shadowMap.needsUpdate = su; return }
+  if (VMR.alt && VMR.alt.w) { const V = VMR.alt, ac = R.autoClear, su = R.shadowMap.needsUpdate; V.cam.aspect = cam.aspect; V.cam.updateProjectionMatrix(); V.S.environment = V.env || S.environment; R.autoClear = false; R.shadowMap.needsUpdate = false; R.clearDepth(); R.render(V.S, V.cam); R.autoClear = ac; R.shadowMap.needsUpdate = su; return }
   /* 0.14.1 the gun has its own small scene. It used to be drawn by running the whole street through the renderer a second time with a
      different set of lights, which also made every street material re-check its shader twice a frame: about half the frame */
   VMR.rig.matrix.copy(cam.matrixWorld); VMR.S.environment = S.environment; VMR.S.environmentIntensity = S.environmentIntensity; VMR.S.fog = S.fog;
   const n = cam.near, ac = R.autoClear, su = R.shadowMap.needsUpdate;
   const fv = cam.fov; if (VMR.fov) cam.fov = VMR.fov; cam.near = VMR.near; cam.updateProjectionMatrix(); R.autoClear = false; R.shadowMap.needsUpdate = false;
   R.clearDepth(); R.render(VMR.S, cam);
-  R.autoClear = ac; R.shadowMap.needsUpdate = su; cam.near = n; cam.fov = fv; cam.updateProjectionMatrix(); cam.layers.set(0) };
+  R.autoClear = ac; R.shadowMap.needsUpdate = su; cam.near = n; cam.fov = fv; cam.updateProjectionMatrix(); cam.layers.set(0) }
 /* 0.15.1 start building the held guns' shaders (both gun scenes) before their first draw */
 export function warmGuns() { VMR.S.environment = S.environment; VMR.S.environmentIntensity = S.environmentIntensity; VMR.S.fog = S.fog;
-  R.compile(VMR.S, cam); if (VMR.alt) R.compile(VMR.alt.S, VMR.alt.cam) }
+  R.compile(VMR.S, cam); if (VMR.alt) { VMR.alt.S.environment = VMR.alt.env || S.environment; R.compile(VMR.alt.S, VMR.alt.cam) } }
 /* 0.15.1 build every shader S needs, side by side, without blocking the page. three.js checks each of a few thousand objects even when
    they share a material; one object per kind of material and mesh is enough. rt: build for drawing into a render target */
-export function buildShaders(camera, rt = null) { const seen = new Set(), L = [];
+export function buildShaders(camera, rt = null, onP = null) { const seen = new Set(), L = [];
   /* 0.15.2 a see-through, two-sided material is drawn in one go: three.js otherwise flips it back and front for every object and re-checks its shader each time */
   S.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true; const g = o.geometry, A = g ? g.attributes : {};
     const k = [o.isInstancedMesh ? 1 : 0, o.instanceColor ? 1 : 0, o.isSkinnedMesh ? 1 : 0, o.receiveShadow ? 1 : 0, o.isPoints ? 1 : 0, Object.keys(A).join(), A.color ? A.color.itemSize : 0, g ? Object.entries(g.morphAttributes).map(([k, v]) => k + v.length).join() : ''].join('|');
     let n = false; for (const m of [].concat(o.material)) { const q = m.uuid + k; if (!seen.has(q)) { seen.add(q); n = true } } if (n) L.push(o) });
   const was = R.getRenderTarget(); R.setRenderTarget(rt);
-  const p = R.compileAsync({ traverse: f => L.forEach(f), traverseVisible() {} }, camera, S); R.setRenderTarget(was); return p }
+  const p = R.compileAsync({ traverse: f => L.forEach(f), traverseVisible() {} }, camera, S); R.setRenderTarget(was); if (!onP) return p;
+  const all = R.info.programs, tm = setInterval(() => { let n = 0; for (const q of all) if (q.isReady()) n++; onP(n / Math.max(1, all.length)) }, 80); return p.finally(() => clearInterval(tm)) }
 /* 0.15.2 draw everything in the level once, into a corner of the screen behind the loading card, so every texture and model is on the graphics
    card before play (they went up mid-fight, the first time each came into view). PC only: phones keep loading as they go to save memory */
 export function warmDraw() { if (!DESK) return; const back = [];
@@ -73,11 +85,11 @@ export function fitView() {
   R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight;
   // keep about 34 m of street across the short axis whatever the screen shape
   cam.fov = clamp(27 * (1.5 / Math.max(1.2, cam.aspect)) ** 0.35, 22, 33); // 0.22.0: higher and narrower (less lean on tall props)
-  cam.updateProjectionMatrix();
+  cam.updateProjectionMatrix(); if (PIC) PIC.fit();
 }
 addEventListener('resize', fitView); fitView();
 // last resort only: the cost is cut elsewhere first, and it never drops below a sharp floor
-export function lowerRes() { if (PR > PR_MIN) { PR = Math.max(PR_MIN, PR - 0.15); R.setPixelRatio(PR) } }
+export function lowerRes() { if (PR > PR_MIN) { PR = Math.max(PR_MIN, PR - 0.15); R.setPixelRatio(PR); if (PIC) PIC.fit() } }
 
 // ---------- game clock timers (never setTimeout for gameplay) ----------
 /* k: this step as a share of a 60 fps frame (1 at 60 or slower); h: life of a glow that is re-added every frame, always two frames long, so it is as bright at 165 fps as at 60 */ export const CLOCK = { t: 0, k: 1, h: 0.034 };
@@ -107,16 +119,12 @@ function dequant(g, keepN) { g.scene.traverse(o => { if (o.material) for (const 
    GPU memory at Level 1 (about 1.2 GB with geometry and the JS heap), past what iPhone Safari allows a tab. Low Graphics
    shrinks every model texture to 512 px on iPads and 256 px on phones before it reaches the GPU.
    On by default on touch devices; ?gfx=low|high or the title menu's Graphics button (saved as da_gfx) overrides. */
-let GFXQ = Q.get('gfx'); try { GFXQ = GFXQ || localStorage.getItem('da_gfx') } catch (e) {}
-export const LOWGFX = GFXQ ? GFXQ === 'low' : TOUCH;
-/* 0.13.0 style frame: the street look (sky, wet-street reflections, lamp highlights and light cones) on PC High only; ?sf=0 turns it off to compare */
-export const HIFX = DESK && !LOWGFX && Q.get('sf') !== '0';
 const TEXCAP = PHONE ? 256 : 384;  /* phones 256 px (no visible change at an iPhone's draw size), iPads 384 (0.13.3: 512 peaked at 316 MB, the budget is 250) */
-function shrink(g) {
+function shrink(g, big = 0) {  /* big: 0.21.0 what fills the screen (the dead, the train, the shopfronts) keeps a 512 px picture on phones; only its colour picture */
   if (!LOWGFX) return g; const done = new Map();
   g.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (!t || !t.isTexture || t.isDataTexture || !t.image) continue;
-    const im = t.image, w = im.width || 0, h = im.height || 0; if (Math.max(w, h) <= TEXCAP) continue;
-    let c = done.get(im); if (!c) { const s = TEXCAP / Math.max(w, h); c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+    const im = t.image, w = im.width || 0, h = im.height || 0, cap = big && k === 'map' ? big : TEXCAP; if (Math.max(w, h) <= cap) continue;
+    let c = done.get(im); if (!c) { const s = cap / Math.max(w, h); c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
       const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); done.set(im, c) }
     t.image = c; t.needsUpdate = true } });
   for (const im of done.keys()) if (im.close) im.close();  /* free the full-size decoded bitmaps now */
@@ -124,7 +132,7 @@ function shrink(g) {
 /* 0.15.2 HOLD.wait: once the game is up, a model may download at any time but is unpacked only when nobody is fighting */
 export const HOLD = { wait: null };
 const getModel = async q => { if (!HOLD.wait) return GL.loadAsync(q); const r = await fetch(q); if (!r.ok) throw new Error(q + ' ' + r.status); const b = await r.arrayBuffer(); await HOLD.wait(); return GL.parseAsync(b, THREE.LoaderUtils.extractUrlBase(q)) };
-export function load(p, keepN = false) { LOAD.req++; prog(); return retry(getModel, p).then(g => { LOAD.done++; prog(); return shrink(dequant(g, keepN)) }, e => { LOAD.done++; prog(); throw e }) }
+export function load(p, keepN = false) { LOAD.req++; prog(); return retry(getModel, p).then(g => { LOAD.done++; prog(); return shrink(dequant(g, keepN), /c_zombie|copzombie|marauder|train\.glb|_facade/.test(p) && PHONE ? 512 : 0) }, e => { LOAD.done++; prog(); throw e }) }
 export const opt = (p, keepN) => load(p, keepN).catch(e => { console.warn('optional asset skipped', p, e); return null });
 export function tex(n, rep = [1, 1], srgb = false) {
   LOAD.req++;
