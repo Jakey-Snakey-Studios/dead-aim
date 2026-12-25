@@ -1,7 +1,7 @@
 /* Level 6: the old picture palace (0.30.0, docs/next-four-stages.md). Gold, red velvet, and the projector still running.
    Layout (x east, z south): the street and its marquee (z 26..38), the lobby with two flights coming down its north wall (x -13..13, z 10..26), the balcony (x 18..36, z 10..24,
    its edge to the north over a drop), and the auditorium (x -17..17, z -32..6) with the screen on its north wall. */
-import { THREE, S, PBR, HOLD, later, shake, glowTex } from './core.js';
+import { THREE, S, PBR, HOLD, later, shake, glowTex, optTex } from './core.js';
 import { W, addBox, levelBuild, regLevel, bake, grime } from './world.js';
 import { setKit } from './setkit.js';
 import { steel } from './detail.js';
@@ -56,7 +56,7 @@ function poster(root, i, x, y, z, ry, w, h, frame) { SM ||= SHEETS.map(([t, s, c
 let PICS = null;
 let ROOT = null;
 export async function buildTheatre() {
-  if (ROOT) return ROOT; const TL = new THREE.TextureLoader(), pic = n => TL.loadAsync('beta/ui/lv-' + n + '.webp').then(t => { t.colorSpace = THREE.SRGBColorSpace; return t }); const [pics] = await Promise.all([Promise.all(['hollis', 'diner', 'tunnel'].map(pic)), K.load(FILES)]); PICS = pics; if (HOLD.wait) await HOLD.wait();
+  if (ROOT) return ROOT; const pic = n => optTex('beta/ui/lv-' + n + '.webp').then(t => { if (!t) { const c = document.createElement('canvas'); c.width = 640; c.height = 360; const g = c.getContext('2d'); g.fillStyle = '#1a1414'; g.fillRect(0, 0, 640, 360); t = new THREE.CanvasTexture(c) } /* 0.32.1 a poster whose picture never came is a dark sheet with its title, not a level that never opens */ t.colorSpace = THREE.SRGBColorSpace; return t }); const [pics] = await Promise.all([Promise.all(['hollis', 'diner', 'tunnel'].map(pic)), K.load(FILES)]); PICS = pics; if (HOLD.wait) await HOLD.wait();
   const { put, slab, wall, floor, room, lamp } = K, late = [];
   const { out, st } = levelBuild(() => { ROOT = K.open();
     const gold = PBR('DinerWall', [1, 1], { rough: 0.7, col: 0xc09a58 }); grime(gold, { key: 'o_gold', dirt: 0.5 }); const red = PBR('DinerWall', [1, 1], { rough: 0.85, col: 0x7a1c1c }); grime(red, { key: 'o_red', dirt: 0.5 }); const dark = PBR('DinerWall', [1, 1], { rough: 0.95, col: 0x4a2622 }); grime(dark, { key: 'o_dark', dirt: 0.55 });

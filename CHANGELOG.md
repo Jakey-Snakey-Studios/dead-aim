@@ -1,5 +1,13 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.32.1 (Dec 25, 2026) Last Breath (Test Page)
+Faults from the second code review, each reproduced in a test before it was fixed.
+- **A win on your last breath counts:** dying just as the last zombie fell left Levels 1 to 4 and Horde Night empty and unable to finish. The win now waits for the continue.
+- **A lost connection:** the garage skyline and the theatre posters are optional now (three tries, then the level opens without them). Any other failed load tries again by itself, then asks; Esc goes back to the title.
+- **Clicks while a level loads** did nothing you could see but started another level, or play before the level was ready with bodies left standing in it. They are ignored.
+- **The hitch at the first fight** was the HUD, not the 3D scene: the first spent round turned grey through a browser filter that was built on the first shot. It is a plain grey picture now, and the HUD is painted under the loading card.
+- **A lost zombie** comes back through its way in (over the ledge, up out of the seat) or fades in, instead of appearing upright.
+
 ## 0.32.0 (Dec 25, 2026) Skyline (Test Page)
 - **The garage skyline is real buildings now** (assets/dawn/skyline.glb, built by tools/blender/skyline.py from the scanned models in assets/city-real): nine kinds of block on a street grid, one draw call a kind, instead of plain boxes. Windows are lit at night and go out as the sun comes up. Low roofs stand where the sun rises and under the helicopter's way in.
 - **No first-use stops:** the pistol, its muzzle flash, one of every pickup and one of every effect (blood, sparks, chips, bullet holes) are drawn once behind the loading card. The pistol used to be built twice, the second time on the first frame of play (0.35 s). Frames over 15 ms in the first 15 s, 1080p: Mercy General 4 to 0, The Orpheum 8 to 0, Dawn 17 to 1.
