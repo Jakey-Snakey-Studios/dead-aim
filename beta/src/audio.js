@@ -17,7 +17,7 @@ const G = {
   bbody: 5, bhead: 4, bwood: 4, bstone: 5, bmetal: 4,  /* 0.27.0 bullet impacts (tools/impacts.py) */
   saiga: 3, fifty: 3, zmoan: 3, zdie: 2, rshriek: 2, agrowl: 2, roar: 2, bstep: 3, ashot: 2, splash: 2,
 };
-const ONE = ['shotgun', 'pump', 'rocket', 'pistol', 'reload', 'rack', 'pin', 'sub', 'adie1', 'dalert', 'dcharge', 'hurt', 'swish', 'ping', 'click', 'radio', 'crumble', 'jet', 'ship', 'ambcity', 'ambhum', 'ambfire', 'ambwind', 'train', 'ambrain', 'thunder'];
+const ONE = ['shotgun', 'pump', 'rocket', 'pistol', 'reload', 'rack', 'pin', 'sub', 'adie1', 'dalert', 'dcharge', 'hurt', 'swish', 'ping', 'click', 'radio', 'crumble', 'jet', 'ship', 'ambcity', 'ambhum', 'ambfire', 'ambwind', 'train', 'ambrain', 'thunder', 'calarm'];
 const NAMES = [...ONE, ...Object.entries(G).flatMap(([k, n]) => Array.from({ length: n }, (_, i) => k + (i + 1)))];
 export const loadSfx = () => Promise.all(NAMES.map(n => fetch('sfx/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(d => BUF[n] = d).catch(() => {})));
 const last = {}, recent = {};

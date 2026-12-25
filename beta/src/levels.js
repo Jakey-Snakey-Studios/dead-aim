@@ -9,7 +9,7 @@
 import { buildHollis } from './hollis.js';
 import { buildDiner } from './diner.js';
 import { buildSubway, TRAIN } from './subway.js';
-import { buildTunnel, FLOOD } from './tunnel.js'; import { buildHospital, HOSP } from './hospital.js';
+import { buildTunnel, FLOOD } from './tunnel.js'; import { buildHospital, HOSP } from './hospital.js'; import { buildTheatre, SHOW } from './theatre.js'; import { buildDawn, DAWN } from './dawn.js';
 import { HN, hnCap, hnBeat, hnStep, hnReset } from './hordenight.js';
 
 /* 0.22.0 top: another way in for the full bodies of a beat (topK: how many take it). Here, up from the track at the tunnel's mouth, clear of the train */
@@ -136,6 +136,54 @@ export const LEVELS = [
       { p: [-10.6, -15.8] },
       { p: [-14.6, -15.8], stop: { name: 'The Operating Theatre', beats: [
         { step: 1, look: [-30, -15.8], waves: [['walker', 5]], d: [4, 10], boss: true, at: [-28, -15.8], hint: ['The Lamp', 'Drop It On Him'], from: [[-25.2, -21.1], [-25.7, -20.3], [-25.2, -10.6], [-25.6, -11.4]], cam: { h: 1.2, p: 0.05 }, back: [[-1, 0.5, 0], [0.9, 1, 1]] }] } }
+    ] },
+  /* 0.30.0 Level 6 (docs/next-four-stages.md): the picture palace. film: what the screen does; house: how many sit watching; torch: where the usher comes in */
+  { id: 'orpheum', name: 'The Orpheum', full: 'The Orpheum', place: 'The Orpheum', time: 'Midnight', clear: 'Theatre Cleared', build: buildTheatre, boss: { rig: 'lead', name: 'The Leading Man', hint: 'Shoot The Red Ring' },
+    beat: (b, G) => SHOW.beat(b, G), step: dt => SHOW.step(dt), reset: () => SHOW.reset(), shot: (o, d, s) => SHOW.shot(o, d, s),
+    route: [
+      { p: [0, 37.4] },
+      { p: [0, 36.4], stop: { name: 'The Marquee', beats: [
+        { step: 0.5, look: [0, 26], waves: [['walker', 8], ['runner', 2]], d: [4, 9], from: [[-5, 24.6], [-5.8, 24.2], [5, 24.6], [5.8, 24.2]], hint: ['The Sign', 'Drop It On Them'], cam: { h: 1.45, p: 0.09, d: 0.5 }, back: [[0, 0.5, -1], [1, 0.85, 0.6]] },
+        { step: 4.5, look: [9, 31], waves: [['walker', 6], ['runner', 3]], d: [4, 9], from: [[15.4, 33], [16, 32.6], [15.6, 29], [5, 24.6], [5.8, 24.2]], cam: { h: 1.45, p: 0.03, d: 0.6 }, back: [[1, 0.5, -0.4], [1, 0.85, 0.6]] }] } },
+      { p: [1.7, 28] },
+      { p: [1.7, 24], stop: { name: 'The Lobby', beats: [
+        { step: 1.5, look: [0, 11], waves: [['walker', 8], ['runner', 3]], d: [4, 10], from: [[-11.4, 11.1, 'stair', 3], [-11.8, 11.7, 'stair', 3], [11.4, 11.1, 'stair', 3], [11.8, 11.7, 'stair', 3]], cam: { h: 1.45, p: 0.06, d: 0.6 }, back: [[0, 0.6, -1], [1, 0.85, 0.6]] },
+        { step: 5.5, look: [-12, 20], waves: [['walker', 7], ['runner', 2]], d: [4, 9], torch: [-14.8, 20.2], hint: ['The Usher', 'Shoot The Torch'], from: [[-15.4, 20.8], [-16, 19.8], [-15.2, 19.4], [-11.4, 11.1, 'stair', 3], [-11.8, 11.7, 'stair', 3]], crate: 'shotgun', cam: { h: 1.45, p: 0.02, d: 0.6 }, back: [[-1, 0.5, 0], [1, 0.85, 0.6]] }] } },
+      { p: [4, 19.2] }, { p: [12, 19] }, { p: [19.5, 18.6] },
+      { p: [23.4, 17.6], stop: { name: 'The Balcony', beats: [
+        { step: 3, look: [24.4, 9], waves: [['walker', 8], ['runner', 3]], d: [3, 8], from: [[21.4, 10, 'ledge'], [21.8, 10, 'ledge'], [26.6, 10, 'ledge'], [27, 10, 'ledge']], cam: { h: 1.55, p: 0, d: 0.5 }, back: [[0, 0.4, -1], [1, 0.85, 0.6]] },
+        { step: 3.5, look: [31, 11], waves: [['walker', 7], ['runner', 4]], d: [3, 8], from: [[31.4, 10, 'ledge'], [31.9, 10, 'ledge'], [32.5, 10, 'ledge']], cam: { h: 1.55, p: 0, d: 0.6 }, back: [[0.6, 0.4, -1], [1, 0.85, 0.6]] }] } },
+      { p: [19.5, 18.6] }, { p: [12, 19] }, { p: [3, 16.5] }, { p: [0, 13] }, { p: [0, 6] },
+      { p: [0, 3.4], stop: { name: 'The Screening', beats: [
+        { step: 3.6, look: [0, -30], waves: [['walker', 4]], d: [3, 10], film: 'reel', house: 14, wait: 7.4, from: [[-4.2, -7.68, 'seat'], [-5, -10.38, 'seat'], [4.2, -7.68, 'seat'], [5, -10.38, 'seat']], cam: { h: 1.6, p: 0.03, d: 0.5 }, back: [[0, 0.5, -1], [1, 0.95, 0.85]] },
+        { step: 3.6, look: [0, -30], waves: [['horde', 80]], d: [6, 16], horde: true, cap: () => 28, crate: 'hmg', from: [[-3.4, -7.68, 'seat'], [-5.4, -9.02, 'seat'], [-4.2, -11.72, 'seat'], [-6.4, -13.08, 'seat'], [3.4, -7.68, 'seat'], [5.4, -9.02, 'seat'], [4.2, -11.72, 'seat'], [6.4, -13.08, 'seat']], fromK: 1, cam: { h: 1.9, p: -0.01, f: 0.94, d: 0.4 }, back: [[0, 0.5, -1], [1, 0.95, 0.85]] }] } },
+      { p: [0, -8] },
+      { p: [0, -13.4], stop: { name: 'The Last Reel', beats: [
+        { step: 1, look: [0, -30], waves: [['walker', 5]], d: [4, 10], boss: true, at: [0, -26.6], film: 'burn', from: [[-3.2, -18.48, 'seat'], [-3.4, -19.82, 'seat'], [3.2, -18.48, 'seat'], [3.4, -19.82, 'seat']], cam: { h: 1.2, p: 0.05 }, back: [[0, 0.5, -1], [1, 0.7, 0.4]] }] } }
+    ] },
+  /* 0.31.0 Level 7 (docs/next-four-stages.md): up the parking garage to the roof. dawn: how light it gets (0..1); riot: how many officers come in helmet and vest; pile: they heap up against the wall */
+  { id: 'dawn', name: 'Dawn', full: 'Dawn', place: 'Parking Garage', time: 'Before Dawn', clear: 'You Made It Out', build: buildDawn, boss: { rig: 'boss', name: 'The Marauder', hint: 'Shoot The Red Ring' },
+    beat: (b, G) => DAWN.beat(b, G), step: dt => DAWN.step(dt), reset: () => DAWN.reset(), shot: (o, d, s) => DAWN.shot(o, d, s), armour: (...a) => DAWN.armour(...a),
+    route: [
+      { p: [0, 34.6] },
+      { p: [0, 31.4], stop: { name: 'The Barrier', beats: [
+        { step: 1.5, look: [0, 15], waves: [['walker', 8], ['runner', 2]], d: [4, 9], from: [[-7.4, 25.2, 'seat'], [-7.6, 21.8, 'seat'], [7.4, 25.6, 'seat'], [7.6, 22.4, 'seat']], hint: ['Car Alarms', 'Shoot A Car To Draw Them Off'], cam: { h: 1.5, p: 0, d: 0.5 }, back: [[0, 0.4, -1], [1, 0.9, 0.65]] },
+        { step: 4, look: [11, 22], waves: [['walker', 7], ['runner', 3]], d: [4, 9], from: [[16, 20.4], [16.6, 19.8], [7.6, 22.4, 'seat'], [7.4, 25.6, 'seat']], cam: { h: 1.5, p: 0, d: 0.6 }, back: [[0.8, 0.4, -0.6], [1, 0.9, 0.65]] }] } },
+      { p: [1.6, 26] },
+      { p: [1.8, 23.4], stop: { name: 'The Ramp', beats: [
+        { step: 2.5, look: [0, 8], waves: [['walker', 9], ['runner', 3]], d: [4, 9], from: [[1.2, 1.2, 'stair', 3], [2.6, 0.8, 'stair', 3], [3.8, 1.3, 'stair', 3], [-3.9, 1.1, 'stair', 3]], hint: ['The Wedge', 'Let The Car Roll'], cam: { h: 1.5, p: 0.05, d: 0.5 }, back: [[0, 0.5, -1], [1, 0.9, 0.65]] },
+        { step: 3.5, look: [0.6, 8], waves: [['walker', 9], ['runner', 2]], d: [4, 9], riot: 2, from: [[1.2, 1.2, 'stair', 3], [2.6, 0.8, 'stair', 3], [3.8, 1.3, 'stair', 3], [-1, 1.1, 'stair', 3]], hint: ['Riot Officer', 'Knock The Helmet Off'], cam: { h: 1.5, p: 0.05, d: 0.6 }, back: [[0, 0.5, -1], [1, 0.9, 0.65]] }] } },
+      { p: [8, 20.6] }, { p: [14, 20.2] }, { p: [18.4, 20.2] },
+      { p: [23.4, 18.6], stop: { name: 'Open Sides', beats: [
+        { step: 3, look: [23.6, 8], waves: [['walker', 8], ['runner', 3]], d: [4, 9], dawn: 0.3, from: [[21, 8, 'ledge'], [21.6, 8, 'ledge'], [25.1, 8, 'ledge'], [25.8, 8, 'ledge']], cam: { h: 1.55, p: 0, d: 0.5 }, back: [[0, 0.4, -1], [0.8, 0.85, 1]] },
+        { step: 4, look: [28.4, 8], waves: [['walker', 8], ['runner', 4]], d: [4, 9], riot: 2, from: [[29, 8, 'ledge'], [29.7, 8, 'ledge'], [25.1, 8, 'ledge'], [25.8, 8, 'ledge']], crate: 'shotgun', cam: { h: 1.55, p: 0, d: 0.6 }, back: [[0.3, 0.4, -1], [0.8, 0.85, 1]] }] } },
+      { p: [20.6, 11.6] }, { p: [15, 11.1] }, { p: [11.6, 10] }, { p: [11.5, 2] }, { p: [11.5, -5] },
+      { p: [9.6, -11.4], stop: { name: 'The Roof', beats: [
+        { step: 4.5, look: [10.6, -26], waves: [['walker', 8], ['runner', 4]], d: [4, 9], dawn: 0.55, from: [[10.4, -26, 'ledge'], [11, -26, 'ledge'], [11.8, -26, 'ledge'], [6.6, -26, 'ledge']], cam: { h: 1.6, p: 0, d: 0.5 }, back: [[0, 0.4, -1], [1, 0.75, 0.5]] },
+        { step: 5, look: [5.4, -26], waves: [['walker', 14], ['runner', 6]], d: [4, 9], dawn: 0.7, riot: 2, pile: true, crate: 'hmg', hint: ['The Pile', 'Shoot It Down'], from: [[4.4, -26, 'ledge'], [5.2, -26, 'ledge'], [6, -26, 'ledge'], [6.8, -26, 'ledge']], cam: { h: 1.6, p: 0, d: 0.7 }, back: [[-0.3, 0.4, -1], [1, 0.75, 0.5]] }] } },
+      { p: [2, -14] },
+      { p: [-3.6, -15.4], stop: { name: 'The Way Out', beats: [
+        { step: 1, look: [-20, -15.4], waves: [['walker', 5]], d: [4, 10], boss: true, at: [-16, -15.4], dawn: 1, from: [[-11.2, -26, 'ledge'], [-11.8, -26, 'ledge']], cam: { h: 1.25, p: 0.05 }, back: [[-1, 0.4, -0.3], [1, 0.75, 0.5]] }] } }
     ] },
   /* 0.9.0 Horde Night (a mode, not a story level): on the Block's street. Ride in to Hollis & 9th, 10 s to get ready with a shotgun
      crate in the street, then six waves that grow, each down one street (north, east, west, back up Hollis, north, east). How many are

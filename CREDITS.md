@@ -167,7 +167,6 @@ Reduced, joined and compressed by tools/hospital.mjs (assets/hospital):
 - "Rusty medical cart" by CarlosTorresVFX, CC BY 4.0: https://sketchfab.com/3d-models/508d17d0d77c4d10a3a9ddc043241d31
 - "Wheelchair" by Maxence Rouillet, CC BY 4.0: https://sketchfab.com/3d-models/54911b7d81a44991804c87c6fc58c4df
 - "Realistic Medical Equipment and Accessories Set" by daonware, CC BY 4.0: https://sketchfab.com/3d-models/5460fb2767c6468eb88466d2555d273b
-- "Small modern reception counter" by DZigner, CC BY 4.0: https://sketchfab.com/3d-models/c8392731f0da42d68042013df924ea66
 - "Operating Table" by shashkinv1ad, CC BY 4.0: https://sketchfab.com/3d-models/e3a4512227d34b098e2ef0d11c8a80fd
 
 ## The Orpheum (0.30.0, in progress)
@@ -178,3 +177,10 @@ Reduced, joined and compressed by tools/theatre.mjs (assets/theatre):
 - "Eumig Film Projector" by AleixoAlonso, CC BY 4.0: https://sketchfab.com/3d-models/151d8ee40b244a9b9666822ddeb08557
 - "CINEMA PROJECTOR" by yomans, CC BY 4.0: https://sketchfab.com/3d-models/ffcffdfc8e064ab0a2ca95c8ae607b3d
 - "Lustre Luxe" by Apophisie, CC BY 4.0: https://sketchfab.com/3d-models/29392dd175444772881f62436af56397
+
+## Dawn (0.31.0, in progress)
+Reduced, repainted without any real service's name, joined and compressed by tools/dawn.mjs (assets/dawn):
+- "EC 135" by GRIP420, CC BY 4.0: https://sketchfab.com/3d-models/ec30f802c6ac43a8843948fbadb674d2
+- "Road Gate Barrier" by ngooiwong, CC BY 4.0: https://sketchfab.com/3d-models/586414c41f6c460ca9256ce691fbf93d
+- "ESMAD Helmet" by Juan Pablo Camacho, CC BY 4.0: https://sketchfab.com/3d-models/cc01c1d2b55a46d2bf513677df33cd1a
+- Car alarm (sfx/calarm): Bluezone Corporation, Retrofuturistic Computer (Alarm 005).

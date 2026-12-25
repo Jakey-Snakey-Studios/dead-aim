@@ -27,9 +27,11 @@ export async function loadCast() {
     // 0.17.0: the stalker is cut (one prowl clip, legs sank 0.4 m into the street, no hit or death clip); runners take its slots
     template('boss', 'assets/lo/c_mixamo_marauder.glb', 3.3, { rim: RIM.boss, boost: 1.0 }),
     /* 0.28.0 the Motorman (the flooded tunnel's boss): the dead transit officer, half as big again as you */
-    template('motor', 'assets/lo/c_zombie_officer.glb', 2.9, { rim: RIM.boss, hi: 'assets/hi/z_officer.glb' }).then(t => { const C = t && t.clips; if (C) { C.throw = C.throw || C.attack; C.roar = C.roar || C.attack } }),
+    template('motor', 'assets/lo/c_zombie_officer.glb', 2.9, { rim: RIM.boss, hi: 'assets/hi/z_officer.glb' }).then(t => { const C = t && t.clips; if (C) { C.throw = C.throw || C.attack; C.roar = C.roar || C.attack; t.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) uniform(m, [52, 52, 56], [168, 74, 18], 0.35) }) } }),
     /* 0.29.0 the Surgeon (the hospital's boss), in washed-out theatre greens */
-    template('surgeon', 'assets/lo/c_zombie_runner.glb', 2.9, { rim: RIM.boss, hi: 'assets/hi/z_runner.glb' }).then(t => { if (!t) return; const C = t.clips; C.throw = C.throw || C.attack; C.roar = C.roar || C.attack; t.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) m.color.multiply(new THREE.Color(0.62, 1.05, 0.95)) }) }),
+    template('surgeon', 'assets/lo/c_zombie_officer.glb', 2.9, { rim: RIM.boss, hi: 'assets/hi/z_officer.glb' }).then(t => { if (!t) return; const C = t.clips; C.throw = C.throw || C.attack; C.roar = C.roar || C.attack; t.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) uniform(m, [74, 124, 112], [92, 24, 20], 1) }) }),
+    /* 0.30.0 the Leading Man (the theatre's boss), in a black suit */
+    template('lead', 'assets/lo/c_zombie_officer.glb', 3.0, { rim: RIM.boss, hi: 'assets/hi/z_officer.glb' }).then(t => { if (!t) return; const C = t.clips; C.throw = C.throw || C.attack; C.roar = C.roar || C.attack; t.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) m.color.multiply(new THREE.Color(0.62, 0.5, 0.5)) }) }),
     load('assets/v2/rifle.glb').then(g => { RIFLE = g.scene }),
     // 0.20.0: Brannigan's heavy weapons (Quaternius, CC0): barrel on +X, origin at the grip, muzzle points in guns.json
     fetch('assets/guns/guns.json').then(r => r.json()).then(j => Object.assign(GJ, j)).catch(() => {}),
@@ -590,14 +592,14 @@ export function stepEnemies(dt, sdt) {
     const D = e.D, dx = P.x - e.x, dz = P.z - e.z, dist = Math.hypot(dx, dz) || 0.01, ux = dx / dist, uz = dz / dist;
     e.t += sdt; e.cool -= sdt; e.flinch -= sdt;
     /* Dead Aim 0.4.2: a body in the street getting up (its death clip played backwards); it can be shot, but does not move or swipe */
-    if (e.state === 'rise') { if (c.mx) c.mx.update(sdt); stepKicks(c, sdt); c.root.position.set(e.x, FLOOR.y(e.x, e.z), e.z); c.root.rotation.y = e.face;
+    if (e.state === 'rise') { if (c.mx) c.mx.update(sdt); stepKicks(c, sdt); c.root.position.set(e.x, FLOOR.y(e.x, e.z) - (e.sit || 0), e.z); c.root.rotation.y = e.face;  /* 0.30.0 sit: sunk behind a theatre seat */
       if ((e.rise -= sdt) <= 0) { e.state = 'move'; e.cool = 0.7; if (c.mx) play(c, 'walk', { fade: 0.3 }) } continue }
     // voices (0.17.0): each type has its own, spaced out and capped so a horde murmurs instead of droning; the boss stomps
     e.vox = (e.vox ?? Math.random() * 6) - sdt;
     if (e.vox <= 0 && dist < 26) { e.vox = 4 + Math.random() * 6; const v = { walker: 'zmoan', horde: Math.random() < 0.3 ? 'rshriek' : 'zmoan', runner: 'rshriek', trooper: 'agrowl', drone: 'dalert' }[e.type]; if (v) snd(v, { vol: 0.42, x: e.x, z: e.z, gap: 0.5, max: 2, rate: e.key === 'cop' ? 0.9 : 1 }) }
     if (e.type === 'boss' && Math.hypot(e.vx, e.vz) + (e.state === 'move' || e.state === 'charge' ? 1 : 0) > 0.5) { e.step = (e.step ?? 0) - sdt; if (e.step <= 0) { e.step = e.state === 'charge' ? 0.36 : 0.62; snd('bstep', { vol: 0.8, x: e.x, z: e.z, gap: 0.2 }) } }
     if (e.cl && stepOver(e, sdt)) { if (c.mx) c.mx.update(sdt); stepKicks(c, sdt); continue }
-    let mvx = 0, mvz = 0, sp = e.sp; const RB = LV.cur === 'subway' ? onStair(e) : null;
+    let mvx = 0, mvz = 0, sp = e.sp; const RB = STAIRS.has(LV.cur) ? onStair(e) : null;
     const brain = BRAIN[e.type]; const r = brain(e, sdt, dist, ux, uz); if (r) { mvx = r[0]; mvz = r[1]; sp = r[2] ?? sp }
     /* 0.20.0 the further out it is, the faster it comes: a pack closes in from the dark, then slows to a shamble near you */
     if (e.state === 'move' && !e.crawl && dist > 6) sp *= Math.min(e.D.horde ? 1.5 : e.type === 'runner' ? 1.3 : 2.2, 1 + (dist - 6) * 0.2);  /* 0.27.0 from 6 m out, was 9: they are on you sooner */ if (e.hidK && e.state === 'move' && !e.crawl) sp = Math.max(sp, 4.2);  /* still behind the corner: it hurries, so the way in never stands empty */
@@ -658,8 +660,14 @@ function stepOver(e, dt) { const q = e.cl, c = e.c, K = q.k; q.t += dt; e.lost =
 function clearWall(p) { for (const b of W.boxes) { if (!b.on || b.ramp || b.h < 0.5 || Math.max(b.hx, b.hz) < 0.9) continue; const dx = p.x - b.cx, dz = p.z - b.cz, r = 0.95; if (Math.abs(dx) > b.hx + b.hz + r || Math.abs(dz) > b.hx + b.hz + r) continue; const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c, qx = clamp(lx, -b.hx, b.hx), qz = clamp(lz, -b.hz, b.hz); let ex = lx - qx, ez = lz - qz; const d = Math.hypot(ex, ez); if (d >= r || d < 1e-3) continue; const k = (r - d) / d * 0.14; ex *= k; ez *= k; p.x += ex * b.c + ez * b.s; p.z += -ex * b.s + ez * b.c } }
 /* which way is down, if it stands on a stair or the landing over one */
 const _rb = [0, 0];
+/* 0.29.0 the officer's uniform repainted for the bosses (cloth, vest, how much blood): the Surgeon's washed-out greens with the vest as an apron soaked through, the Motorman's dark coat and filthy orange vest. The skin stays */
+function uniform(m, C, V, gore) { const im = m.map && m.map.image; if (!im) return; const c = document.createElement('canvas'), w = c.width = Math.min(1024, im.width), h = c.height = Math.min(1024, im.height), x = c.getContext('2d', { willReadFrequently: true }); try { x.drawImage(im, 0, 0, w, h) } catch { return } const D = x.getImageData(0, 0, w, h), d = D.data, B = []; for (let i = 0; i < 90; i++) B.push([Math.random() * w, Math.random() * h, w * (0.008 + Math.random() ** 3 * 0.05)]);
+  const S = new Float32Array(w * h); for (const [bx, by, r] of B) for (let j = Math.max(0, by - r | 0); j < Math.min(h, by + r); j++) for (let i = Math.max(0, bx - r | 0); i < Math.min(w, bx + r); i++) S[j * w + i] = Math.max(S[j * w + i], Math.min(1, 1.6 * (1 - Math.hypot(i - bx, j - by) / r) + 0.25 * Math.sin(i * 0.31) * Math.sin(j * 0.27)));
+  for (let i = 0, q = 0; i < d.length; i += 4, q++) { const r = d[i], g = d[i + 1], b = d[i + 2], l = (r + g + b) / 3, s = Math.max(0, S[q]) * gore; if (b > r * 1.2 && b > 14) { const k = Math.min(1.7, 0.5 + l / 48); d[i] = C[0] * k * (1 - s) + 70 * s; d[i + 1] = C[1] * k * (1 - s) + 10 * s; d[i + 2] = C[2] * k * (1 - s) + 9 * s } else if (l < 62) { const k = 0.55 + l / 70; d[i] = V[0] * k; d[i + 1] = V[1] * k; d[i + 2] = V[2] * k } }
+  x.putImageData(D, 0, 0); const t = m.map.clone(); t.image = c; t.needsUpdate = true; m.map = t; m.needsUpdate = true }
+export const STAIRS = new Set(['subway', 'orpheum', 'dawn']);  /* stages with stairs somebody comes down */
 function onStair(e) { if (e.type === 'boss') return null; let L = null; for (const b of W.boxes) { if (!b.ramp || Math.abs(e.x - b.cx) > b.hx + 0.35 || Math.abs(e.z - b.cz) > b.hz + 0.35) continue; if (b.ramp[0] || b.ramp[1]) { L = b; break } L = b } if (!L) return null;
-  if (!L.ramp[0] && !L.ramp[1]) { const f = L; L = null; for (const b of W.boxes) if (b.ramp && (b.ramp[0] || b.ramp[1]) && Math.hypot(b.cx - f.cx, b.cz - f.cz) < 6) L = b; if (!L) return null }
+  if (!L.ramp[0] && !L.ramp[1]) { const f = L; L = null; for (const b of W.boxes) if (b.ramp && (b.ramp[0] || b.ramp[1]) && Math.hypot(b.cx - f.cx, b.cz - f.cz) < (f.far || 6)) L = b; if (!L) return null }
   _rb[0] = -L.ramp[0]; _rb[1] = -L.ramp[1]; if (L.ramp[0]) e.z = clamp(e.z, L.cz - L.hz + 0.55, L.cz + L.hz - 0.55); else e.x = clamp(e.x, L.cx - L.hx + 0.55, L.cx + L.hx - 0.55); return _rb }
 // walk the flow field, or go straight when the path is clear and close
 function seek(e, dist, ux, uz) { if (dist < 7 && clearWalk(e.x, e.z, P.x, P.z)) return [ux, uz]; const f = flowDir(e.x, e.z); if (f.x || f.z) return [f.x, f.z]; return [ux, uz] }
