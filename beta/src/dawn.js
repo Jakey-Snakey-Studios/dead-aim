@@ -1,7 +1,7 @@
 /* Level 7: the parking garage, floor by floor to the roof (0.31.0, docs/next-four-stages.md). Every floor is a little lighter than the last, and the sun comes up over the final fight.
    Layout (x east, z south; every floor stands at height 0, the stairwells between them do the climbing): level 1 with the barrier (x -14..14, z 14..36), the car ramp in its north wall
    (x -5..5, z -1..14, 3 m up), a stairwell (x 14..18, z 18.4..22), level 4 with its open north side (x 18..36, z 8..28), a second stairwell (x 10..18, z -6..12.8), and the roof (x -24..22, z -26..-6). */
-import { THREE, S, PBR, HOLD, FLOOR, shake, glowTex, load, DESK } from './core.js';
+import { THREE, S, PBR, HOLD, FLOOR, shake, glowTex, opt, optTex, DESK } from './core.js';
 import { W, KIT, addBox, levelBuild, regLevel, bake, grime } from './world.js';
 import { setKit } from './setkit.js';
 import { steel } from './detail.js';
@@ -92,7 +92,7 @@ function sign(text, x, y, z, ry, w, h, bg = '#d9a51c', fg = '#17140e') { const c
 
 let ROOT = null;
 export async function buildDawn() {
-  if (ROOT) return ROOT; const [CITY, CITYT] = await Promise.all([load('assets/dawn/skyline.glb', true), new THREE.TextureLoader().loadAsync('assets/dawn/skyline.webp'), K.load(FILES)]); if (HOLD.wait) await HOLD.wait(); const { put, slab, wall, floor, lamp } = K, late = [], { CK, carAt } = KIT;
+  if (ROOT) return ROOT; const [CITY, CITYT] = await Promise.all([opt('assets/dawn/skyline.glb', true), optTex('assets/dawn/skyline.webp'), K.load(FILES)]); if (HOLD.wait) await HOLD.wait(); const { put, slab, wall, floor, lamp } = K, late = [], { CK, carAt } = KIT;
   const { out, st } = levelBuild(() => { ROOT = K.open();
     const conc = PBR('Concrete046', [1, 1], { rough: 0.88, col: 0x86817a }); grime(conc, { key: 'd_conc', dirt: 0.6 }); const cfl = PBR('Concrete046', [1, 1], { rough: 0.55, col: 0x6a665f }); grime(cfl, { key: 'd_floor', dirt: 0.7, wet: true, joints: 4 }); const roof = PBR('Concrete046', [1, 1], { rough: 0.7, col: 0x7d7770 }); grime(roof, { key: 'd_roof', dirt: 0.5, wet: true, ws: true, joints: 3 });
     const iron = steel(new THREE.MeshStandardMaterial({ color: 0x70767a }), { key: 'd_steel', low: 0.5, rough: 0.45, metal: 0.55 }), yel = new THREE.MeshStandardMaterial({ color: 0xa9861f, roughness: 0.75 }), white = new THREE.MeshStandardMaterial({ color: 0xa8a59c, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2 }), dark = new THREE.MeshStandardMaterial({ color: 0x0b0c0f, roughness: 1 });
@@ -127,7 +127,7 @@ export async function buildDawn() {
     /* where the helicopter comes down */
     { const g = new THREE.RingGeometry(3.3, 3.6, 48).rotateX(-Math.PI / 2).translate(-15, 0.012, -15.4), m = new THREE.Mesh(g, white); ROOT.add(m); for (const x of [-15.9, -14.1]) floor(x - 0.17, x + 0.17, -16.9, -13.9, white, 0.012); floor(-15.8, -14.2, -15.57, -15.23, white, 0.012); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; lamp(-15 + Math.cos(a) * 3.9, 0.12, -15.4 + Math.sin(a) * 3.9, RED, 0.16, { size: 0.45 }) } }
     return ROOT });
-  unifyWorld(out); bake(out); for (const o of [...K.dyn, ...late]) out.add(o); out.add(dome(DAWN.U), skyline(DAWN.U, CITY, CITYT)); mark(out, ['BITTEN', 'GO WITHOUT ME'], 18.17, 1.5, 14.3, Math.PI / 2, 2.7, { shaky: 1 }); mark(out, ['ALMOST THERE'], 15.6, 2.3, 21.84, Math.PI, 2, { arrow: -1, shaky: 0.8 });
+  unifyWorld(out); bake(out); for (const o of [...K.dyn, ...late]) out.add(o); out.add(dome(DAWN.U)); if (CITY && CITYT) out.add(skyline(DAWN.U, CITY, CITYT)); mark(out, ['BITTEN', 'GO WITHOUT ME'], 18.17, 1.5, 14.3, Math.PI / 2, 2.7, { shaky: 1 }); mark(out, ['ALMOST THERE'], 15.6, 2.3, 21.84, Math.PI, 2, { arrow: -1, shaky: 0.8 });
   /* whoever painted the way: this is as far as they got, under the last thing they wrote */
   if (TPL.worker) { const c = rig(TPL.worker), a = c.acts.die; if (a) { a.play(); a.time = a.getClip().duration - 0.02; c.mx.update(0) } c.root.position.set(19.5, 0, 15); c.root.rotation.y = 1.2; c.root.traverse(o => { o.userData.dyn = true }); out.add(c.root) }
   /* 0.31.0 made while loading: skinning three bodies as the fight began froze the picture */

@@ -138,6 +138,8 @@ export const HOLD = { wait: null };
 const getModel = async q => { if (!HOLD.wait) return GL.loadAsync(q); const r = await fetch(q); if (!r.ok) throw new Error(q + ' ' + r.status); const b = await r.arrayBuffer(); await HOLD.wait(); return GL.parseAsync(b, THREE.LoaderUtils.extractUrlBase(q)) };
 export function load(p, keepN = false) { LOAD.req++; prog(); return retry(getModel, p).then(g => { LOAD.done++; prog(); return shrink(dequant(g, keepN), /c_zombie|copzombie|marauder|train\.glb|_facade/.test(p) && PHONE ? 512 : 0) }, e => { LOAD.done++; prog(); throw e }) }
 export const opt = (p, keepN) => load(p, keepN).catch(e => { console.warn('optional asset skipped', p, e); return null });
+/* 0.32.1 a picture a level can do without: three tries, then null */
+export const optTex = p => retry(q => TL.loadAsync(q), p).catch(e => { console.warn('optional picture skipped', p); return null });
 export function tex(n, rep = [1, 1], srgb = false) {
   LOAD.req++;
   const t = TL.load('assets/tex/' + (TOUCH ? 's/' : '') + n + '.webp', () => { LOAD.done++; prog() }, undefined, () => { LOAD.done++; prog() });
