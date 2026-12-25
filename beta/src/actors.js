@@ -593,7 +593,7 @@ export function stepEnemies(dt, sdt) {
     e.t += sdt; e.cool -= sdt; e.flinch -= sdt;
     /* Dead Aim 0.4.2: a body in the street getting up (its death clip played backwards); it can be shot, but does not move or swipe */
     if (e.state === 'rise') { if (c.mx) c.mx.update(sdt); stepKicks(c, sdt); if (e.D.horde) { const k = Math.max(0, e.rise) / (e.riseD || 1); e.sit = k * k * (3 - 2 * k); e.ry = 0 } c.root.position.set(e.x, FLOOR.y(e.x, e.z) - (e.sit || 0), e.z); c.root.rotation.y = e.face;  /* 0.30.0 sit: sunk behind a theatre seat */
-      if ((e.rise -= sdt) <= 0) { e.state = 'move'; e.cool = 0.7; if (c.mx) play(c, 'walk', { fade: 0.3 }) } continue }
+      if (!e.lie && (e.rise -= sdt) <= 0) { e.state = 'move'; e.cool = 0.7; if (c.mx) play(c, 'walk', { fade: 0.3 }) } continue }
     // voices (0.17.0): each type has its own, spaced out and capped so a horde murmurs instead of droning; the boss stomps
     e.vox = (e.vox ?? Math.random() * 6) - sdt;
     if (e.vox <= 0 && dist < 26) { e.vox = 4 + Math.random() * 6; const v = { walker: 'zmoan', horde: Math.random() < 0.3 ? 'rshriek' : 'zmoan', runner: 'rshriek', trooper: 'agrowl', drone: 'dalert' }[e.type]; if (v) snd(v, { vol: 0.42, x: e.x, z: e.z, gap: 0.5, max: 2, rate: e.key === 'cop' ? 0.9 : 1 }) }
