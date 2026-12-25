@@ -17,8 +17,9 @@ import { loadProbe, finishLook, bulletHole, LOOK } from './look.js';
 import { voxRay } from './shape.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
-export const VERSION = '0.28.0';
+export const VERSION = '0.28.2';
 export const CHANGES = [
+  ['0.28.2 Last Breath', 'Going down as the last one falls no longer leaves you in an empty level: continue, and the win counts', 'Bodies on the floor stay down'],
   ['0.28.0 The Flooded Line', 'A new Level 4: out of the station into a dead, flooded tunnel, in five stops', 'The drowned lie under the water. Rings give them away: shoot early, or they stand up in front of you', 'Shoot the flare box to light the pump room', 'Fight through a stranded subway car, then hold the junction until the runaway train comes through', 'A new boss, the Motorman: shoot his lantern', 'The first Checkpoint fight starts closer'],
   ['0.27.0 Close Quarters', 'The station stairs are open to the ceiling: you see all of them coming, their feet land on the steps, and bodies lie along the stairs', 'Off the train they walk up the car, turn at the door and come out through the middle of it', 'You step in toward every fight, so they are closer and bigger', 'Normal is harder: zombies take more hits, come faster and in greater numbers, and up to three can swing at once. Easy is as it was', 'Bodies stay in one piece. Headshots still take the head; the heavy guns can still tear one apart up close', 'Cars, crates and lights no longer cut into each other, and nothing blocks the garage fight', 'New bullet impacts from real recordings: bodies, heads, wood, metal and stone each sound different, and you hear them after the shot'],
   ['0.26.1 Shared Look', 'The same finish as Steel Badge on a PC: contact shadows, uneven wear on surfaces and a sharper picture', 'The auto shotgun can be seen in the station'],
@@ -847,7 +848,7 @@ function endScreen(won) {
   $('end').classList.add('on'); post(won ? LVL.clear : 'Game Over'); if (G.bot && SHOWCASE) later(5, start);
   try { const b = +localStorage.getItem('da_best') || 0; if (G.score > b) localStorage.setItem('da_best', G.score) } catch (e) {}
 }
-function win() { if (G.state !== 'play') return; if (LEVELS[G.lv + 1] && !LEVELS[G.lv + 1].mode && !LVL.mode) tally(); else endScreen(true) }  /* 0.9.0: a mode ends on the score, never chains */
+function win() { if (G.state === 'cont') { later(0.5, win); return } /* 0.28.2 the last one fell as you did: the win waits for you to continue (it was thrown away, and the empty level never ended) */ if (G.state !== 'play') return; if (LEVELS[G.lv + 1] && !LEVELS[G.lv + 1].mode && !LVL.mode) tally(); else endScreen(true) }  /* 0.9.0: a mode ends on the score, never chains */
 const rankOf = (acc, hsr, taken, conts, won) => { const gp = acc * 0.5 + hsr * 100 * 0.3 + Math.max(0, 100 - taken) * 0.2 - conts * 12; return !won ? 'D' : gp >= 62 ? 'S' : gp >= 50 ? 'A' : gp >= 38 ? 'B' : 'C' };
 /* 0.6.0: the tally after each level (its own kills, headshots, accuracy, score and rank), then the ride on to the next */
 function tally() { if (TOUCH) lvLoad(G.lv + 1).catch(() => {});

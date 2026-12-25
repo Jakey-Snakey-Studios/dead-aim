@@ -25,6 +25,10 @@ Stage 5 of docs/next-four-stages.md, first playable version (beta/src/hospital.j
 ## 0.28.1 (Dec 24, 2026) Softer Nights (Test Page)
 The studio's shared lighting (lib/jss-light.js), from the lighting test page Jacob liked: the halo on the street lamps fades out instead of ending in glare, and the moon's shadow moves in whole shadow pixels, so its edges no longer crawl. Test page only.
 
+## 0.28.2 Last Breath (live game)
+- Dying just as the last zombie falls no longer leaves Levels 1 to 4 or Horde Night unable to finish: the win waits for the continue.
+- Bodies lying on the floor no longer get up by themselves after 99 seconds.
+
 ## 0.28.0 Live (Dec 24, 2026)
 Jacob's yes. Everything on the test page up to 0.28.0 is on the live game now: the new Hollis Street, the harder Normal, the auto shotgun and .50 cal, the new bullet impacts, the shared finish on PC, and Level 4, The Flooded Line. three.js r187 throughout.
 
