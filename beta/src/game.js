@@ -1,7 +1,7 @@
 // Dead Aim: an on-rails zombie lightgun shooter on Major Invasion's night block (Hollis & 9th).
 // The camera rides a set route and stops for fights; you aim at the cursor (a lightgun is a mouse) and shoot.
 // Built on Major Invasion's world, zombies, horde, effects and sound; this file is the rail, the gun and the arcade layer.
-import { FLOOR, VMR, glowTex, THREE, $, S, R, cam, DESK, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, LOWGFX, warmGuns, buildShaders, HOLD, warmDraw, TOUCH } from './core.js';
+import { PIC, FLOOR, VMR, glowTex, THREE, $, S, R, cam, DESK, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, LOWGFX, warmGuns, buildShaders, HOLD, warmDraw, TOUCH } from './core.js';
 import { preloadMusic, loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, setSfxVol, setMusicOn, setMusicVol, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, clearAir, FX, explosion, sparks, dust, muzzleLight, impactHit, armourHit } from './fx.js';
 import { LEVELS } from './levels.js'; import { TRAIN } from './subway.js'; import { FLOOD } from './tunnel.js'; import { HOSP } from './hospital.js'; import { SHOW } from './theatre.js'; import { DAWN } from './dawn.js'; import { radio, hush, letterbox } from './story.js';
@@ -10,15 +10,16 @@ import { stepStill } from './batch.js';
 import { shootFence, blastFence, resetFences, stepFences, rattleAt, burstAt } from './fence.js';
 import { stepAlive, resetAlive, looseAt, shootLoose, blastLoose } from './alive.js';
 import { warmGore, initGore, stepGore, clearGore } from './gore.js';
-import { STAIRS, bossRig, comeIn, strike, react, loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, rewarm, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS, PKG, fit, DIFF, tellOf, hitBones, hitZone, hitReact, joltBody, stairFeet, CWIND } from './actors.js';
+import { STAIRS, bossRig, comeIn, strike, react, loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, rewarm, warmPicks, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS, PKG, fit, DIFF, tellOf, hitBones, hitZone, hitReact, joltBody, stairFeet, CWIND } from './actors.js';
 import { unifyWorld, HITLIGHT, BACK, play as playClip } from './cast.js';
 import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { loadProbe, finishLook, bulletHole, LOOK } from './look.js';
 import { voxRay } from './shape.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
-export const VERSION = '0.31.0';
+export const VERSION = '0.32.0';
 export const CHANGES = [
+  ['0.32.0 Skyline', 'Real city buildings round the garage roof, with lit windows that fade as the sun comes up', 'Smoother first shots: the pistol, its flash and everything you pick up are made ready behind the loading card'],
   ['0.31.0 First Light', 'A new Level 7, the last one: up a parking garage to the roof, in five stops', 'Shoot a parked car and its alarm draws them off', 'Shoot the wedge on the ramp and let the car roll', 'Riot officers: knock the helmet off first', 'They pile up against the roof wall. Shoot the pile down', 'The sun comes up over the last fight, and you get out'],
   ['0.30.0 The Orpheum', 'A new Level 6: an old picture palace, still running its last show, in five stops', 'Drop the marquee sign and the chandeliers on whoever is under them', 'The Usher blinds you with his torch: shoot it out of his hand', 'A full house watches the film until the reel burns, then they all turn round', 'A new boss, the Leading Man, in front of the burning screen', 'The score comes up over the last thing you saw'],
   ['0.29.0 Mercy General', 'A new Level 5: a hospital with the lights on, in five stops', 'Shoot through the ward curtains: you can see who is standing behind them', 'The Screamer calls more of them. Hit it before it gets its breath', 'Hold the lift as its doors open on one floor after another', 'A new boss, the Surgeon: shoot what he throws, and drop the lamp on him', 'Every boss gets an entrance, every level an arrival', 'Somebody went this way before you: follow the paint, and listen for the radio', 'The train no longer shakes your aim away'],
@@ -840,7 +841,7 @@ async function startLevel(li, fresh) {
   VIEW.h = EYE; VIEW.dl = VIEW.cp = VIEW.bt = VIEW.sx = VIEW.sz = VIEW.sv = 0; VIEW.ck = 1;
   if (moved) { cam.position.set(VIEW.x, EYE, VIEW.z); cam.lookAt(VIEW.lx, VIEW.ly, VIEW.lz); cam.updateMatrixWorld(); R.shadowMap.needsUpdate = true;
     /* 0.15.1 another level has other lights, so its shaders are new the first time: build them behind the black card instead of freezing for 4 s */
-    if (!LV.warm.has(wid)) { LV.warm.add(wid); if (!$('fade').classList.contains('bar')) fadeBar(0); G.state = 'load'; fadeTo(1, L.full || L.name, true); fadeBar(0.7); await new Promise(r => setTimeout(r, 60)); rewarm(); await buildShaders(cam, null, k => fadeBar(0.7 + 0.27 * k)); if (me !== LV.n) return; fadeBar(1); await paint(); warmDraw(); unwarm(); G.state = 'play'; G.t0 += CLOCK.t - G.moveT0; G.lv0.t = G.moveT0 = CLOCK.t } }
+    if (!LV.warm.has(wid)) { LV.warm.add(wid); if (!$('fade').classList.contains('bar')) fadeBar(0); G.state = 'load'; fadeTo(1, L.full || L.name, true); fadeBar(0.7); await new Promise(r => setTimeout(r, 60)); rewarm(); await buildShaders(cam, null, k => fadeBar(0.7 + 0.27 * k)); if (me !== LV.n) return; fadeBar(1); await paint(); VM2.env = LOOK.env || null; warmDraw(); unwarm(); if (DESK) for (let i = 0; i < 5; i++) { R.shadowMap.needsUpdate = true; draw(); await paint(); if (me !== LV.n) return } /* 0.32.0 the first full-size pictures take the card 40-80 ms each: they are made under the loading card */ G.state = 'play'; G.t0 += CLOCK.t - G.moveT0; G.lv0.t = G.moveT0 = CLOCK.t } }
   $('stL').textContent = L.place; $('st').textContent = L.time; setGun('rifle'); for (const id of ['title', 'end', 'cont', 'pause', 'tally']) $(id).classList.remove('on'); $('boss').classList.remove('on');
   $('hud').classList.add('on'); document.body.classList.add('play'); ambience(true); music('fight'); banner(L.mode ? L.name : 'Level ' + (li + 1), L.mode ? L.tag : L.full || L.name); post(L.place + ', ' + L.time); VIEW.rev = VIEW.fly = null; VIEW.arr = L.arrive ? 1 : 0; letterbox(!!L.arrive); hush(); if (L.radio) later(3.2, () => { if (G.lv === li && G.state === 'play') radio(L.radio) });
   document.documentElement.classList.remove('sc-wait'); hud(true); fadeTo(0);
@@ -1021,10 +1022,10 @@ $('ver').textContent = 'v' + VERSION; applySet(); volApply();
   R.shadowMap.autoUpdate = false;  // the moon's shadows redraw every other frame (half the shadow cost; nothing moves far in 33 ms)
   makePlayer(); W.P = P; W.EN = EN; P.c.root.visible = false; buildVM();
   warmPools({ worker: 33, officer: 33, cop: 9, runner: 34, boss: 1, motor: 1, surgeon: 1, lead: 1 });  /* 0.9.2: +22 each for horde zombies swapped to full rigs up close */
-  dropGun(0, -60, 'shotgun'); dropGun(4, -60, 'hmg'); explosion(0, -60, 0.1, { loud: false });
+  warmPicks(); explosion(0, -60, 0.1, { loud: false });
   for (const v of Object.values(VMG)) v.g.visible = true; vmFlash.visible = true;
   cam.position.set(2.8, EYE, 30); cam.lookAt(0, 1.4, 0); cam.updateMatrixWorld();
-  warmGuns(); warmWrecks(); warmGore(); await loadStep(0.85, 'Loading The Guns'); await Promise.all([buildShaders(cam, null, k => loadBar(0.85 + 0.12 * k, 'Loading The Guns')), warmHud()]); await loadStep(0.98, 'Ready');  /* 0.15.1 every shader builds side by side while the page stays alive */
+  VM2.env = LOOK.env || null; /* 0.32.0 as in play: with another reflection picture the pistol was built twice, the second time on the first frame (a third of a second) */ warmGuns(); warmWrecks(); warmGore(); await loadStep(0.85, 'Loading The Guns'); await Promise.all([buildShaders(cam, null, k => loadBar(0.85 + 0.12 * k, 'Loading The Guns')), warmHud()]); await loadStep(0.98, 'Ready');  /* 0.15.1 every shader builds side by side while the page stays alive */
   R.shadowMap.needsUpdate = true; draw(); VM2.w = false; draw(); VM2.w = VM2.on;  /* both kinds of held gun are drawn once here, so neither compiles mid-play */ warmDraw();
   unwarm(); clearFX(); clearGore(); clearPickups(); for (const [k, v] of Object.entries(VMG)) v.g.visible = k === 'rifle'; vmFlash.visible = false;
   $('ld').style.display = 'none'; $('bPlay').style.display = 'inline-block'; $('lvRow').style.visibility = 'visible'; $('title').classList.add('in');
@@ -1037,5 +1038,5 @@ $('ver').textContent = 'v' + VERSION; applySet(); volApply();
 
 // ---------- test hook ----------
 setHeadQuery(() => G.lastHS);
-window.__da = { FLOOD, HOSP, SHOW, DAWN, /* tests: one body posed at a moment of a clip */ show: (rig, x, z, clip, k) => { bossRig(rig === 'scr' ? 'runner' : rig); const e = spawn('boss', x, z), c = e.c, a = c.acts[clip] || c.acts.walk; bossRig('boss'); c.mx.stopAllAction(); a.reset().play(); a.time = a.getClip().duration * k; c.mx.update(0); c.root.rotation.y = 0; return Object.keys(c.acts).join() }, stopAt, dropGun, unseen: (...a) => unseen(...a), blocked, waysOf, entrance: b => entrance(b), HSTAT, G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, bodyHit, headBone, tick: (dt, d = true) => tick(dt, d), draw, fire, DIFF, SET, weakPos, hitBones, popFlash, spawn, setGun, giveHeavy, throwNade, startReload,
+window.__da = { PIC, FLOOD, HOSP, SHOW, DAWN, /* tests: one body posed at a moment of a clip */ show: (rig, x, z, clip, k) => { bossRig(rig === 'scr' ? 'runner' : rig); const e = spawn('boss', x, z), c = e.c, a = c.acts[clip] || c.acts.walk; bossRig('boss'); c.mx.stopAllAction(); a.reset().play(); a.time = a.getClip().duration * k; c.mx.update(0); c.root.rotation.y = 0; return Object.keys(c.acts).join() }, stopAt, dropGun, unseen: (...a) => unseen(...a), blocked, waysOf, entrance: b => entrance(b), HSTAT, G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, bodyHit, headBone, tick: (dt, d = true) => tick(dt, d), draw, fire, DIFF, SET, weakPos, hitBones, popFlash, spawn, setGun, giveHeavy, throwNade, startReload,
   manual(on) { G.manual = on }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight } };

@@ -178,6 +178,9 @@ Reduced, joined and compressed by tools/theatre.mjs (assets/theatre):
 - "CINEMA PROJECTOR" by yomans, CC BY 4.0: https://sketchfab.com/3d-models/ffcffdfc8e064ab0a2ca95c8ae607b3d
 - "Lustre Luxe" by Apophisie, CC BY 4.0: https://sketchfab.com/3d-models/29392dd175444772881f62436af56397
 
+## Garage Skyline (0.32.0, assets/dawn/skyline.glb and skyline.webp)
+Built from three of the City Models above (CC BY 4.0) by tools/blender/skyline.py: "Buildings Front" by Zambur, "Realistic chicago buildings" and "[FREE] London, Kinnaird House" by 99.Miles. Changed: simplified, storeys repeated to make taller blocks, back walls and flat roofs added, pictures joined into one.
+
 ## Dawn (0.31.0)
 Reduced, repainted without any real service's name, joined and compressed by tools/dawn.mjs (assets/dawn):
 - "EC 135" by GRIP420, CC BY 4.0: https://sketchfab.com/3d-models/ec30f802c6ac43a8843948fbadb674d2

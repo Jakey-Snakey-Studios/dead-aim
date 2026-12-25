@@ -384,8 +384,11 @@ function getRig(key) { const p = POOL[key] || (POOL[key] = []); const c = p.pop(
 function freeRig(key, c) { if (c.horde) return; unkick(c); cleanRig(c); if (c.kicks) c.kicks.length = 0; S.remove(c.root); c.root.rotation.set(0, 0, 0); c.root.scale.setScalar(1); if (c.m) c.m.rotation.x = 0; if (c.mats) for (const m of c.mats) if (m.userData.e0) m.emissive.copy(m.userData.e0); c.root.position.y = 0; (POOL[key] || (POOL[key] = [])).push(c) }
 export function warmPools(n) { for (const [k, cnt] of Object.entries(n)) { if (!TPL[k]) continue; for (let i = 0; i < cnt; i++) { const c = newRig(k); c.root.position.set(i * 2 - 20, 0, -12); S.add(c.root); (POOL[k] || (POOL[k] = [])).push(c) } } }
 /* 0.15.2 one of each waiting zombie back in the scene while a level's shaders are built: each level has its own lights, so its own zombie shaders */
-export function rewarm() { for (const p of Object.values(POOL)) if (p.length) { p[0].root.visible = true; S.add(p[0].root) } }
-export function unwarm() { for (const p of Object.values(POOL)) for (const c of p) S.remove(c.root) }
+export function rewarm() { warmPicks(); for (const p of Object.values(POOL)) if (p.length) { p[0].root.visible = true; S.add(p[0].root) } }
+/* 0.32.0 one of each thing you can pick up, too: the first health box of a level froze the picture for 37 ms */
+export function warmPicks() { for (const k of ['health', 'mag', 'frag']) drop(k, 0, -60); for (const k of Object.keys(PKG)) drop('gun', 0, -60, k); if (PK.crate) { const m = PK.crate.clone(true); m.position.set(0, 0, -60); S.add(m); PICKW.push(m) } }
+const PICKW = [];
+export function unwarm() { for (const m of PICKW.splice(0)) S.remove(m); clearPickups(); for (const p of Object.values(POOL)) for (const c of p) S.remove(c.root) }
 /* Dead Aim 0.4.2: start a fresh zombie lying down, so it climbs to its feet over dur seconds */
 export const bossRig = k => { DEF.boss.tpl = [k] };
 export function rise(e, dur = 1.7) { const c = e.c, a = c.acts && c.acts.die; if (!c.mx || !a) return false;

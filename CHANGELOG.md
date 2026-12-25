@@ -1,5 +1,10 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.32.0 (Dec 25, 2026) Skyline (Test Page)
+- **The garage skyline is real buildings now** (assets/dawn/skyline.glb, built by tools/blender/skyline.py from the scanned models in assets/city-real): nine kinds of block on a street grid, one draw call a kind, instead of plain boxes. Windows are lit at night and go out as the sun comes up. Low roofs stand where the sun rises and under the helicopter's way in.
+- **No first-use stops:** the pistol, its muzzle flash, one of every pickup and one of every effect (blood, sparks, chips, bullet holes) are drawn once behind the loading card. The pistol used to be built twice, the second time on the first frame of play (0.35 s). Frames over 15 ms in the first 15 s, 1080p: Mercy General 4 to 0, The Orpheum 8 to 0, Dawn 17 to 1.
+- **Level 1 measured at a 100 fps pace** (first stop, 1080p, RTX 4060 Laptop, whole frame finished on the card): middle 7.2 ms, slowest 1% over 9.8 ms. Picture quality unchanged.
+
 ## 0.31.0 (Dec 25, 2026) First Light (Test Page; the level is called Dawn, a working name)
 - **Level 7, the parking garage** (beta/src/dawn.js, models by tools/dawn.mjs): The Barrier, The Ramp, Open Sides, The Roof, The Way Out. Car alarms draw them off, a parked car rolls down the ramp, riot officers wear helmets and vests, bodies heap up against the wall, and the sun comes up over the last fight.
 

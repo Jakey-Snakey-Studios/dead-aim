@@ -1,7 +1,7 @@
 /* Level 7: the parking garage, floor by floor to the roof (0.31.0, docs/next-four-stages.md). Every floor is a little lighter than the last, and the sun comes up over the final fight.
    Layout (x east, z south; every floor stands at height 0, the stairwells between them do the climbing): level 1 with the barrier (x -14..14, z 14..36), the car ramp in its north wall
    (x -5..5, z -1..14, 3 m up), a stairwell (x 14..18, z 18.4..22), level 4 with its open north side (x 18..36, z 8..28), a second stairwell (x 10..18, z -6..12.8), and the roof (x -24..22, z -26..-6). */
-import { THREE, S, PBR, HOLD, FLOOR, shake, glowTex } from './core.js';
+import { THREE, S, PBR, HOLD, FLOOR, shake, glowTex, load, DESK } from './core.js';
 import { W, KIT, addBox, levelBuild, regLevel, bake, grime } from './world.js';
 import { setKit } from './setkit.js';
 import { steel } from './detail.js';
@@ -66,21 +66,33 @@ vec3 sd=normalize(vec3(-.35,mix(-.06,.085,k),-1.));float a=dot(d,sd);o+=vec3(3.2
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` })); m.renderOrder = -10; m.frustumCulled = false; m.userData.dyn = true; m.onBeforeRender = (r, s, c) => { m.position.copy(c.position); m.updateMatrixWorld() }; return m }
-/* the city past the first block: plain shapes in the haze, a few windows still lit */
-function skyline(U) { const g = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), L = []; let r = 5; const rn = () => (r = (r * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 90; i++) { const a = rn() * Math.PI * 2, q = 72 + rn() * 66, x = Math.cos(a) * q, z = Math.sin(a) * q; L.push([x, z, 8 + rn() * 10, 25 + rn() * rn() * 24 + (rn() > 0.93 ? 16 : 0), 8 + rn() * 10]) }
-  const m = new THREE.ShaderMaterial({ uniforms: U, fog: false, vertexShader: 'varying vec3 vP;varying vec3 vN;varying float vL;varying float vS;void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vP=w.xyz;vN=normalize(mat3(instanceMatrix)*normal);vS=instanceMatrix[3].x*.37+instanceMatrix[3].z*.73;vec4 v=viewMatrix*w;vL=length(v.xyz);gl_Position=projectionMatrix*v;}',
-    fragmentShader: `uniform float k;varying vec3 vP;varying vec3 vN;varying float vL;varying float vS;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}
-void main(){float u=abs(vN.x)>.5?vP.z:vP.x;vec2 c=vec2(u/2.4,vP.y/3.1),i=floor(c),f=fract(c);float w=step(.24,f.x)*step(f.x,.76)*step(.28,f.y)*step(f.y,.78)*step(abs(vN.y),.5);vec3 wall=mix(vec3(.012,.015,.022),vec3(.085,.07,.075)+.07*vec3(1.,.55,.3)*max(0.,-vN.z),k)*(abs(vN.x)>.5?.62:1.)*(.7+.6*h(vec2(floor(vS),3.)))*(1.-.35*step(f.y,.09));vec3 o=mix(wall,wall*mix(.6,.8,k),w);o+=w*step(.93,h(i+floor(vS)))*vec3(1.,.66,.32)*mix(.5,.15,k);
-vec3 hz=mix(vec3(.018,.025,.04),vec3(.46,.29,.24),k);o=mix(o,hz,clamp(1.-exp(-(vL-40.)*mix(.014,.0085,k)),0.,.8)+(1.-smoothstep(-22.,4.,vP.y))*.3);gl_FragColor=vec4(o,1.);
+/* the city past the first block (0.32.0): real building models, nine kinds packed into one file and one picture by tools/blender/skyline.py, set out on a street grid. One draw call a kind.
+   Glass goes dark and a few windows are still lit; the haze and the light on the walls follow the sun */
+function skyline(U, g, map) { const T = {}; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh) T[o.name || o.parent.name] = o }); let r = 11; const rn = () => (r = (r * 16807) % 2147483647) / 2147483647, L = {}, A = 0.31, ca = Math.cos(A), sa = Math.sin(A), HX = -80 + 15, HZ = -78 + 15, HL = Math.hypot(HX, HZ), out = new THREE.Group();
+  const TALL = ['dark1', 'dark2', 'pale1', 'pale3', 'brick3', 'pale1', 'dark1', 'stone'], LOW = ['brick1', 'cream2', 'blue2', 'brick1'];
+  for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) { const u = i * 25 + (rn() - 0.5) * 3 + (i > 0 ? 6 : 0), v = j * 27 + (rn() - 0.5) * 4, x = u * ca - v * sa, z = u * sa + v * ca, q = Math.hypot(x, z), pick = rn(), turn = Math.floor(rn() * 4); if (q < 70 || q > 146 || (!DESK && (i + j) & 1)) continue;
+    /* low roofs only where the sun comes up and under the helicopter's way in */
+    const t = Math.max(0, Math.min(1, ((x + 15) * HX + (z + 15) * HZ) / (HL * HL))), way = Math.hypot(x + 15 - HX * t, z + 15 - HZ * t), sun = (x * -0.33 + z * -0.944) / q; const low = way < 24 || sun > 0.95 || pick > 0.72, K9 = low ? LOW : TALL, k = K9[Math.floor(rn() * K9.length)]; (L[k] = L[k] || []).push([x, z, -A + turn * Math.PI / 2, low ? 0.98 : 0.92 + rn() * 0.2]) }
+  map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 4; const m = new THREE.ShaderMaterial({ uniforms: { ...U, map: { value: map } }, vertexColors: true, fog: false, side: THREE.DoubleSide,
+    vertexShader: 'varying vec2 vT;varying vec3 vP;varying vec3 vN;varying vec2 vC;varying float vL;varying float vS;void main(){mat4 I=modelMatrix*instanceMatrix;vec4 w=I*vec4(position,1.);vP=w.xyz;vN=normalize(mat3(I)*normal);vT=uv;vC=color.xy;vS=fract(I[3].x*.37+I[3].z*.73);vec4 v=viewMatrix*w;vL=length(v.xyz);gl_Position=projectionMatrix*v;}',
+    fragmentShader: `uniform float k;uniform sampler2D map;varying vec2 vT;varying vec3 vP;varying vec3 vN;varying vec2 vC;varying float vL;varying float vS;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}
+void main(){vec3 a=texture2D(map,vT).rgb,e=vec3(0.),n=normalize(vN);if(dot(n,cameraPosition-vP)<0.)n=-n;float l=dot(a,vec3(.3,.59,.11)),row=step(.5,vT.y),col=floor(vT.x*4.);vec3 W=vec3(1.,.62,.28)*mix(.62,.2,k);
+float g=step(.5,vC.x);e+=g*W*a*1.5*step(.87,fract(vC.y+vS));a*=mix(1.,.16,g);
+if(row>.5&&col<.5){float p=smoothstep(.2,.32,l)*step(.6,vT.y);e+=p*W*step(.84,h(floor(vec2(vT.x*25.,vT.y*12.8))+floor(vC.y*97.)+floor(vS*50.)));a*=mix(1.,.22,p);}
+if(row>.5&&col>1.5&&col<2.5)e+=max(vec3(0.),texture2D(map,vT+vec2(.25,0.)).rgb-.02)*mix(.9,.1,k);
+vec3 sd=normalize(vec3(-.35,.2,-1.)),li=mix(vec3(.045,.058,.09),vec3(.3,.25,.28)+vec3(1.25,.66,.34)*max(0.,dot(n,sd)),k)*(.75+.25*abs(n.z))*(.8+.4*vS);vec3 o=a*li+e;
+vec3 hz=mix(vec3(.018,.025,.04),vec3(.46,.29,.24),k);o=mix(o,hz,clamp(1.-exp(-(vL-40.)*mix(.012,.0085,k)),0.,.8)+(1.-smoothstep(-22.,4.,vP.y))*.3);gl_FragColor=vec4(o,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
-}` }), I = new THREE.InstancedMesh(g, m, L.length), D = new THREE.Object3D(); L.forEach(([x, z, w, h, d], i) => { D.position.set(x, -24, z); D.scale.set(w, h, d); D.updateMatrix(); I.setMatrixAt(i, D.matrix) }); I.frustumCulled = false; I.userData.dyn = true; return I }
+}` }), D = new THREE.Object3D(), M = new THREE.Matrix4();
+  for (const [k, P] of Object.entries(L)) { const o = T[k]; if (!o) continue; const I = new THREE.InstancedMesh(o.geometry, m, P.length); P.forEach(([x, z, ry, s], i) => { D.position.set(x, -24, z); D.rotation.y = ry; D.scale.setScalar(s); D.updateMatrix(); I.setMatrixAt(i, M.multiplyMatrices(D.matrix, o.matrixWorld)) }); I.frustumCulled = false; I.userData.dyn = true; out.add(I) }
+  out.userData.dyn = true; return out }
 /* painted signs on the concrete */
 function sign(text, x, y, z, ry, w, h, bg = '#d9a51c', fg = '#17140e') { const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; let s = c.height * 0.68; g.font = `700 ${s}px "Zilla Slab", Georgia, serif`; const q = g.measureText(text).width; if (q > 460) { s *= 460 / q; g.font = `700 ${s}px "Zilla Slab", Georgia, serif` } g.fillText(text, 256, c.height * 0.54); for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(40,34,28,${Math.random() * 0.22})`; g.fillRect(Math.random() * 512, Math.random() * c.height, Math.random() * 26, 2) } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 })); m.position.set(x, y, z); m.rotation.y = ry; m.userData.dyn = true; return m }
 
 let ROOT = null;
 export async function buildDawn() {
-  if (ROOT) return ROOT; await K.load(FILES); if (HOLD.wait) await HOLD.wait(); const { put, slab, wall, floor, lamp } = K, late = [], { CK, carAt } = KIT;
+  if (ROOT) return ROOT; const [CITY, CITYT] = await Promise.all([load('assets/dawn/skyline.glb', true), new THREE.TextureLoader().loadAsync('assets/dawn/skyline.webp'), K.load(FILES)]); if (HOLD.wait) await HOLD.wait(); const { put, slab, wall, floor, lamp } = K, late = [], { CK, carAt } = KIT;
   const { out, st } = levelBuild(() => { ROOT = K.open();
     const conc = PBR('Concrete046', [1, 1], { rough: 0.88, col: 0x86817a }); grime(conc, { key: 'd_conc', dirt: 0.6 }); const cfl = PBR('Concrete046', [1, 1], { rough: 0.55, col: 0x6a665f }); grime(cfl, { key: 'd_floor', dirt: 0.7, wet: true, joints: 4 }); const roof = PBR('Concrete046', [1, 1], { rough: 0.7, col: 0x7d7770 }); grime(roof, { key: 'd_roof', dirt: 0.5, wet: true, ws: true, joints: 3 });
     const iron = steel(new THREE.MeshStandardMaterial({ color: 0x70767a }), { key: 'd_steel', low: 0.5, rough: 0.45, metal: 0.55 }), yel = new THREE.MeshStandardMaterial({ color: 0xa9861f, roughness: 0.75 }), white = new THREE.MeshStandardMaterial({ color: 0xa8a59c, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2 }), dark = new THREE.MeshStandardMaterial({ color: 0x0b0c0f, roughness: 1 });
@@ -115,7 +127,7 @@ export async function buildDawn() {
     /* where the helicopter comes down */
     { const g = new THREE.RingGeometry(3.3, 3.6, 48).rotateX(-Math.PI / 2).translate(-15, 0.012, -15.4), m = new THREE.Mesh(g, white); ROOT.add(m); for (const x of [-15.9, -14.1]) floor(x - 0.17, x + 0.17, -16.9, -13.9, white, 0.012); floor(-15.8, -14.2, -15.57, -15.23, white, 0.012); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; lamp(-15 + Math.cos(a) * 3.9, 0.12, -15.4 + Math.sin(a) * 3.9, RED, 0.16, { size: 0.45 }) } }
     return ROOT });
-  unifyWorld(out); bake(out); for (const o of [...K.dyn, ...late]) out.add(o); out.add(dome(DAWN.U), skyline(DAWN.U)); mark(out, ['BITTEN', 'GO WITHOUT ME'], 18.17, 1.5, 14.3, Math.PI / 2, 2.7, { shaky: 1 }); mark(out, ['ALMOST THERE'], 15.6, 2.3, 21.84, Math.PI, 2, { arrow: -1, shaky: 0.8 });
+  unifyWorld(out); bake(out); for (const o of [...K.dyn, ...late]) out.add(o); out.add(dome(DAWN.U), skyline(DAWN.U, CITY, CITYT)); mark(out, ['BITTEN', 'GO WITHOUT ME'], 18.17, 1.5, 14.3, Math.PI / 2, 2.7, { shaky: 1 }); mark(out, ['ALMOST THERE'], 15.6, 2.3, 21.84, Math.PI, 2, { arrow: -1, shaky: 0.8 });
   /* whoever painted the way: this is as far as they got, under the last thing they wrote */
   if (TPL.worker) { const c = rig(TPL.worker), a = c.acts.die; if (a) { a.play(); a.time = a.getClip().duration - 0.02; c.mx.update(0) } c.root.position.set(19.5, 0, 15); c.root.rotation.y = 1.2; c.root.traverse(o => { o.userData.dyn = true }); out.add(c.root) }
   /* 0.31.0 made while loading: skinning three bodies as the fight began froze the picture */
