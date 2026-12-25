@@ -167,12 +167,12 @@ export const LEVELS = [
     route: [
       { p: [0, 34.6] },
       { p: [0, 31.4], stop: { name: 'The Barrier', beats: [
-        { step: 1.5, look: [0, 15], waves: [['walker', 8], ['runner', 2]], d: [4, 9], from: [[-7.4, 25.2, 'seat'], [-7.6, 21.8, 'seat'], [7.4, 25.6, 'seat'], [7.6, 22.4, 'seat']], hint: ['Car Alarms', 'Shoot A Car To Draw Them Off'], cam: { h: 1.5, p: 0, d: 0.5 }, back: [[0, 0.4, -1], [1, 0.9, 0.65]] },
-        { step: 4, look: [11, 22], waves: [['walker', 7], ['runner', 3]], d: [4, 9], from: [[16, 20.4], [16.6, 19.8], [7.6, 22.4, 'seat'], [7.4, 25.6, 'seat']], cam: { h: 1.5, p: 0, d: 0.6 }, back: [[0.8, 0.4, -0.6], [1, 0.9, 0.65]] }] } },
+        { step: 4, look: [0, 15], waves: [['walker', 8], ['runner', 2]], d: [4, 9], from: [[-4.4, 18.8, 'seat'], [-6.3, 18.6, 'seat'], [4.4, 18.8, 'seat'], [6.3, 18.6, 'seat']], hint: ['Car Alarms', 'Shoot A Car To Draw Them Off'], cam: { h: 1.5, p: 0, d: 0.5 }, back: [[0, 0.4, -1], [1, 0.9, 0.65]] },
+        { step: 7, look: [11, 22], waves: [['walker', 7], ['runner', 3]], d: [4, 9], from: [[16, 20.4], [16.6, 19.8], [7.6, 22.4, 'seat'], [8.8, 21.7, 'seat']], cam: { h: 1.5, p: 0, d: 0.6 }, back: [[0.8, 0.4, -0.6], [1, 0.9, 0.65]] }] } },
       { p: [1.6, 26] },
       { p: [1.8, 23.4], stop: { name: 'The Ramp', beats: [
-        { step: 2.5, look: [0, 8], waves: [['walker', 9], ['runner', 3]], d: [4, 9], from: [[1.2, 1.2, 'stair', 3], [2.6, 0.8, 'stair', 3], [3.8, 1.3, 'stair', 3], [-3.9, 1.1, 'stair', 3]], hint: ['The Wedge', 'Let The Car Roll'], cam: { h: 1.5, p: 0.05, d: 0.5 }, back: [[0, 0.5, -1], [1, 0.9, 0.65]] },
-        { step: 3.5, look: [0.6, 8], waves: [['walker', 9], ['runner', 2]], d: [4, 9], riot: 2, from: [[1.2, 1.2, 'stair', 3], [2.6, 0.8, 'stair', 3], [3.8, 1.3, 'stair', 3], [-1, 1.1, 'stair', 3]], hint: ['Riot Officer', 'Knock The Helmet Off'], cam: { h: 1.5, p: 0.05, d: 0.6 }, back: [[0, 0.5, -1], [1, 0.9, 0.65]] }] } },
+        { step: 2.5, look: [0, 8], waves: [['walker', 9], ['runner', 3]], d: [4, 9], from: [[0.4, 0.6, 'stair', 3, 1], [1.8, 0.4, 'stair', 3, 1], [3.2, 0.7, 'stair', 3, 1], [-3, 0.5, 'stair', 3, 1]], hint: ['The Wedge', 'Let The Car Roll'], cam: { h: 1.5, p: 0.05, d: 0.5 }, back: [[0, 0.5, -1], [1, 0.9, 0.65]] },
+        { step: 3.5, look: [0.6, 8], waves: [['walker', 9], ['runner', 2]], d: [4, 9], riot: 2, from: [[0.4, 0.6, 'stair', 3, 1], [1.8, 0.4, 'stair', 3, 1], [3.2, 0.7, 'stair', 3, 1], [-3, 0.5, 'stair', 3, 1]], hint: ['Riot Officer', 'Knock The Helmet Off'], cam: { h: 1.5, p: 0.05, d: 0.6 }, back: [[0, 0.5, -1], [1, 0.9, 0.65]] }] } },
       { p: [8, 20.6] }, { p: [14, 20.2] }, { p: [18.4, 20.2] },
       { p: [23.4, 18.6], stop: { name: 'Open Sides', beats: [
         { step: 3, look: [23.6, 8], waves: [['walker', 8], ['runner', 3]], d: [4, 9], dawn: 0.3, from: [[21, 8, 'ledge'], [21.6, 8, 'ledge'], [25.1, 8, 'ledge'], [25.8, 8, 'ledge']], cam: { h: 1.55, p: 0, d: 0.5 }, back: [[0, 0.4, -1], [0.8, 0.85, 1]] },
@@ -183,7 +183,7 @@ export const LEVELS = [
         { step: 5, look: [5.4, -26], waves: [['walker', 14], ['runner', 6]], d: [4, 9], dawn: 0.7, riot: 2, pile: true, crate: 'hmg', hint: ['The Pile', 'Shoot It Down'], from: [[4.4, -26, 'ledge'], [5.2, -26, 'ledge'], [6, -26, 'ledge'], [6.8, -26, 'ledge']], cam: { h: 1.6, p: 0, d: 0.7 }, back: [[-0.3, 0.4, -1], [1, 0.75, 0.5]] }] } },
       { p: [2, -14] },
       { p: [-3.6, -15.4], stop: { name: 'The Way Out', beats: [
-        { step: 1, look: [-20, -15.4], waves: [['walker', 5]], d: [4, 10], boss: true, at: [-16, -15.4], dawn: 1, from: [[-11.2, -26, 'ledge'], [-11.8, -26, 'ledge']], cam: { h: 1.25, p: 0.05 }, back: [[-1, 0.4, -0.3], [1, 0.75, 0.5]] }] } }
+        { step: 1, look: [-20, -15.4], waves: [['walker', 5]], d: [4, 10], boss: true, at: [-16, -15.4], dawn: 1, from: [[-16, -23.7], [-16.6, -24], [-16.4, -7.2], [-17, -7]], cam: { h: 1.25, p: 0.05 }, back: [[-1, 0.4, -0.3], [1, 0.75, 0.5]] }] } }
     ] },
   /* 0.9.0 Horde Night (a mode, not a story level): on the Block's street. Ride in to Hollis & 9th, 10 s to get ready with a shotgun
      crate in the street, then six waves that grow, each down one street (north, east, west, back up Hollis, north, east). How many are

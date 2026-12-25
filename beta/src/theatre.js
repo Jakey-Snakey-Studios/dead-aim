@@ -4,7 +4,7 @@
 import { THREE, S, PBR, HOLD, later, shake, glowTex } from './core.js';
 import { W, addBox, levelBuild, regLevel, bake, grime } from './world.js';
 import { setKit } from './setkit.js';
-import { steel, poster } from './detail.js';
+import { steel } from './detail.js';
 import { unifyWorld, play } from './cast.js';
 import { snd } from './audio.js';
 import { EN, P, spawn, damage } from './actors.js';
@@ -25,7 +25,7 @@ export const SHOW = { t: 0, G: null, drops: [], sit: [], film: null, tex: null, 
   beat(b, G) { this.G = G; if (b.film) this.play(b.film); if (b.house) this.house(b.house); if (b.torch) later(b.wait || 1, () => { if (!this.G || this.G.state !== 'play') return; const e = spawn('walker', b.torch[0], b.torch[1]); if (e.c.gore) { e.shT = 0; e.c.gore.u.uSh.value = 0 } this.torch = e }) },
   play(m) { this.mode = m; this.ft = 0; if (m === 'white') { snd('crumble', { vol: 0.4, rate: 2.2 }); snd('ambhum', { vol: 0.5 }) } if (m === 'burn') { for (const f of this.fires) if (!W.fires.includes(f)) W.fires.push(f); snd('rocket', { vol: 0.8, rate: 0.6 }) } K.set(this.wash, m !== 'off'); K.set(this.white, m === 'white'); K.set(this.flame, m === 'burn') },
   /* a full house: they sit with their backs to you until the reel goes, then they get up and turn round */
-  house(n) { this.sit = []; const L = []; for (const z of [-4.3, -7, -9.7, -12.4]) for (const x of [-7.55, -5.41, -3.27, 3.27, 5.41, 7.55]) L.push([x, z]); for (const [x, z] of L.slice(0, n)) { const e = spawn('walker', x, z); e.sit = 0.72; e.state = 'rise'; e.rise = 99; e.face = Math.PI; if (!play(e.c, 'idle', { fade: 0 })) e.c.cur.paused = true; this.sit.push({ e, at: 5.2 + Math.random() * 1.4 + (z + 4.3) * -0.35, k: 0 }) } later(4.2, () => { if (this.G && this.G.state === 'play') { this.play('white'); snd('roar', { vol: 0.8 }) } }) },
+  house(n) { this.sit = []; const L = []; for (const z of [-4.3, -7, -9.7, -12.4]) for (const x of [-7.55, -5.41, -3.27, 3.27, 5.41, 7.55]) L.push([x, z]); for (const [x, z] of L.slice(0, n)) { const e = spawn('walker', x, z - 0.3); e.sit = 0.72; e.state = 'rise'; e.rise = 99; e.face = Math.PI; if (!play(e.c, 'idle', { fade: 0 })) e.c.cur.paused = true; this.sit.push({ e, at: 5.2 + Math.random() * 1.4 + (z + 4.3) * -0.35, k: 0 }) } later(4.2, () => { if (this.G && this.G.state === 'play') { this.play('white'); snd('roar', { vol: 0.8 }) } }) },
   shot(o, d, stop) { for (const q of this.drops) { const p = q.shot(o, d, stop); if (p) return p }
     if (this.torch && this.torch.alive && this.torchPos(_p)) { _v.copy(_p).sub(o); const t = _v.dot(d); if (t > 0.4 && t < stop + 0.5 && _v.lengthSq() - t * t < 0.07) { sparks(_p.x, _p.y, _p.z, 16, [1, 0.95, 0.7], 5); snd('hitglass', { vol: 0.8, x: _p.x, z: _p.z }); this.torch = null; return 500 } } return 0 },
   torchPos(out) { const c = this.torch.c; if (c.lh === undefined) { c.lh = null; c.m.traverse(o => { if (!c.lh && o.isBone && /LeftHand$/.test(o.name)) c.lh = o }) } if (!c.lh) return false; c.lh.getWorldPosition(out); return true },
@@ -49,9 +49,14 @@ if(al<.02)discard;gl_FragColor=vec4(o,al);
 #include <colorspace_fragment>
 }` }) }
 
+/* film one-sheets for the frames: a scene from the night so far, a title, a credit line. All invented */
+const SHEETS = [['LAST TRAIN HOME', 'Nobody Gets Off', '#c23a22'], ['BLUE PLATE', 'The Kitchen Never Closes', '#d9a441'], ['LOW WATER', 'It Remembers The Way Up', '#4f9a92']]; let SM = null;
+function poster(root, i, x, y, z, ry, w, h, frame) { SM ||= SHEETS.map(([t, s, c], n) => { const q = document.createElement('canvas'); q.width = 512; q.height = 720; const g = q.getContext('2d'), im = PICS[n].image, k = 720 / im.height; g.fillStyle = '#0d0a09'; g.fillRect(0, 0, 512, 720); g.filter = 'contrast(1.35) saturate(.55)'; try { g.drawImage(im, 256 - im.width * k / 2, -40, im.width * k, 720) } catch {} g.filter = 'none'; g.globalCompositeOperation = 'multiply'; g.fillStyle = c; g.globalAlpha = 0.55; g.fillRect(0, 0, 512, 720); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; const l = g.createLinearGradient(0, 380, 0, 600); l.addColorStop(0, 'rgba(10,7,6,0)'); l.addColorStop(1, 'rgba(10,7,6,1)'); g.fillStyle = l; g.fillRect(0, 380, 512, 340); g.textAlign = 'center'; g.fillStyle = '#f1e4c8'; let z = 74; g.font = `700 ${z}px "Cinzel", Georgia, serif`; z = Math.min(z, z * 460 / g.measureText(t).width); g.font = `700 ${z}px "Cinzel", Georgia, serif`; g.fillText(t, 256, 590); g.fillStyle = c; g.font = '600 26px "Zilla Slab", Georgia, serif'; g.fillText(s, 256, 634); g.fillStyle = 'rgba(241,228,200,.55)'; g.font = '600 15px "Zilla Slab", Georgia, serif'; g.fillText('NOW SHOWING AT THE ORPHEUM', 256, 684); const T = new THREE.CanvasTexture(q); T.colorSpace = THREE.SRGBColorSpace; T.anisotropy = 8; return new THREE.MeshStandardMaterial({ map: T, roughness: 0.5 }) });
+  const sn = Math.sin(ry), cs = Math.cos(ry), b = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, h + 0.14, 0.05), frame), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), SM[i % 3]); b.position.set(x + sn * 0.02, y, z + cs * 0.02); m.position.set(x + sn * 0.05, y, z + cs * 0.05); b.rotation.y = m.rotation.y = ry; m.receiveShadow = true; root.add(b, m) }
+let PICS = null;
 let ROOT = null;
 export async function buildTheatre() {
-  if (ROOT) return ROOT; const TL = new THREE.TextureLoader(), pic = n => TL.loadAsync('beta/ui/lv-' + n + '.webp').then(t => { t.colorSpace = THREE.SRGBColorSpace; return t }); const [pics] = await Promise.all([Promise.all(['hollis', 'diner', 'tunnel'].map(pic)), K.load(FILES)]); if (HOLD.wait) await HOLD.wait();
+  if (ROOT) return ROOT; const TL = new THREE.TextureLoader(), pic = n => TL.loadAsync('beta/ui/lv-' + n + '.webp').then(t => { t.colorSpace = THREE.SRGBColorSpace; return t }); const [pics] = await Promise.all([Promise.all(['hollis', 'diner', 'tunnel'].map(pic)), K.load(FILES)]); PICS = pics; if (HOLD.wait) await HOLD.wait();
   const { put, slab, wall, floor, room, lamp } = K, late = [];
   const { out, st } = levelBuild(() => { ROOT = K.open();
     const gold = PBR('DinerWall', [1, 1], { rough: 0.7, col: 0xc09a58 }); grime(gold, { key: 'o_gold', dirt: 0.5 }); const red = PBR('DinerWall', [1, 1], { rough: 0.85, col: 0x7a1c1c }); grime(red, { key: 'o_red', dirt: 0.5 }); const dark = PBR('DinerWall', [1, 1], { rough: 0.95, col: 0x4a2622 }); grime(dark, { key: 'o_dark', dirt: 0.55 });
@@ -75,7 +80,7 @@ export async function buildTheatre() {
     /* ---------- the auditorium ---------- */
     floor(-17, 17, -32, 6, conc); floor(-1.5, 1.5, -20.6, 10, carpet, 0.01); slab(-17, 17, 10, 10.2, -32, 6, dark); wall('x', 6, -17, 17, 10, [[-1.6, 1.6, 2.7]], red, band); wall('z', -17, -32, 6, 10, [[-24.4, -21.8, 2.6]], red, band); wall('z', 17, -32, 6, 10, [[-24.4, -21.8, 2.6]], red, band); wall('x', -32, -17, 17, 10, [], dark); slab(-1.75, 1.75, 2.75, 2.95, 6, 10, gold); wall('z', -1.75, 6.2, 9.8, 2.9, [], red, band); wall('z', 1.75, 6.2, 9.8, 2.9, [], red, band); room(-23, -17.2, -27, -19.4, 'e', conc); room(17.2, 23, -27, -19.4, 'w', conc);
     slab(-12, 12, 0, 0.5, -31.8, -28.4, dark); slab(-12, 12, 0.5, 0.52, -31.8, -28.4, brass); for (const s of [-1, 1]) for (const k of [0, 1]) put('curtain', s * (9.8 + k * 2.6), -30.7 + k * 0.5, 0, { h: 9.4, sx: 0.7, box: false }); put('projector', 0, 4.6, Math.PI, { h: 1.0, y: 3.2, box: false }); slab(-1, 1, 3.05, 3.2, 3.9, 5.9, brass);
-    for (const z of [-2, -10, -18]) for (const s of [-1, 1]) lamp(s * 16.3, 3, z, WARM, 0.55, { size: 1 }); SHOW.wash = lamp(0, 4.5, -22, COLD, 1.0, { size: 0.01, fl: true }); SHOW.white = lamp(0, 5, -17, [1, 0.97, 0.9], 1.7, { size: 0.01, on: false }); SHOW.flame = lamp(0, 3, -27, [1, 0.5, 0.18], 1.6, { size: 0.01, on: false, fl: true });
+    for (const z of [-2, -10, -18]) for (const s of [-1, 1]) lamp(s * 16.3, 3, z, WARM, 0.9, { size: 1 }); for (const s of [-1, 1]) { lamp(s * 9.6, 1, -27.6, [1, 0.45, 0.24], 1.5, { size: 0.6, o: 0.4 }); lamp(s * 13.6, 5.6, -28.4, [1, 0.5, 0.28], 0.9, { size: 0.01 }) } /* footlights on the curtains */ SHOW.wash = lamp(0, 4.5, -22, COLD, 1.5, { size: 0.01, fl: true }); SHOW.white = lamp(0, 5, -17, [1, 0.97, 0.9], 1.7, { size: 0.01, on: false }); SHOW.flame = lamp(0, 3, -27, [1, 0.5, 0.18], 1.6, { size: 0.01, on: false, fl: true });
     /* each block of a row is one low thing to climb over */
     for (let r = 0; r < SEATS.rows; r++) { const z = SEATS.z0 + r * SEATS.step; for (const s of [-1, 1]) { const b = addBox(s * 7, z, 5.3, 0.3, 0, 0.92, null, true); b.mat = 'wood' } }
     return ROOT });
