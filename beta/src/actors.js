@@ -27,9 +27,9 @@ export async function loadCast() {
     // 0.17.0: the stalker is cut (one prowl clip, legs sank 0.4 m into the street, no hit or death clip); runners take its slots
     template('boss', 'assets/lo/c_mixamo_marauder.glb', 3.3, { rim: RIM.boss, boost: 1.0 }),
     /* 0.28.0 the Motorman (the flooded tunnel's boss): the dead transit officer, half as big again as you */
-    template('motor', 'assets/lo/c_zombie_officer.glb', 2.9, { rim: RIM.boss, hi: 'assets/hi/z_officer.glb' }).then(t => { const C = t && t.clips; if (C) { C.throw = C.throw || C.attack; C.roar = C.roar || C.attack; t.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) uniform(m, [27, 28, 32], [92, 40, 11], 0.4) }) } }),
+    template('motor', 'assets/lo/c_zombie_officer.glb', 2.9, { rim: RIM.boss, hi: 'assets/hi/z_officer.glb' }).then(t => { const C = t && t.clips; if (C) { C.throw = C.throw || C.attack; C.roar = C.roar || C.attack; t.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) uniform(m, [21, 22, 25], [50, 28, 13], 0.4) }) } }),
     /* 0.29.0 the Surgeon (the hospital's boss), in washed-out theatre greens */
-    template('surgeon', 'assets/lo/c_zombie_officer.glb', 2.9, { rim: RIM.boss, hi: 'assets/hi/z_officer.glb' }).then(t => { if (!t) return; const C = t.clips; C.throw = C.throw || C.attack; C.roar = C.roar || C.attack; t.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) uniform(m, [42, 70, 63], [46, 13, 11], 1) }) }),
+    template('surgeon', 'assets/lo/c_zombie_officer.glb', 2.9, { rim: RIM.boss, hi: 'assets/hi/z_officer.glb' }).then(t => { if (!t) return; const C = t.clips; C.throw = C.throw || C.attack; C.roar = C.roar || C.attack; t.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) uniform(m, [27, 43, 40], [33, 12, 10], 1) }) }),
     /* 0.30.0 the Leading Man (the theatre's boss), in a black suit */
     template('lead', 'assets/lo/c_zombie_officer.glb', 3.0, { rim: RIM.boss, hi: 'assets/hi/z_officer.glb' }).then(t => { if (!t) return; const C = t.clips; C.throw = C.throw || C.attack; C.roar = C.roar || C.attack; t.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) m.color.multiply(new THREE.Color(0.62, 0.5, 0.5)) }) }),
     load('assets/v2/rifle.glb').then(g => { RIFLE = g.scene }),
