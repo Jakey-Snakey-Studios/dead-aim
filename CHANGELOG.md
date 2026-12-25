@@ -1,5 +1,15 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.29.0 (Dec 24, 2026) Mercy General (Test Page, Working Name)
+Stage 5 of docs/next-four-stages.md, first playable version (beta/src/hospital.js, models by tools/hospital.mjs).
+- **Five stops:** The Laundry, The Ward, Reception, The Lift, The Operating Theatre.
+- **Curtain fight:** they stand behind lit curtains and come out between the beds. Rounds go through the cloth.
+- **The Screamer:** keeps back, and after two seconds in view takes a breath under a closing ring. Left alone it calls four more. A hit stops the breath.
+- **The lift:** the doors shut and open on four floors: an empty corridor, a full one, a fire, then the horde.
+- **The Surgeon:** throws a wheelchair you can shoot out of the air. The round lamp comes down once, for a fifth of his health.
+- **Shared set tools** (beta/src/setkit.js) for the indoor stages that follow.
+- **Hollis Street:** the first Checkpoint fight steps 12 m in (was 9).
+
 ## 0.28.0 (Dec 24, 2026) The Flooded Line (Test Page, Working Name)
 Stage 4 of docs/next-four-stages.md, first playable version (beta/src/tunnel.js, models by tools/tunnel.mjs).
 - **Five stops:** The Tunnel Mouth, The Pump Room, The Dead Train, The Junction, The Shaft.

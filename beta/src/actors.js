@@ -28,6 +28,8 @@ export async function loadCast() {
     template('boss', 'assets/lo/c_mixamo_marauder.glb', 3.3, { rim: RIM.boss, boost: 1.0 }),
     /* 0.28.0 the Motorman (the flooded tunnel's boss): the dead transit officer, half as big again as you */
     template('motor', 'assets/lo/c_zombie_officer.glb', 2.9, { rim: RIM.boss, hi: 'assets/hi/z_officer.glb' }).then(t => { const C = t && t.clips; if (C) { C.throw = C.throw || C.attack; C.roar = C.roar || C.attack } }),
+    /* 0.29.0 the Surgeon (the hospital's boss), in washed-out theatre greens */
+    template('surgeon', 'assets/lo/c_zombie_runner.glb', 2.9, { rim: RIM.boss, hi: 'assets/hi/z_runner.glb' }).then(t => { if (!t) return; const C = t.clips; C.throw = C.throw || C.attack; C.roar = C.roar || C.attack; t.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) m.color.multiply(new THREE.Color(0.62, 1.05, 0.95)) }) }),
     load('assets/v2/rifle.glb').then(g => { RIFLE = g.scene }),
     // 0.20.0: Brannigan's heavy weapons (Quaternius, CC0): barrel on +X, origin at the grip, muzzle points in guns.json
     fetch('assets/guns/guns.json').then(r => r.json()).then(j => Object.assign(GJ, j)).catch(() => {}),
@@ -706,7 +708,7 @@ const BRAIN = {
       return dist < 7.4 ? [0, 0, 0] : seek(e, dist, ux, uz) }
     if (e.state === 'roar') { if (e.t > clipLen(c, 'roar') * 0.9) { e.state = 'move'; e.cool = 1.5 } return [0, 0, 0] }
     if (e.state === 'throw') { const k = e.t / tellOf(e); /* 0.24.0 no more red circles on the road: they read as targets and nothing was in them. The one ring on his weak point is the warning */
-      if (e.t >= tellOf(e)) { e.state = 'move'; e.cool = e.D.cool * (e.phase ? 0.75 : 1); explosion(e.tx, e.tz, 1.1); HOOK.blast(e.tx, e.tz, 4, 32, null, false, true); FX.ichor.add(e.tx, e.tz, 3) } return [0, 0, 0] }
+      if (e.t >= tellOf(e)) { e.state = 'move'; e.cool = e.D.cool * (e.phase ? 0.75 : 1); if (HOOK.hurl && HOOK.hurl(e)) return [0, 0, 0]; explosion(e.tx, e.tz, 1.1); HOOK.blast(e.tx, e.tz, 4, 32, null, false, true); FX.ichor.add(e.tx, e.tz, 3) } return [0, 0, 0] }
     if (e.state === 'cwind') { const cw = CWIND * DIFF.tell, k = e.t / cw;
       if (e.t >= cw) { e.state = 'charge'; e.t = 0; play(c, 'run', { ts: 1.4 }) || play(c, 'walk', { ts: 2.4 }); snd('roar', { vol: 0.7, rate: 1.1 }) } return [0, 0, 0] }
     if (e.state === 'charge') { if (Math.hypot(P.x - e.x, P.z - e.z) < 3.7 && !e.hitP) { e.hitP = true; hurtPlayer(e.D.dmg, e.cx, e.cz); e.t = 9; e.bk = 2.4 }  /* it hits, stops, and backs off down the street */
@@ -728,7 +730,13 @@ function slotOf(e) { if (e.slot === undefined || !(CLOCK.t < e.slT)) { e.slT = C
 function crawler(e, dt, dist, ux, uz) { const c = e.c; if (e.state === 'lunge' || e.state === 'wind' && e.t > 9) e.state = 'move';
   if (e.state === 'move') { const vis = seenNow(e); if (vis) e.vis = (e.vis || 0) + dt; play(c, 'crawl', { ts: dist > 5.8 || dist < 5 ? 1.5 : 0.5 }); if (dist < 6 && e.cool <= 0 && vis && winding() < DIFF.wind) { e.state = 'wind'; e.t = 0; snd('zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 0.9, gap: 0.25, max: 2 }) } return dist > 5.6 ? [ux, uz] : dist < 5.1 ? [-ux, -uz, 1.6] : [0, 0, 0]  /* nearer than this it is under the bottom edge of the view */ }
   if (lostIt(e)) return [0, 0, 0]; const T = tellOf(e) * 1.1; if (e.t >= T) { e.state = 'move'; e.cool = e.D.cool + 0.6; hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }) } return [0, 0, 0] }
+/* 0.29.0 the screamer: a patient who keeps back. Two seconds in view, then the ring closes and it screams for more. Any hit stops the breath it was taking */
+function screamer(e, dt, dist, ux, uz) { const c = e.c; if (e.state === 'lunge') e.state = 'move';
+  if (e.state === 'wind') { if (e.t >= tellOf(e) * 1.5) { e.state = 'move'; e.cool = 7; e.sn = (e.sn || 0) + 1; snd('rshriek', { vol: 1, x: e.x, z: e.z, rate: 0.82 }); shake(0.3); HOOK.scream(e) } return [0, 0, 0] }
+  if (seenNow(e)) e.vis = (e.vis || 0) + dt; if (e.vis > 2 && e.cool <= 0 && (e.sn || 0) < 3) { e.state = 'wind'; e.t = 0; if (c.acts.attack) play(c, 'attack', { once: true, ts: 0.9, fade: 0.1 }); return [0, 0, 0] }
+  play(c, dist > 8.5 ? 'walk' : c.acts.idle ? 'idle' : 'walk', { ts: 0.8 }); return dist > 8.5 ? seek(e, dist, ux, uz) : [0, 0, 0] }
 function stand(e, dt, dist, ux, uz, fast) {
+  if (e.scr && !e.crawl) return screamer(e, dt, dist, ux, uz);
   if (e.crawl) return crawler(e, dt, dist, ux, uz);
   const c = e.c, M = e.mk || (e.mk = e.D.mark + (Math.random() * 2 - 1) * 0.35);
   if (e.state === 'move') { const vis = seenNow(e); if (vis) e.vis = (e.vis || 0) + dt; const see = vis && los(e.x, e.z, P.x, P.z);

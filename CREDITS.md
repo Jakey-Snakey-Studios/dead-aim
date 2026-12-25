@@ -156,3 +156,15 @@ Reduced, joined and compressed by tools/tunnel.mjs (assets/tunnel):
 - "Work Light" by HippoStance, CC BY 4.0: https://sketchfab.com/3d-models/278dd26f90d544a8941d347bef0ebf40
 - "Pirate Ship Lantern" by Stuffin3D.com, CC0: https://sketchfab.com/3d-models/8f9b3f3f495b482c9954c145c2e32e0e
 - Water splashes (sfx/splash1, splash2): "Water Splash And Sand Footsteps" by peludo, CC0: https://opengameart.org/content/water-splash-and-sand-footsteps
+
+## Mercy General (0.29.0, test page)
+Reduced, joined and compressed by tools/hospital.mjs (assets/hospital):
+- "Hospital Bed" by loxfear, CC BY 4.0: https://sketchfab.com/3d-models/f8c13a19e84343e7b644c19f7b9488d3
+- "Curtain -Emergency -Injection -Hospital - 14MB" by Mehdi Shahsavan, CC BY 4.0: https://sketchfab.com/3d-models/521e1c0def86420886c56842d9ae0f90
+- "Hospital Trolley" by creative_beast, CC BY 4.0: https://sketchfab.com/3d-models/6fa14ba57e324d288b5a42632f19d97f
+- "Crutch and IV Drip" by Matt LeMoine, CC BY 4.0: https://sketchfab.com/3d-models/5cc65c6aed374220b67f7d60e679153e
+- "Rusty medical cart" by CarlosTorresVFX, CC BY 4.0: https://sketchfab.com/3d-models/508d17d0d77c4d10a3a9ddc043241d31
+- "Wheelchair" by Maxence Rouillet, CC BY 4.0: https://sketchfab.com/3d-models/54911b7d81a44991804c87c6fc58c4df
+- "Realistic Medical Equipment and Accessories Set" by daonware, CC BY 4.0: https://sketchfab.com/3d-models/5460fb2767c6468eb88466d2555d273b
+- "Small modern reception counter" by DZigner, CC BY 4.0: https://sketchfab.com/3d-models/c8392731f0da42d68042013df924ea66
+- "Operating Table" by shashkinv1ad, CC BY 4.0: https://sketchfab.com/3d-models/e3a4512227d34b098e2ef0d11c8a80fd

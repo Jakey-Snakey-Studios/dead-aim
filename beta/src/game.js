@@ -4,7 +4,7 @@
 import { FLOOR, VMR, glowTex, THREE, $, S, R, cam, DESK, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, LOWGFX, warmGuns, buildShaders, HOLD, warmDraw, TOUCH } from './core.js';
 import { preloadMusic, loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, setSfxVol, setMusicOn, setMusicVol, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, clearAir, FX, explosion, sparks, dust, muzzleLight, impactHit, armourHit } from './fx.js';
-import { LEVELS } from './levels.js'; import { TRAIN } from './subway.js'; import { FLOOD } from './tunnel.js';
+import { LEVELS } from './levels.js'; import { TRAIN } from './subway.js'; import { FLOOD } from './tunnel.js'; import { HOSP } from './hospital.js';
 import { screenFlash, joinStreet, LINTEL, W, LV, useLevel, lightAll, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, walkDist, clearWalk, flowDir, freeOfBld, resetBarrels, warmWrecks } from './world.js';
 import { stepStill } from './batch.js';
 import { shootFence, blastFence, resetFences, stepFences, rattleAt, burstAt } from './fence.js';
@@ -484,7 +484,7 @@ function scan(o, d, g, tracerOn) {
   // pickups lying on the street: shoot them to take them
   for (const p of PICK) { const tp = (p.x - o.x) * d.x + (0.55 - o.y) * d.y + (p.z - o.z) * d.z; if (tp < 0.5 || tp > stopT + 0.5 || p.t > p.life || (p.kind === 'gun' && GS.w !== 'rifle')) continue;  /* 0.2.1: a heavy gun in hand is never swapped by a stray round */
     const q = Math.hypot(o.x + d.x * tp - p.x, o.y + d.y * tp - 0.55, o.z + d.z * tp - p.z); if (q < (p.kind === 'gun' ? 1.05 : 0.8)) { collect(p); return true } }
-  if (LVL.id === 'tunnel' && FLOOD.shot(o, d, stopT)) { addScore(500); return true }
+  { const pts = LVL.shot && LVL.shot(o, d, stopT); if (pts) { addScore(pts); return true } }
   let left = (g.pierce || 0) + 1, hitAny = false, endT = stopT;
   for (const h of hits) { if (h.t > stopT || left <= 0) break; left--; hitAny = true; endT = h.t;
     const e = h.e, dx = d.x / (hl || 1), dz = d.z / (hl || 1), boss = e.type === 'boss';
@@ -603,6 +603,8 @@ setHooks({
     h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); G.hpDirty = true },
   onPlayerDown() { later(1.3, () => { if (G.state === 'play') contScreen() }) },
   onGun(name) { const k = Object.keys(GUN).find(k => GUN[k].name === name); if (k) giveHeavy(k) },
+  hurl: e => LVL.id === 'hospital' && HOSP.hurl(e),
+  scream() { if (G.phase === 'stop' && G.stopNode) { G.q.push('walker', 'walker', 'runner', 'walker'); banner('It Called More', 'Shoot The Screamer First') } },
   /* 0.14.0 the Marauder calls for help each time he is badly hurt */
   horde() { if (G.phase === 'stop' && G.stopNode) { G.q.push('walker', 'walker', 'walker', 'runner'); banner('He Calls For Help', LVL.boss ? LVL.boss.hint : 'Shoot The Red Ring') } },
   blast
@@ -687,6 +689,7 @@ function waiting(b, n, ox = VIEW.x, oz = VIEW.z) { const base = Math.atan2(b.loo
 function plan(x, z) { BODIES.push([x, z, 0]) }
 function planNext(from) { BODIES.length = 0; if (LVL.mode) return; const nx = ROUTE[STOPS[from + 1]], s0 = from < 0 ? 0 : ROUTE[STOPS[from]].s; if (!nx) return; const len = nx.s - s0;
   for (let k = 0, n = len > 12 ? 1 : 0; k < n; k++) for (let i = 0; i < 12; i++) { routeAt(s0 + rnd(0.45, 0.85) * len, _r); const sd = (Math.random() < 0.5 ? -1 : 1) * rnd(0.9, 1.7), x = _r.x + _r.tz * sd, z = _r.z - _r.tx * sd; if (!blocked(x, z)) { plan(x, z); break } }
+  /* 0.29.0 bodies a stage puts there itself (stop.lie): they get up when you arrive */ for (const [x, z] of nx.stop.lie || []) plan(x, z);
   /* 0.23.0 no more bodies getting up in the middle of a fight: with set ways in, that was the one thing left that came from nowhere */ }
 function stepBodies(dt, now = false) { if (!now && (SW.bt = (SW.bt || 0) - dt) > 0) return; SW.bt = 0.25; for (let i = BODIES.length - 1; i >= 0; i--) { const [x, z] = BODIES[i]; if (!now && !(unseen(x, z) || Math.hypot(x - VIEW.x, z - VIEW.z) > 24)) continue; BODIES.splice(i, 1); const e = spawn('walker', x, z); if (!rise(e, 1.15)) { e.alive = false; e.dead = 6; e.c.root.visible = false; continue } e.lie = true; e.c.cur.paused = true; e.rise = 99; FX.blood.add(x, z, rnd(1, 1.4)) } }
 const wake = (e, d = 0) => { e.lie = false; later(d, () => { if (!e.alive) return; e.c.cur.paused = false; e.rise = 1.15; e.face = Math.atan2(VIEW.x - e.x, VIEW.z - e.z); snd('zmoan', { vol: 0.7, x: e.x, z: e.z }) }) };
@@ -719,6 +722,7 @@ function startBeat(i) {
   { let n = Math.max(0, G.pre || 0); G.pre = 0; if (!n && !b.horde && !b.boss && !b.train && !b.from && Math.abs(wrapA(yawTo(b.look[0], b.look[1]) - VIEW.yw)) > halfW() * 1.3) n = waiting(b, 3); for (; n > 0; n--) { const j = G.q.indexOf('walker'); if (j < 0) break; G.q.splice(j, 1) } }
   /* 0.2.1: the beat's crate waits until the heavy gun in hand is spent */
   const crate = () => { if (G.state === 'end' || G.state === 'title') return; if (GS.w !== 'rifle') return later(1, crate); /* 0.21.0 only where a shot from your eye reaches it: it could land behind a turnstile, glowing and out of reach */ const a0 = Math.atan2(b.look[0] - VIEW.x, b.look[1] - VIEW.z); let cx = 0, cz = 0; for (let i = 0; i < 24; i++) { const a = a0 + rnd(-0.3, 0.3), L = i < 10 ? 7.5 : 7.5 - (i - 9) * 0.27, sx = Math.sin(a), sz = Math.cos(a); cx = VIEW.x + sx * L; cz = VIEW.z + sz * L; if (!blocked(cx, cz) && !rayCover(VIEW.x, VIEW.z, sx, sz, L - 0.3, 0.45)) break } dropGun(cx, cz, b.crate) }; if (b.crate) later(0.6, crate);
+  if (b.screamer) later(b.wait ? b.wait : 0.8, () => { if (G.stopNode?.stop.beats[G.beat] !== b) return; const e = spawn('runner', b.screamer[0], b.screamer[1]); e.scr = true; if (e.c.gore) { e.shT = 0; e.c.gore.u.uSh.value = 0 } });
   if (b.hint) later(2.6, () => { if (G.stopNode?.stop.beats[G.beat] === b) banner(b.hint[0], b.hint[1]) });
   if (b.rattle) rattleAt(b.rattle[0], b.rattle[1], b.rattle[2]);
   if (b.burst) later(b.burst[2], () => { if (G.state !== 'play' || G.stopNode?.stop.beats[G.beat] !== b) return; if (burstAt(b.burst[0], b.burst[1], 1)) { W.dirty = true; for (const [x, z] of b.burst[3]) { const j = G.q.indexOf('walker'); if (j < 0) break; G.q.splice(j, 1); spawn('walker', x, z) }  /* the ones who were pushing stand right behind the boards as they fly */ dust(b.burst[0], b.burst[1]); shake(0.45); snd('crumble', { vol: 1, x: b.burst[0], z: b.burst[1], rate: 0.8 }); snd('zmoan', { vol: 0.9, x: b.burst[0], z: b.burst[1] }) } });
@@ -913,7 +917,7 @@ function tick(rdt, doDraw = true) {
   let dt = Math.min(0.05, rdt); if (CAM.stop > 0) { CAM.stop -= dt; dt *= 0.08 } const sdt = dt * timeScale();
   CLOCK.t += sdt; stepLater(); beginFX();
   if (G.state === 'play') {
-    VM.visible = !SET.lg && !P.dead; if (VMR.fill) { const u = LVL.id === 'subway' || LVL.id === 'tunnel' ? 2 : LVL.id === 'diner' ? 1 : 0; VMR.fill.intensity = [1.1, 1.6, 2][u]; VMR.fill.color.setHex(u === 2 ? 0xe2e8f0 : 0xffd2a0); VMR.fill.position.x = u ? -0.3 : 0.25 }  /* 0.26.1 indoors the light sits on the side of the gun that faces you: from the right it only caught the top edge */ stepDirector(sdt); stepBodies(sdt); stepShow(sdt);
+    VM.visible = !SET.lg && !P.dead; if (VMR.fill) { const u = LVL.id === 'subway' || LVL.id === 'tunnel' || LVL.id === 'hospital' ? 2 : LVL.id === 'diner' ? 1 : 0; VMR.fill.intensity = [1.1, 1.6, 2][u]; VMR.fill.color.setHex(u === 2 ? 0xe2e8f0 : 0xffd2a0); VMR.fill.position.x = u ? -0.3 : 0.25 }  /* 0.26.1 indoors the light sits on the side of the gun that faces you: from the right it only caught the top edge */ stepDirector(sdt); stepBodies(sdt); stepShow(sdt);
     if ((CLOCK.f & 7) === 0) flow(P.x, P.z);
     stepView(sdt, rdt); if (G.bot) stepBot(rdt); stepGun(sdt); stepNades(sdt);
     frontOnly(sdt); stepEnemies(dt, sdt); stepOut(sdt); stepClimb(); stepFallen(sdt); stepPickups(sdt); LVL.step?.(sdt);
@@ -1003,7 +1007,7 @@ $('ver').textContent = 'v' + VERSION; applySet(); volApply();
   joinStreet();
   R.shadowMap.autoUpdate = false;  // the moon's shadows redraw every other frame (half the shadow cost; nothing moves far in 33 ms)
   makePlayer(); W.P = P; W.EN = EN; P.c.root.visible = false; buildVM();
-  warmPools({ worker: 33, officer: 33, cop: 9, runner: 34, boss: 1, motor: 1 });  /* 0.9.2: +22 each for horde zombies swapped to full rigs up close */
+  warmPools({ worker: 33, officer: 33, cop: 9, runner: 34, boss: 1, motor: 1, surgeon: 1 });  /* 0.9.2: +22 each for horde zombies swapped to full rigs up close */
   dropGun(0, -60, 'shotgun'); dropGun(4, -60, 'hmg'); explosion(0, -60, 0.1, { loud: false });
   for (const v of Object.values(VMG)) v.g.visible = true; vmFlash.visible = true;
   cam.position.set(2.8, EYE, 30); cam.lookAt(0, 1.4, 0); cam.updateMatrixWorld();
@@ -1020,5 +1024,5 @@ $('ver').textContent = 'v' + VERSION; applySet(); volApply();
 
 // ---------- test hook ----------
 setHeadQuery(() => G.lastHS);
-window.__da = { FLOOD, stopAt, dropGun, unseen: (...a) => unseen(...a), blocked, waysOf, entrance: b => entrance(b), HSTAT, G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, bodyHit, headBone, tick: (dt, d = true) => tick(dt, d), draw, fire, DIFF, SET, weakPos, hitBones, popFlash, spawn, setGun, giveHeavy, throwNade, startReload,
+window.__da = { FLOOD, HOSP, stopAt, dropGun, unseen: (...a) => unseen(...a), blocked, waysOf, entrance: b => entrance(b), HSTAT, G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, bodyHit, headBone, tick: (dt, d = true) => tick(dt, d), draw, fire, DIFF, SET, weakPos, hitBones, popFlash, spawn, setGun, giveHeavy, throwNade, startReload,
   manual(on) { G.manual = on }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight } };
