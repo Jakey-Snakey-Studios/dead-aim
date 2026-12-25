@@ -17,8 +17,9 @@ import { loadProbe, finishLook, bulletHole, LOOK } from './look.js';
 import { voxRay } from './shape.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
-export const VERSION = '0.30.0';
+export const VERSION = '0.31.0';
 export const CHANGES = [
+  ['0.31.0 First Light', 'A new Level 7, the last one: up a parking garage to the roof, in five stops', 'Shoot a parked car and its alarm draws them off', 'Shoot the wedge on the ramp and let the car roll', 'Riot officers: knock the helmet off first', 'They pile up against the roof wall. Shoot the pile down', 'The sun comes up over the last fight, and you get out'],
   ['0.30.0 The Orpheum', 'A new Level 6: an old picture palace, still running its last show, in five stops', 'Drop the marquee sign and the chandeliers on whoever is under them', 'The Usher blinds you with his torch: shoot it out of his hand', 'A full house watches the film until the reel burns, then they all turn round', 'A new boss, the Leading Man, in front of the burning screen', 'The score comes up over the last thing you saw'],
   ['0.29.0 Mercy General', 'A new Level 5: a hospital with the lights on, in five stops', 'Shoot through the ward curtains: you can see who is standing behind them', 'The Screamer calls more of them. Hit it before it gets its breath', 'Hold the lift as its doors open on one floor after another', 'A new boss, the Surgeon: shoot what he throws, and drop the lamp on him', 'Every boss gets an entrance, every level an arrival', 'Somebody went this way before you: follow the paint, and listen for the radio', 'The train no longer shakes your aim away'],
   ['0.28.1 Softer Nights', 'Street lamps glow without the hard white glare', 'Moon shadows hold still while you move'],

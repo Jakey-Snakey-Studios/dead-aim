@@ -164,7 +164,7 @@ export const LEVELS = [
       { p: [0, -21.6] }, { p: [2, -23.1] }, { p: [13.5, -23.1] }
     ] },
   /* 0.31.0 Level 7 (docs/next-four-stages.md): up the parking garage to the roof. dawn: how light it gets (0..1); riot: how many officers come in helmet and vest; pile: they heap up against the wall */
-  { id: 'dawn', soon: true, arrive: 0.7, radio: 'Rotors Are Turning. We Lift At First Light, With Or Without You.', name: 'Dawn', full: 'Dawn', place: 'Parking Garage', time: 'Before Dawn', clear: 'You Made It Out', finale: (...a) => DAWN.finale(...a), build: buildDawn, boss: { rig: 'boss', name: 'The Marauder', hint: 'Shoot The Red Ring' },
+  { id: 'dawn', arrive: 0.7, radio: 'Rotors Are Turning. We Lift At First Light, With Or Without You.', name: 'Dawn', full: 'Dawn', place: 'Parking Garage', time: 'Before Dawn', clear: 'You Made It Out', finale: (...a) => DAWN.finale(...a), build: buildDawn, boss: { rig: 'boss', name: 'The Marauder', hint: 'Shoot The Red Ring' },
     beat: (b, G) => DAWN.beat(b, G), step: dt => DAWN.step(dt), reset: () => DAWN.reset(), shot: (o, d, s) => DAWN.shot(o, d, s), armour: (...a) => DAWN.armour(...a),
     route: [
       { p: [0, 34.6] },

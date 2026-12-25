@@ -1,6 +1,6 @@
 # Nobody Leaves Hollis Street Changelog
 
-## 0.31.0 (in progress) Dawn (Working Name)
+## 0.31.0 (Dec 25, 2026) First Light (Test Page; the level is called Dawn, a working name)
 - **Level 7, the parking garage** (beta/src/dawn.js, models by tools/dawn.mjs): The Barrier, The Ramp, Open Sides, The Roof, The Way Out. Car alarms draw them off, a parked car rolls down the ramp, riot officers wear helmets and vests, bodies heap up against the wall, and the sun comes up over the last fight.
 
 ## 0.30.0 (Dec 25, 2026) The Orpheum (Test Page, Working Name)
