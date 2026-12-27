@@ -1,15 +1,16 @@
 // Hollis Street QA (headless Edge on the RTX, muted). See tools/qa/README.md.
-import { chromium } from 'playwright-core';
+import { chromium as real } from 'playwright-core';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 const ROOT = process.argv[2];
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.ktx2': 'image/ktx2', '.wasm': 'application/wasm', '.css': 'text/css', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
 const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0].split('#')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return } r.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); r.end(d) }) }).listen(0);
-const br = await chromium.launch({ channel: 'msedge', headless: true, args: ['--mute-audio', '--use-angle=d3d11', '--ignore-gpu-blocklist'] });
+/* SOFT=1 runs on the processor; otherwise the card, through card.mjs. PAGE=beta/index.html scans the test page */ const SOFT = !!process.env.SOFT, PAGE = process.env.PAGE || 'index.html';
+const br = await (SOFT ? real : (await import('./card.mjs')).chromium).launch({ channel: 'msedge', headless: true, args: SOFT ? ['--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu'] : ['--mute-audio', '--use-angle=d3d11', '--ignore-gpu-blocklist'] });
 /* z-fight scan: from points along the rail, render the view twice with the camera nudged 1 mm and count pixels that flip colour
    (z-fighting flips whole pixels; real motion of 1 mm moves almost nothing). Saves a heat image per view. */
 const LV = +(process.argv[3] || 0), TAG = process.argv[4] || 'z', OUT = process.argv[5] || 'zout'; fs.mkdirSync(OUT, { recursive: true });
-const pg = await br.newPage({ viewport: { width: 1280, height: 720 } }); const log = []; pg.on('pageerror', e => log.push(e.message));
-try { await pg.goto(`http://localhost:${srv.address().port}/index.html`); await pg.waitForFunction(() => window.__ready, null, { timeout: 150000 });
+const pg = await br.newPage({ viewport: SOFT ? { width: 800, height: 450 } : { width: 1280, height: 720 } }); const log = []; pg.on('pageerror', e => log.push(e.message));
+try { await pg.goto(`http://localhost:${srv.address().port}/${PAGE}?look=0`); await pg.waitForFunction(() => window.__ready, null, { timeout: 150000 });
   await pg.evaluate(LV => __da.start(LV), LV); await pg.waitForFunction(() => __da.G.state === 'play'); await pg.waitForTimeout(800);
   const res = await pg.evaluate(() => { const { cam, draw, R, VM, ROUTE, EN, G } = __da; G.manual = true; for (const e of EN) { e.alive = false; if (e.c && e.c.root) e.c.root.visible = false }
     const C = document.createElement('canvas'), W = R.domElement.width, H = R.domElement.height; C.width = W; C.height = H; const x = C.getContext('2d', { willReadFrequently: true });

@@ -40,7 +40,7 @@ export const LEVELS = [
       { p: [0.2, -17.6], stop: { name: 'The Horde', beats: [
         { step: 2, look: [0, -36], waves: [['horde', 130]], d: [12, 20], horde: true, cap: () => 46, crate: 'hmg', from: [[-10, -31.6], [-12, -35.2], [-11, -34.6], [10, -31.6], [12, -33], [11, -34.6]], fromK: 1, cam: { h: 2.1, p: -0.03, f: 0.92, d: 0.4 }, back: [[0, 0.4, -1], [1.3, 0.85, 0.6]] }] } },
       { p: [0, -19.8], stop: { name: 'The Marauder', beats: [
-        { look: [0, -36], waves: [['walker', 6]], d: [10, 16], boss: true, from: [[-8.6, -31.4], [-9.4, -32.2], [8.6, -31.4], [9.4, -32.2]], cam: { h: 1.1, p: 0.07 }, back: [[0, 0.4, -1], [1.4, 0.8, 0.5]] }] } }
+        { look: [0, -36], waves: [['walker', 6]], d: [10, 16], boss: true, out: [-9.4, -32.2], at: [-2.5, -34.5], from: [[-8.6, -31.4], [-9.4, -32.2], [8.6, -31.4], [9.4, -32.2]], cam: { h: 1.1, p: 0.07 }, back: [[0, 0.4, -1], [1.4, 0.8, 0.5]] }] } }
     ] },
   /* Level 2: in through Rosie's front door, a fight in the dining room, through the kitchen and out the back into the alley.
      Tight rooms: zombies climb in over window sills and the serving hatch, come through the doors, and over the yard fences
@@ -59,7 +59,7 @@ export const LEVELS = [
       { p: [6, -0.5], stop: { name: 'The Back Door', beats: [
         { cam: { h: 1.2, p: 0.05, d: 0.5 }, back: [[0, 0.5, -1], [1.3, 0.8, 0.45]], rattle: [5.4, -9.2, 2.4], step: 3, look: [6, -10], waves: [['walker', 6], ['runner', 2]], d: [5, 12], from: [[3.2, -11.6], [4, -12.4], [7.8, -11.8], [8.2, -12.4]], fromK: 0.85 },
         { cam: { h: 1.45, p: 0.01, d: 1, f: 0.9 }, back: [[-1, 0.3, 0], [1.5, 0.45, 0.2]], step: 6, look: [-24, -0.5], waves: [['walker', 7], ['runner', 3]], d: [8, 18], from: [[-14.6, 3.7], [-15, 4.5], [-6.2, -5], [-7.2, -5.8]], crate: 'hmg' }] } },
-      { p: [-9, -0.5], stop: { name: 'The Fences', beats: [
+      { p: [-9, -0.5], stop: { name: 'The Fences', stay: [{ x: -10.2, z: -10, own: true }, { x: -9, z: -10.3, own: true }, { x: -7.7, z: -10, own: true }], beats: [
         { cam: { h: 2.0, p: -0.05, d: 0.5 }, back: [[0, 0.5, -1], [0.6, 0.95, 1.4]], rattle: [-9, -9.2, 1.7], burst: [-9, -9.2, 1.7, [[-10.2, -10], [-9, -10.3], [-7.7, -10]]], step: 3, look: [-9, -10], waves: [['walker', 8], ['runner', 3]], d: [5, 12], from: [[-13.1, -11.9], [-13, -12.8], [-4.9, -11.9], [-5, -12.8]], fromK: 0.85 },
         { cam: { h: 1.25, p: 0.03, d: 1, f: 0.88 }, back: [[-1, 0.3, 0], [1.3, 0.8, 0.45]], step: 3, look: [-30, -0.5], waves: [['walker', 8], ['runner', 4]], d: [8, 18], from: [[-14.8, 3.9], [-15.2, 4.7], [-33.2, -0.9], [-33.8, -0.3]] }] } },
       { p: [-24, -0.5], stop: { name: 'Dead End', beats: [

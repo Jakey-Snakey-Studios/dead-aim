@@ -1,5 +1,5 @@
 /* Finds the faults you otherwise only notice on screen. The bot plays each stage; almost nothing is drawn, so a stage takes well under a minute.
-   node tools/qa/faults.mjs <stage index..>     (0 is Level 1; take a turn in the test queue first)
+   SOFT=1 node tools/qa/faults.mjs <stage index..>     (0 is Level 1; take a turn in the test queue first)
    STUCK   a living zombie, away from you, that has not moved for six seconds
    SOLID   a zombie standing inside a wall or a prop
    SPAWN   a way in that is inside something, far off, well outside the picture, or in plain view
@@ -10,11 +10,12 @@ import { createRequire } from 'node:module'; import http from 'node:http'; impor
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../..'); let pw; for (const p of [HERE, path.resolve(ROOT, '../../../tools/qa')]) { try { pw = createRequire(p + '/x.js')('playwright-core'); break } catch {} } if (!pw) throw new Error('playwright-core not found: npm install in tools/qa');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
 const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); r.end(d) }) }).listen(0);
-const br = await pw.chromium.launch({ channel: 'msedge', headless: true, args: ['--mute-audio', '--use-angle=d3d11', '--ignore-gpu-blocklist'] }), pg = await br.newPage({ viewport: { width: 640, height: 360 } }), log = [];
+/* SOFT=1 runs on the processor; otherwise the card, through card.mjs */ const SOFT = !!process.env.SOFT;
+const br = await (SOFT ? pw : await import('./card.mjs')).chromium.launch({ channel: 'msedge', headless: true, args: SOFT ? ['--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu'] : ['--mute-audio', '--use-angle=d3d11', '--ignore-gpu-blocklist'] }), pg = await br.newPage({ viewport: { width: 640, height: 360 } }), log = [];
 pg.on('pageerror', e => log.push('ERROR ' + e.message)); pg.on('response', r => { if (r.status() >= 400) log.push(r.status() + ' ' + new URL(r.url()).pathname) });
 await pg.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); let next = 0; window.requestAnimationFrame = f => raf(function g(t) { if (t < next) return raf(g); next = t + 66; f(t) }) });
 let bad = 0;
-try { await pg.goto(`http://localhost:${srv.address().port}/beta/index.html?look=0`, { waitUntil: 'commit' }); await pg.waitForFunction(() => window.__ready, null, { timeout: 60000, polling: 200 });
+try { await pg.goto(`http://localhost:${srv.address().port}/beta/index.html?look=0`, { waitUntil: 'commit' }); await pg.waitForFunction(() => window.__ready, null, { timeout: 150000, polling: 200 });
   for (const li of process.argv.slice(2).map(Number)) { await pg.evaluate(async i => { __da.manual(true); await __da.start(i) }, li); await pg.waitForFunction(() => __da.G.state === 'play', null, { polling: 100, timeout: 90000 });
     await pg.evaluate(() => { const D = __da, W = D.W, out = window.OUT = new Map(), say = window.SAY = (k, s) => out.set(k, (out.get(k) || [0, s]).map((v, i) => i ? s : v + 1)), r1 = v => +v.toFixed(1);
       const loc = (b, x, z) => { const ox = x - b.cx, oz = z - b.cz; return [Math.abs(ox * b.c - oz * b.s), Math.abs(ox * b.s + oz * b.c)] };

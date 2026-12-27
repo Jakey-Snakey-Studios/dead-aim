@@ -163,7 +163,7 @@ export async function buildTunnel() {
       lamp(CARX + 6.2, 2.45, CARZ, COLD, 0.5, { size: 0.8, o: 0.4, fl: true }); lamp(CARX - 5.8, 2.45, CARZ, COLD, 0.6, { size: 0.8, o: 0.4, fl: true }) }
     /* ---------- the junction ---------- */
     { const c = put('crate', -19.5, -5.6, Math.PI / 2, { len: 1.4, y: 0.25 }); work(-19.5, c ? c.box.h - 0.02 : 0.8, -5.6, -Math.PI / 2, 1.2) } put('barrel', -19.3, -8, 0, { h: 0.95 }); put('barrel', -19.4, -9.1, 2, { h: 0.95 }); put('ubox', -19.2, 8.4, -Math.PI / 2, { h: 1.7 });
-    flare(-30.6, 1.7, -9.6, 1.1); flare(-30.6, 1.7, 2, 1.0); lamp(-21.8, 5.4, -14.5, WARM, 0.8, { size: 1.1 });
+    flare(-30.6, 1.7, -9.6, 1.1); flare(-30.6, 1.7, 2, 1.0); /* 0.34.0 the crew had this end lit: you see the mouth the crowd comes out of, and what was stacked beside it */ work(-30.45, 2.9, -16.4, Math.PI / 2, 1.25); work(-22.2, 3, -19.35, 0, 1.15); put('wcrate', -22.1, -18.9, 0.15, { len: 0.9, y: 0.1 }); put('barrel', -21.1, -19, 1, { h: 0.95 }); put('barrel', -30.1, -15.9, 2, { h: 0.95 }); lamp(-21.8, 5.4, -14.5, WARM, 0.8, { size: 1.1 });
     /* ---------- the east tunnel and the shaft ---------- */
     { const c = put('crate', -10, -13.3, 0.1, { len: 1.0, y: 0.2 }); flare(-10, c ? c.box.h - 0.02 : 0.6, -13.3, 0.9) }
     FLOOD.work = [work(4.2, 3.3, -23.6, 0, 1.15), work(12.8, 3.3, -6.4, Math.PI, 1.15), work(13.6, 3.3, -23.6, 0, 1.15), work(4.4, 3.3, -6.4, Math.PI, 1.15)];
