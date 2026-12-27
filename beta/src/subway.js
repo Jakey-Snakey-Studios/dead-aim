@@ -91,6 +91,7 @@ function dress(scene) { scene.updateMatrixWorld(true); const mats = {};
     /* 0.27.0 (Jacob: "the stairs in the train station are broken and clipping"): a wall hung over each stairway at 2.6 m, so from where you stand everybody on the stairs was a pair of legs. Each opening now runs up to
        the ceiling, the slope over the stairs starts from there, and the EXIT signs hang just under it */
     for (const [ax, at, lo, hi] of [['x', 14, 17, 21], ['x', 30, 17, 21], ['z', 25, 19, 25]]) { const o = ax === 'x' ? 'z' : 'x', across = c => c[o] > lo - 0.01 && c[o] < hi + 0.01;
+      /* 0.34.0 the side walls stop at the landing, so whoever comes down has walked in round the corner from the street */ if (/^tile/.test(n) && ax === 'x') moveTris(m, c => (Math.abs(c.z - lo) < 0.03 || Math.abs(c.z - hi) < 0.03) && (at === 14 ? c.x < 13.99 && c.x > 5.3 : c.x > 30.01 && c.x < 38.7), v => { v.x = at === 14 ? Math.max(v.x, 7) : Math.min(v.x, 37) });
       if (/^(tile|band)/.test(n)) moveTris(m, c => Math.abs(c[ax] - at) < 0.03 && across(c) && c.y > 2.55 && c.y < 3.41);
       if (/^ceil/.test(n)) moveTris(m, c => across(c) && (at === 14 ? c.x < 13.9 && c.x > 6 : c[ax] > at + 0.1 && c[ax] < at + 8) && c.y > 2.7, v => { if (Math.abs(v[ax] - at) < 0.03 && v.y < 2.7) v.y = 3.4 });
       if (/^(plate|signtxt|steel)/.test(n)) moveTris(m, c => Math.abs(c[ax] - at) < 0.12 && across(c) && c.y > 2.7 && c.y < 3.2, v => { v.y += 0.24 }) }
@@ -105,8 +106,9 @@ function dress(scene) { scene.updateMatrixWorld(true); const mats = {};
   shapeOf(row, addBox(18.4, 14, 2.56, 0.18, 0, 1, null, true)); shapeOf(row, addBox(25, 14, 1.76, 0.18, 0, 1, null, true));  /* cabinets and arms: one line to get over */
   /* the wall over each way in */
   lintel('subway', 'x', 14, 17, 21, 3.4, 7); lintel('subway', 'x', 30, 17, 21, 3.4, 7); lintel('subway', 'z', 25, 19, 25, 3.4, 7);
-  /* 0.27.0 a step of ground out past the street doors, so they walk in out of the dark instead of fading in on the landing */
-  for (const x of [4.6, 39.4]) addBox(x, 19, 0.85, 2, 0, 4.4, null, true).ramp = [0, 0]; lintel('subway', 'x', -26, 5, 9, 2.55, 7); lintel('subway', 'x', -26, -4.5, 1, 3.2, 7);
+  /* 0.34.0 the pavement either side of each landing: they come round the corner from here */
+  for (const [xa, xb, back] of [[5.4, 7, 5.4], [37, 38.6, 38.6]]) for (const [za, zb] of [[15.2, 17], [21, 22.8]]) { const add = (w, h, mt, x, y, z, rx, ry) => { if (!mt) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mt); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); m.receiveShadow = true; ROOT.add(m) }, x = (xa + xb) / 2, z = (za + zb) / 2; add(xb - xa, zb - za, mats.pfloor, x, 4.4, z, -Math.PI / 2, 0); add(xb - xa, zb - za, mats.ceil, x, 7, z, Math.PI / 2, 0); add(zb - za, 2.6, mats.street, back, 5.7, z, 0, back < 14 ? Math.PI / 2 : -Math.PI / 2) }
+  lintel('subway', 'x', -26, 5, 9, 2.55, 7); lintel('subway', 'x', -26, -4.5, 1, 3.2, 7);
   /* paper: framed maps and notices along the tiles, some torn loose */
   const fr = steel(new THREE.MeshStandardMaterial({ color: 0x8e9498 }), { key: 'st_frame', low: 0.01 }), E = Math.PI / 2, P = (...a) => poster(ROOT, ...a);
   for (const [i, x, z, r] of [[0, 14.02, 15.6, E], [1, 14.02, 22.4, E], [4, 14.02, 23.6, E], [0, 29.98, 22.4, -E], [2, 29.98, 23.8, -E], [7, 18, 24.98, Math.PI], [4, 16.4, 24.98, Math.PI], [2, 26.2, 24.98, Math.PI], [1, 27.6, 24.98, Math.PI]]) P(i, x, 1.62, z, r, 0.85, 1.12, fr);

@@ -73,8 +73,8 @@ export const LEVELS = [
     route: [
       { p: [22, 24.2] },
       { p: [22, 19.6], stop: { name: 'The Turnstiles', beats: [
-        { cam: { h: 1.15, p: 0.09, d: 0.6 }, back: [[-1, 0.7, 0], [0.6, 0.95, 1.4]], step: 3, look: [8, 19], waves: [['walker', 6], ['runner', 1]], d: [5, 12], from: [[4.9, 18.2, 'stair'], [4.9, 19.8, 'stair'], [4.9, 19, 'stair']], fromK: 0.9 },
-        { cam: { h: 1.15, p: 0.09, d: 0.6 }, back: [[1, 0.7, 0], [0.6, 0.95, 1.4]], step: 3, look: [36, 19], waves: [['walker', 6], ['runner', 2]], d: [5, 12], from: [[39.1, 18.2, 'stair'], [39.1, 19.8, 'stair'], [39.1, 19, 'stair']], fromK: 0.9 },
+        { cam: { h: 1.15, p: 0.09, d: 0.6 }, back: [[-1, 0.7, 0], [0.6, 0.95, 1.4]], step: 3, look: [8, 19], waves: [['walker', 6], ['runner', 1]], d: [5, 12], from: [[6.2, 18.2, 'stair', 4.4, 15.9], [6.1, 19.8, 'stair', 4.4, 22.1], [6.4, 19, 'stair', 4.4, 22.2]], fromK: 0.9 },
+        { cam: { h: 1.15, p: 0.09, d: 0.6 }, back: [[1, 0.7, 0], [0.6, 0.95, 1.4]], step: 3, look: [36, 19], waves: [['walker', 6], ['runner', 2]], d: [5, 12], from: [[37.8, 18.2, 'stair', 4.4, 15.9], [37.9, 19.8, 'stair', 4.4, 22.1], [37.6, 19, 'stair', 4.4, 22.2]], fromK: 0.9 },
         { cam: { h: 1.7, p: -0.02, d: 0.8, f: 0.92 }, back: [[0, 0.3, -1], [0.85, 1.05, 1.15]], step: 3, look: [21, 6], waves: [['walker', 7], ['runner', 2]], d: [6, 14], from: [[10.6, 9.2], [9.8, 8.4], [29.2, 10.5], [28.9, 9.8]], crate: 'shotgun' }] } },
       { p: [22, 12.6] },
       { p: [20, 6.6], stop: { name: 'The Platform', beats: [
