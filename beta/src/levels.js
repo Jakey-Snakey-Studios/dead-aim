@@ -40,7 +40,7 @@ export const LEVELS = [
       { p: [0.2, -17.6], stop: { name: 'The Horde', beats: [
         { step: 2, look: [0, -36], waves: [['horde', 130]], d: [12, 20], horde: true, cap: () => 46, crate: 'hmg', from: [[-10, -31.6], [-12, -35.2], [-11, -34.6], [10, -31.6], [12, -33], [11, -34.6]], fromK: 1, cam: { h: 2.1, p: -0.03, f: 0.92, d: 0.4 }, back: [[0, 0.4, -1], [1.3, 0.85, 0.6]] }] } },
       { p: [0, -19.8], stop: { name: 'The Marauder', beats: [
-        { look: [0, -36], waves: [['walker', 6]], d: [10, 16], boss: true, out: [-9.4, -32.2], at: [-2.5, -34.5], from: [[-8.6, -31.4], [-9.4, -32.2], [8.6, -31.4], [9.4, -32.2]], cam: { h: 1.1, p: 0.07 }, back: [[0, 0.4, -1], [1.4, 0.8, 0.5]] }] } }
+        { look: [0, -36], waves: [['walker', 6]], d: [10, 16], boss: true, out: [-9.4, -32.2], at: [-1, -31.2], from: [[-8.6, -31.4], [-9.4, -32.2], [8.6, -31.4], [9.4, -32.2]], cam: { h: 1.1, p: 0.07 }, back: [[0, 0.4, -1], [1.4, 0.8, 0.5]] }] } }
     ] },
   /* Level 2: in through Rosie's front door, a fight in the dining room, through the kitchen and out the back into the alley.
      Tight rooms: zombies climb in over window sills and the serving hatch, come through the doors, and over the yard fences

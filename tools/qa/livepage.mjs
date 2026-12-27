@@ -2,9 +2,10 @@
    node livepage.mjs <picture folder> [address] [second level, hospital] [seconds in each, 16] */
 import { chromium } from './card.mjs'; import fs from 'node:fs';
 const OUT = process.argv[2] || 'shots', URL_ = process.argv[3] || 'https://jakey-snakey-studios.github.io/dead-aim/beta/', SECOND = process.argv[4] || 'hospital', SEC = +(process.argv[5] || 16); fs.mkdirSync(OUT, { recursive: true });
-const br = await chromium.launch({ channel: 'msedge', headless: true, args: ['--mute-audio', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] }), bad = [], T0 = Date.now(), sec = () => ((Date.now() - T0) / 1000).toFixed(1) + ' s'; let files = 0;
+/* SOFT=1 runs on the processor, small and slow, and leaves the card alone */ const SOFT = !!process.env.SOFT;
+const br = await chromium.launch({ channel: 'msedge', headless: true, args: ['--mute-audio', ...(SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu'] : ['--use-angle=d3d11', '--ignore-gpu-blocklist']),'--disable-renderer-backgrounding', '--disable-background-timer-throttling'] }), bad = [], T0 = Date.now(), sec = () => ((Date.now() - T0) / 1000).toFixed(1) + ' s'; let files = 0;
 try {
-  const pg = await br.newPage({ viewport: { width: 1920, height: 1080 } });
+  const pg = await br.newPage({ viewport: SOFT ? { width: 800, height: 450 } : { width: 1920, height: 1080 } });
   pg.on('pageerror', e => bad.push('ERROR ' + e.message)); pg.on('console', m => m.type() === 'error' && bad.push(m.text().slice(0, 300)));
   pg.on('response', r => { files++; if (r.status() >= 400) bad.push(r.status() + ' ' + r.url()) }); pg.on('requestfailed', q => bad.push('failed ' + q.url() + ' ' + (q.failure() || {}).errorText));
   await pg.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); /* 60 a second */ let next = 0, now = -1; window.requestAnimationFrame = f => raf(function g(t) { if (t < next && t !== now) return raf(g); if (t !== now) { now = t; next = t + 16 } f(t) }) });
