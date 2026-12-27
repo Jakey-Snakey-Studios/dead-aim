@@ -1,5 +1,16 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.33.0 (Dec 26, 2026) Townsfolk (Test Page)
+Fourteen new street zombies, made from Microsoft Rocketbox people (MIT). Jacob approved the look of the first six from close-ups on Dec 26 ("Yes, love them. DO more").
+- **Who:** nurse, doctor, orderly, paramedic, firefighter, builder, clerk, guard, chef, trucker, local, teacher, jogger, gymgoer. Each level uses the ones who belong there, beside the old three (`CASTS` in `actors.js`). Only that level's people keep pictures on the graphics card.
+- **How they are made:** `tools/rocketbox/build.py` (Blender: slack jaw, clouded eyes, dead skin, bites, blood, clawed hands, Mixamo bones), `clips.mjs` (moves), `shrink.mjs` (350 to 640 KB each, 120 to 170 KB on Low Graphics).
+- **Moves:** the idle is a real actor tracked from video (CC BY, credited); the rest is Mixamo, fitted to each skeleton.
+- **Fixed on the way:** Rocketbox hair is modelled twice in the same place and flickered, so the inner layer is gone; cloth has its own matte finish.
+- **Specks on the new hair:** three.js drops a material's `defines` when it is copied, so the carved-relief effect ran on hair, which has no relief map. `cast.js` sets `NO_RELIEF` again on the copy.
+- **Phones** get three of the new walkers and the jogger, to stay inside their memory.
+- **Speed,** six in view at Mercy General, 1080p, frame finished on the card: 5.12 ms with the new people, 5.07 with the old (target 10).
+- **Tests:** `tools/qa/people.mjs` (line-ups, close-ups, a real fight, speed) and `tools/qa/boot.mjs` (does the game load; needs no graphics card).
+
 ## 0.32.2 (Dec 25, 2026) Final Polish (Test Page)
 A full pass: the whole campaign played from Level 1 to the ending in one run, with pictures of every fight and walk.
 - **Score:** a continue halved the whole run's score, so a level could end below zero. It halves what this level earned. An S rank needs a run without a continue.

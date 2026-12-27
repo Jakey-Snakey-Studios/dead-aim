@@ -20,6 +20,8 @@ All from the Sonniss GDC Game Audio Bundles in Jacob's Game Assets library (roya
 
 ## Characters And Animation
 - Alien Soldier and Parasite (the Marauder) characters, Pro Rifle Pack and Pro Magic Pack animations: Adobe Mixamo (mixamo.com), used under the Mixamo terms for use inside games.
+- The townspeople among the dead (nurse, doctor, firefighter, builder, office worker, guard): Microsoft Rocketbox avatar library, copyright (c) 2020 Microsoft, MIT licence (assets/hi/ROCKETBOX-LICENSE.txt), https://github.com/microsoft/Microsoft-Rocketbox. Made up as zombies for this game (tools/rocketbox); the torn flesh is from Adobe Mixamo's Copzombie.
+- Their standing sway, and the slump laid over their walks: performed in "Creative Commons: Cromakey Zombie idle footage" by Bennet Artworks (bennet1890), CC BY, https://www.youtube.com/watch?v=F6GJg11S87E. Body points tracked from the video; no footage is used. Other moves: Adobe Mixamo zombie, magic and axe packs.
 
 ## Particle Textures
 - Kenney Particle Pack and explosion sheets (kenney.nl), CC0 (assets/fx2).

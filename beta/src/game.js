@@ -10,15 +10,16 @@ import { stepStill } from './batch.js';
 import { shootFence, blastFence, resetFences, stepFences, rattleAt, burstAt } from './fence.js';
 import { stepAlive, resetAlive, looseAt, shootLoose, blastLoose } from './alive.js';
 import { warmGore, initGore, stepGore, clearGore } from './gore.js';
-import { STAIRS, bossRig, comeIn, strike, react, loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, rewarm, warmPicks, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS, PKG, fit, DIFF, tellOf, hitBones, hitZone, hitReact, joltBody, stairFeet, CWIND } from './actors.js';
-import { unifyWorld, HITLIGHT, BACK, play as playClip } from './cast.js';
+import { STAIRS, bossRig, comeIn, strike, react, loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, setCast, unwarm, rewarm, warmPicks, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS, PKG, fit, DIFF, tellOf, hitBones, hitZone, hitReact, joltBody, stairFeet, CWIND } from './actors.js';
+import { unifyWorld, HITLIGHT, BACK, play as playClip, PEOPLE } from './cast.js';
 import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { loadProbe, finishLook, bulletHole, LOOK } from './look.js';
 import { voxRay } from './shape.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
-export const VERSION = '0.32.2';
+export const VERSION = '0.33.0';
 export const CHANGES = [
+  ['0.33.0 Townsfolk', 'Fourteen new zombies: nurse, doctor, orderly, paramedic, firefighter, builder, office clerk, guard, chef, trucker, local, teacher, jogger and gymgoer', 'Each level has the people who belong there, beside the old three', 'They sway like a real actor playing the dead, and walk, lunge, stagger and fall with their own weight'],
   ['0.32.2 Final Polish', 'A continue halves only what the level has earned so far, and an S rank now means no continues', 'Your pistol is the same steel in every level', 'Mercy General: a clear view of the second laundry fight, a shorter first lift ride, and a local ambulance', 'Dawn: real bricks under the parked wagon, still there to shoot out', 'Close shots no longer fill the screen with smoke'],
   ['0.32.1 Last Breath', 'Going down as the last one falls no longer leaves you in an empty level: continue, and the win counts', 'A lost connection no longer strands you on the loading card', 'Clicks while a level loads are ignored', 'A zombie that wandered off comes back over the edge or up out of its seat, never out of thin air'],
   ['0.32.0 Skyline', 'Real city buildings round the garage roof, with lit windows that fade as the sun comes up', 'Smoother first shots: the pistol, its flash and everything you pick up are made ready behind the loading card'],
@@ -838,7 +839,7 @@ const lvSafe = async (li, live) => { for (let n = 1; ; n++) { try { return await
 async function startLevel(li, fresh) {
   const L = LEVELS[li]; if (!L) return; const me = ++LV.n; G.lv = li;
   if (L.build && !LV.all[L.id]) { G.state = 'load'; fadeBar(0); fadeTo(1, L.full || L.name, true); const r0 = L.r0 ?? LOAD.done; LOAD.onProg = () => fadeBar(0.7 * (LOAD.done - r0) / Math.max(1, LOAD.req - r0)); LOAD.onProg(); await lvSafe(li, () => me === LV.n); if (me !== LV.n) return; LOAD.onProg = null; $('fadeT').textContent = L.full || L.name; fadeBar(0.7) }
-  const wid = L.world || L.id, moved = LV.cur !== wid; useLevel(wid); fitFPS();  /* 0.9.0: a mode can play on another level's world */ setRoute(L); L.reset?.();
+  const wid = L.world || L.id, moved = LV.cur !== wid; useLevel(wid); setCast(wid, R); fitFPS();  /* 0.9.0: a mode can play on another level's world */ setRoute(L); L.reset?.();
   clearEnemies(); clearPickups(); clearFX(); clearGore(); resetAlive(); resetFences(); W.dirty = true; DOORT.clear(); clearLater(); if (resetBarrels) resetBarrels(); for (const n of NADES) S.remove(n.m); NADES.length = 0;
   resetPlayer(ROUTE[0].p[0], ROUTE[0].p[1]); P.c.root.visible = false; P.max = P.hp = SET.easy ? 7 : 5;  /* 0.15.0 lives, as in the others */ P.frags = fresh ? 3 : Math.max(3, P.frags);
   if (fresh) Object.assign(G, { score: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, conts: 0, taken: 0, t0: CLOCK.t, runFrom: li });
@@ -849,7 +850,7 @@ async function startLevel(li, fresh) {
   VIEW.h = EYE; VIEW.dl = VIEW.cp = VIEW.bt = VIEW.sx = VIEW.sz = VIEW.sv = 0; VIEW.ck = 1;
   if (moved) { cam.position.set(VIEW.x, EYE, VIEW.z); cam.lookAt(VIEW.lx, VIEW.ly, VIEW.lz); cam.updateMatrixWorld(); R.shadowMap.needsUpdate = true;
     /* 0.15.1 another level has other lights, so its shaders are new the first time: build them behind the black card instead of freezing for 4 s */
-    if (!LV.warm.has(wid)) { LV.warm.add(wid); if (!$('fade').classList.contains('bar')) fadeBar(0); G.state = 'load'; fadeTo(1, L.full || L.name, true); fadeBar(0.7); await new Promise(r => setTimeout(r, 60)); rewarm(); await buildShaders(cam, null, k => fadeBar(0.7 + 0.27 * k)); if (me !== LV.n) { unwarm(); return } fadeBar(1); await paint(); VM2.env = LOOK.env || null; warmDraw(); unwarm(); if (DESK) for (let i = 0; i < 5; i++) { R.shadowMap.needsUpdate = true; draw(); await paint(); if (me !== LV.n) return } /* 0.32.0 the first full-size pictures take the card 40-80 ms each: they are made under the loading card */ G.state = 'play'; G.t0 += CLOCK.t - G.moveT0; G.lv0.t = G.moveT0 = CLOCK.t } }
+    if (!LV.warm.has(wid)) { LV.warm.add(wid); if (!$('fade').classList.contains('bar')) fadeBar(0); G.state = 'load'; fadeTo(1, L.full || L.name, true); fadeBar(0.7); await new Promise(r => setTimeout(r, 60)); rewarm(); await buildShaders(cam, null, k => fadeBar(0.7 + 0.27 * k)); if (me !== LV.n) { unwarm(); return } fadeBar(1); await paint(); VM2.env = LOOK.env || null; warmDraw(); unwarm(); setCast(wid, R); /* 0.33.0 the warm-up puts everyone's pictures on the card: hand back those who are not in this level */ if (DESK) for (let i = 0; i < 5; i++) { R.shadowMap.needsUpdate = true; draw(); await paint(); if (me !== LV.n) return } /* 0.32.0 the first full-size pictures take the card 40-80 ms each: they are made under the loading card */ G.state = 'play'; G.t0 += CLOCK.t - G.moveT0; G.lv0.t = G.moveT0 = CLOCK.t } }
   $('stL').textContent = L.place; $('st').textContent = L.time; setGun('rifle'); for (const id of ['title', 'end', 'cont', 'pause', 'tally']) $(id).classList.remove('on'); $('boss').classList.remove('on');
   $('hud').classList.add('on'); document.body.classList.add('play'); ambience(true); music('fight'); banner(L.mode ? L.name : 'Level ' + (li + 1), L.mode ? L.tag : L.full || L.name); post(L.place + ', ' + L.time); VIEW.rev = VIEW.fly = null; VIEW.arr = L.arrive ? 1 : 0; letterbox(!!L.arrive); hush(); if (L.radio) later(3.2, () => { if (G.lv === li && G.state === 'play') radio(L.radio) });
   document.documentElement.classList.remove('sc-wait'); hud(true); fadeTo(0);
@@ -1001,7 +1002,7 @@ const SHEETS = ['set', 'how', 'changes', 'cred'];
 function sheet() { const id = SHEETS.find(i => $(i).classList.contains('on')); if (!id) return false; $(id).classList.remove('on'); return true }
 document.addEventListener('click', e => { const o = e.target.closest && e.target.closest('[data-open]'); if (o) { sheet(); $(o.dataset.open).classList.add('on'); const s = $(o.dataset.open).querySelector('.scroll'); if (s) s.scrollTop = 0 } else if (e.target.closest && e.target.closest('[data-back]')) sheet() });
 /* the artists whose CC BY work is in the game (full list with links: CREDITS.md) */
-const CREDITS = [['Zombies And Moves', 'Meshy; Adobe Mixamo; "Umbra Marauder Rig" by DM-913'], ['Guns And Hands', '"Desert Eagle" by ELIZION; "Saiga-12" by 42manako; "M2 Browning .50 Cal Machine Gun" by haoliu95; "Remington 870" by tris.blend; "M249 Light Machine Gun" by AK; "RPG7" by m7md_3bdh; "Scar-H First-Person" by Jainesh Pathak; "FPS Character Animation Pack Saps-12" by DuqueCD7; "Browning M2" by Amapsis; "Machine Gun Muzzle Flash Test Effect" by maxi.ariani'],
+const CREDITS = [['Zombies And Moves', 'Meshy; Adobe Mixamo; "Umbra Marauder Rig" by DM-913; Microsoft Rocketbox (MIT); "Zombie idle footage" performed by Bennet Artworks (CC BY)'], ['Guns And Hands', '"Desert Eagle" by ELIZION; "Saiga-12" by 42manako; "M2 Browning .50 Cal Machine Gun" by haoliu95; "Remington 870" by tris.blend; "M249 Light Machine Gun" by AK; "RPG7" by m7md_3bdh; "Scar-H First-Person" by Jainesh Pathak; "FPS Character Animation Pack Saps-12" by DuqueCD7; "Browning M2" by Amapsis; "Machine Gun Muzzle Flash Test Effect" by maxi.ariani'],
   ['Cars', 'Daniel Zhabotinsky; "Mercedes Benz Sprinter 2006" by Max; "Generic Civil Service Vehicles Pack" by Comrade1280; "Dodge Charger Police NYPD" by David_Holiday'],
   ['Buildings And Street', '"Realistic Chicago Buildings" and "London, Kinnaird House" by 99.Miles; "Old Apartment Building" and "Modular Apartment Building" by jimbogies; "Buildings Front" by Zambur; "Concrete Barrier" by Myjato; "Abandoned Street Lights Pack" by sergeilihandristov; "Street Asset Pack" by vmatthew; "Dumpster" by TheMadraver; "Chain Link Fence" by Kain Hunter; "Red Brick Pile" by 3DWALKABOUT; "Debris Pack" by pranavy94'],
   ["Rosie's Diner", '"Bar Counter American Diner" by Skapeloff; "Diner Classic Leather Bench" by blinkee; "Rusty Old Diner Table" by cansuaydin; "Diner Door" by MickChambers; "Jukebox" by I_Live; "Commercial Refrigerator" by allenbranch; "Commercial Stove" by christiangadelha1; "Commercial Deep Fryer" by JaystGames; "Old Kitchen Cabinets" by GameDevNick; "Wooden Fence" by DmitriyGDS'],
@@ -1029,7 +1030,7 @@ $('ver').textContent = 'v' + VERSION; applySet(); volApply();
   joinStreet();
   R.shadowMap.autoUpdate = false;  // the moon's shadows redraw every other frame (half the shadow cost; nothing moves far in 33 ms)
   makePlayer(); W.P = P; W.EN = EN; P.c.root.visible = false; buildVM();
-  warmPools({ worker: 33, officer: 33, cop: 9, runner: 34, boss: 1, motor: 1, surgeon: 1, lead: 1 });  /* 0.9.2: +22 each for horde zombies swapped to full rigs up close */
+  setCast('block', R); warmPools({ worker: 33, officer: 33, cop: 9, ...Object.fromEntries(PEOPLE.map(k => [k, 4])), runner: 34, boss: 1, motor: 1, surgeon: 1, lead: 1 });  /* 0.9.2: +22 each for horde zombies swapped to full rigs up close */
   warmPicks(); explosion(0, -60, 0.1, { loud: false });
   for (const v of Object.values(VMG)) v.g.visible = true; vmFlash.visible = true;
   cam.position.set(2.8, EYE, 30); cam.lookAt(0, 1.4, 0); cam.updateMatrixWorld();

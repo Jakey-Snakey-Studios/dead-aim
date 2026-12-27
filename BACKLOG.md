@@ -12,6 +12,7 @@ Work restarted on Dec 22, 2026 (Jacob: bring over the other shooters' upgrades, 
 - [ ] Phone graphics memory: The Block peaks at 216 MB, the budget is 200 MB (Rosie's 143 MB and the station 101 MB since 0.20.0) — Dec 23, 2026
 
 ## P2 (Jacob Asked)
+- [x] 0.33.0 Microsoft Rocketbox people as zombies ("Yes, Hollis Street", then "Yes, love them. DO more"): fourteen, with a real actor's idle and Mixamo moves — Dec 26, 2026
 - [x] 0.18.0 UI and menu design pass on the test page — Dec 23, 2026
 - [x] Jacob signed off 0.18.0 and it went live — Dec 23, 2026
 - [x] World upgrade (Jacob, Dec 21, 2026): style frame of Stop 1 to Stop 2 on the test page as 0.13.0 Wet Streets; roll out street-wide and to the other levels once Jacob approves it — Dec 21, 2026

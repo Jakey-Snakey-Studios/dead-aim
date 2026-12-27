@@ -1,7 +1,7 @@
 // The player (Brannigan, the leather-jacket brawler from Knuckle Row, on his Mixamo rig with a rifle on the hand bone) and the invaders.
 // Every enemy has a readable tell before it hurts you: rings, laser lines, glows.
 import { FLOOR, THREE, S, cam, TOUCH, PHONE, rnd, clamp, angDiff, CLOCK, CAM, shake, hitStop, kick, shotCam, later, load, opt, _v, glowTex } from './core.js';
-import { TPL, template, rig, play, clipLen, bone, strideTs } from './cast.js';
+import { TPL, template, rig, play, clipLen, bone, strideTs, PEOPLE, TALL } from './cast.js';
 import { W, LV, collide, rayCover, los, flowDir, clearWalk, blocked, hurtProp } from './world.js';
 import { FX, muzzle, tracer, sparks, hitFX, dust, gibs, brass, explosion, ring, laser, flash } from './fx.js';
 import { snd, gunshot, heavyShot, impact } from './audio.js';
@@ -24,6 +24,7 @@ export async function loadCast() {
     template('officer', 'assets/lo/c_zombie_officer.glb', 1.8, { rim: RIM.zed, hi: 'assets/hi/z_officer.glb' }),
     template('runner', 'assets/lo/c_zombie_runner.glb', 1.72, { rim: RIM.zed, hi: 'assets/hi/z_runner.glb' }),
     template('cop', 'assets/lo/c_mixamo_copzombie.glb', 1.78, { rim: RIM.zed, hi: 'assets/hi/z_cop.glb' }),
+    ...PEOPLE.map(k => template(k, 'assets/lo/r_' + k + '.glb', TALL[k], { rim: RIM.zed, hi: 'assets/hi/r_' + k + '.glb' })),
     // 0.17.0: the stalker is cut (one prowl clip, legs sank 0.4 m into the street, no hit or death clip); runners take its slots
     template('boss', 'assets/lo/c_mixamo_marauder.glb', 3.3, { rim: RIM.boss, boost: 1.0 }),
     /* 0.28.0 the Motorman (the flooded tunnel's boss): the dead transit officer, half as big again as you */
@@ -384,7 +385,13 @@ function getRig(key) { const p = POOL[key] || (POOL[key] = []); const c = p.pop(
 function freeRig(key, c) { if (c.horde) return; unkick(c); cleanRig(c); if (c.kicks) c.kicks.length = 0; S.remove(c.root); c.root.rotation.set(0, 0, 0); c.root.scale.setScalar(1); if (c.m) c.m.rotation.x = 0; if (c.mats) for (const m of c.mats) if (m.userData.e0) m.emissive.copy(m.userData.e0); c.root.position.y = 0; (POOL[key] || (POOL[key] = [])).push(c) }
 export function warmPools(n) { for (const [k, cnt] of Object.entries(n)) { if (!TPL[k]) continue; for (let i = 0; i < cnt; i++) { const c = newRig(k); c.root.position.set(i * 2 - 20, 0, -12); S.add(c.root); (POOL[k] || (POOL[k] = [])).push(c) } } }
 /* 0.15.2 one of each waiting zombie back in the scene while a level's shaders are built: each level has its own lights, so its own zombie shaders */
-export function rewarm() { warmPicks(); for (const p of Object.values(POOL)) if (p.length) { p[0].root.visible = true; S.add(p[0].root) } }
+/* 0.33.0 who walks each level: people who belong there, beside the three street zombies. Only this level's people keep their pictures on the graphics card */
+const CASTS = { block: [['trucker', 'local', 'clerk', 'teacher', 'fireman'], ['jogger']], diner: [['chef', 'trucker', 'local', 'teacher', 'clerk'], ['gymgoer']], subway: [['builder', 'clerk', 'guard', 'local', 'teacher'], ['jogger']],
+  tunnel: [['builder', 'fireman', 'guard', 'clerk'], []], hospital: [['nurse', 'doctor', 'orderly', 'medic', 'guard'], ['gymgoer']], orpheum: [['teacher', 'clerk', 'guard', 'local'], ['jogger']], dawn: [['fireman', 'medic', 'trucker', 'builder'], []] };
+const OUT = new Set();
+export function setCast(id, R) { const [all, run] = CASTS[id] || CASTS.block, walk = PHONE ? all.slice(0, 3) : all /* a phone's graphics memory is already full */, on = new Set([...walk, ...run]); DEF.walker.tpl = ['worker', 'officer', 'cop', ...walk].filter(k => TPL[k]); DEF.runner.tpl = ['runner', ...run].filter(k => TPL[k]); OUT.clear();
+  for (const k of PEOPLE) { if (!TPL[k]) continue; if (!on.has(k)) OUT.add(k); const seen = new Set(); TPL[k].scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const t of [m.map, m.normalMap]) if (t && !seen.has(t)) { seen.add(t); on.has(k) ? R.initTexture(t) : t.dispose() } }) } }
+export function rewarm() { warmPicks(); for (const [k, p] of Object.entries(POOL)) if (p.length && !OUT.has(k)) { p[0].root.visible = true; S.add(p[0].root) } }
 /* 0.32.0 one of each thing you can pick up, too: the first health box of a level froze the picture for 37 ms */
 export function warmPicks() { for (const k of ['health', 'mag', 'frag']) drop(k, 0, -60); for (const k of Object.keys(PKG)) drop('gun', 0, -60, k); if (PK.crate) { const m = PK.crate.clone(true); m.position.set(0, 0, -60); S.add(m); PICKW.push(m) } }
 const PICKW = [];

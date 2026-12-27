@@ -41,14 +41,14 @@ b=smoothstep(.56,.74,b*(.4+.8*n2*(.55+.9*n1)));wetB=b*.8;c=mix(c,vec3(.135,.012,
 export const HITLIGHT = { value: new THREE.Vector4(0, 0, 0, 0) };
 /* 0.23.0 the light behind them, set for each fight: a lit edge that lifts a body off a dark background. dir: from the body toward the light (world) */
 export const BACK = { dir: { value: new THREE.Vector3(0, 0.4, -1) }, col: { value: new THREE.Color(0, 0, 0) } };
-function look(root, rim, boost, hi = false, skin = false, flesh = false) {
+function look(root, rim, boost, hi = false, skin = false, flesh = false, person = false) {
   const rc = new THREE.Color(...rim), seen = new Set(); // 0.25.0: neutral and faint (see RIM in actors.js)
   root.traverse(o => { if (!o.isMesh || !o.material || seen.has(o.material)) return; const m = o.material; seen.add(m); if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox, bs = new THREE.Vector4((bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2, 2 / Math.max(0.01, bb.max.y - bb.min.y));
     if (m.emissive) { m.emissive.setRGB(0, 0, 0); m.emissiveMap = null }
     if (m.map && m.color) m.color.setScalar(skin ? clamp(0.2 / Math.max(0.05, texLum(m.map)), 0.5, 1.15) : clamp(0.34 / Math.max(0.05, texLum(m.map)), 0.7, 1.6) * boost);
     if (m.roughness !== undefined && !hi) { m.roughnessMap = null; m.metalnessMap = null; m.metalness = 0; m.roughness = skin ? 0.6 : 0.84 }
     if (hi) { m.metalnessMap = null; m.metalness = 0; m.roughnessMap = null; m.roughness = 0.74; if (m.normalMap) m.normalScale.setScalar(1.25) } else m.normalMap = null;  /* 0.16.0 PC: the street zombies keep their surface detail */
-    m.transparent = false; m.depthWrite = true; m.side = THREE.FrontSide;
+    m.transparent = false; m.depthWrite = true; m.side = person && /_hair$/.test(m.name) ? THREE.DoubleSide : THREE.FrontSide; if (person && m.roughness !== undefined) { m.roughness = 0.94; if (m.normalMap) m.normalScale.setScalar(0.9) }  /* 0.33.0 the townspeople wear cloth: at the street zombies' sheen it looked like vinyl. Their hair is single sheets, seen from both sides */
     m.onBeforeCompile = sh => { sh.uniforms.rimC = { value: rc }; sh.uniforms.gradeC = { value: GRADE }; sh.uniforms.uHit = HITLIGHT; sh.uniforms.uBkD = BACK.dir; sh.uniforms.uBkC = BACK.col;
       if (flesh) { sh.uniforms.uBs = { value: bs }; sh.vertexShader = sh.vertexShader.replace('void main() {', 'uniform vec4 uBs;varying vec3 vFl;\nvoid main() {\nvFl=(position-uBs.xyz)*uBs.w;') }
       sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 rimC;uniform vec3 gradeC;uniform vec4 uHit;uniform vec3 uBkD,uBkC;float wetB;' + (flesh ? 'varying vec3 vFl;' + BLOOD : '') + '\nvoid main() {')
@@ -65,8 +65,12 @@ function look(root, rim, boost, hi = false, skin = false, flesh = false) {
 const _uq = new THREE.Quaternion(), _uv = new THREE.Vector3();
 function upAxis(b) { if (!b.parent) return 1; b.parent.getWorldQuaternion(_uq); _uv.set(0, 1, 0).applyQuaternion(_uq.invert()); const a = [Math.abs(_uv.x), Math.abs(_uv.y), Math.abs(_uv.z)]; return a.indexOf(Math.max(...a)) }
 /* 0.16.0 the street zombies' reaction, crawl and death clips (Mixamo, put on their own skeletons by tools/retarget/zombies.mjs) */
-const GORE = new Set(['worker', 'officer', 'runner', 'cop']); let RB = null;
-async function reactClips(key) { const b = await (RB ||= fetch('assets/anim/zombies.bin').then(r => { if (!r.ok) throw new Error('zombies.bin ' + r.status); return r.arrayBuffer() }).catch(e => { console.warn('reaction clips', e); return null })); if (!b) return [];
+/* 0.33.0 the townspeople: Microsoft Rocketbox bodies (MIT) made up as the dead by tools/rocketbox. All their clips are in rocketbox.bin */
+/* metres tall */
+export const TALL = { nurse: 1.73, doctor: 1.79, fireman: 1.86, builder: 1.83, clerk: 1.79, guard: 1.82, chef: 1.76, orderly: 1.8, medic: 1.72, trucker: 1.84, local: 1.71, teacher: 1.72, jogger: 1.8, gymgoer: 1.7 };
+export const PEOPLE = Object.keys(TALL); const ISP = new Set(PEOPLE);
+const GORE = new Set(['worker', 'officer', 'runner', 'cop', ...PEOPLE]), RB = {};
+async function reactClips(key) { const file = ISP.has(key) ? 'rocketbox.bin' : 'zombies.bin', b = await (RB[file] ||= fetch('assets/anim/' + file).then(r => { if (!r.ok) throw new Error(file + ' ' + r.status); return r.arrayBuffer() }).catch(e => { console.warn('reaction clips', e); return null })); if (!b) return [];
   const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), A = new Int16Array(b, 4 + n), R = H.rigs[key]; if (!R) return []; const nb = R.bones.length;
   return Object.entries(R.clips).map(([name, C]) => { const t = Float32Array.from({ length: C.n }, (_, i) => i / H.fps), T = [new THREE.VectorKeyframeTrack(R.bones[0] + '.position', t, Float32Array.from({ length: C.n * 3 }, (_, i) => A[C.off + i] / 32767 * C.pk))];
     for (let j = 0; j < nb; j++) { const v = new Float32Array(C.n * 4); for (let i = 0; i < C.n; i++) for (let q = 0; q < 4; q++) v[i * 4 + q] = A[C.off + C.n * 3 + (i * nb + j) * 4 + q] / 32767; T.push(new THREE.QuaternionKeyframeTrack(R.bones[j] + '.quaternion', t, v)) }
@@ -79,7 +83,7 @@ export async function template(key, path, h, { rim = [0.3, 0.12, 0.08], boost = 
   if (GORE.has(key)) for (const k of await reactClips(key)) g.animations.push(k);
   const scene = g.scene; if (prepare) prepare(scene);
   scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = key === 'hero' } }); // 0.17.0: every character casts the same real shadow (one shadow look for the whole cast) // 0.16.0: the horde uses the blob shadows only (half the draw calls in a big fight)
-  look(scene, rim, boost, !!gh, /^(h_)?(worker|officer|runner|cop)$/.test(key), /^(h_)?(worker|officer|runner)$/.test(key)); if (GORE.has(key)) dressTemplate(key, scene);
+  look(scene, rim, boost, !!gh, ISP.has(key) || /^(h_)?(worker|officer|runner|cop)$/.test(key), /^(h_)?(worker|officer|runner)$/.test(key), ISP.has(key)); if (GORE.has(key)) dressTemplate(key, scene);
   const clips = {}; for (const c of g.animations) { const a = ALIAS[c.name] || c.name; if (!clips[a]) clips[a] = c; clips[c.name] = c }
   const probe = SU.clone(scene); const mx = new THREE.AnimationMixer(probe); const first = clips.idle || clips.walk || clips.run || g.animations[0];
   if (first) { mx.clipAction(first).play(); mx.update(0.01) } probe.updateMatrixWorld(true);
@@ -113,7 +117,7 @@ export function rig(t) {
   const c = { root, m, mx: Object.keys(t.clips).length ? new THREE.AnimationMixer(m) : null, acts: {}, cur: null, t };
   if (c.mx) for (const [n, clip] of Object.entries(t.clips)) c.acts[n] = c.mx.clipAction(clip);
   /* 0.8.0 own materials per animated rig (rigs are pooled, so this runs once each), so a hit can flash one body white (Dead Man's Hand bodyFlash) */
-  if (c.mx) { c.mats = []; m.traverse(o => { if (!o.isMesh || !o.material) return; /* 0.21.0 clone() leaves the shader hooks behind, so no walking zombie ever wore the look the crowd did */ const cl = x => { const y = x.clone(); y.onBeforeCompile = x.onBeforeCompile; y.customProgramCacheKey = x.customProgramCacheKey; return y }; o.material = Array.isArray(o.material) ? o.material.map(cl) : cl(o.material); for (const x of [].concat(o.material)) if (x.emissive) c.mats.push(x) }); if (GORE.has(t.key)) dressRig(c) }
+  if (c.mx) { c.mats = []; m.traverse(o => { if (!o.isMesh || !o.material) return; /* 0.21.0 clone() leaves the shader hooks behind, so no walking zombie ever wore the look the crowd did */ const cl = x => { const y = x.clone(); y.onBeforeCompile = x.onBeforeCompile; y.customProgramCacheKey = x.customProgramCacheKey; if (ISP.has(t.key)) y.defines.NO_RELIEF = 1; /* 0.33.0 clone() drops the defines too: relief worked out from the picture turned loose hair into noise */ return y }; o.material = Array.isArray(o.material) ? o.material.map(cl) : cl(o.material); for (const x of [].concat(o.material)) if (x.emissive) c.mats.push(x) }); if (GORE.has(t.key)) dressRig(c) }
   return c;
 }
 export function play(c, name, { fade = 0.15, once = false, ts = 1 } = {}) {
