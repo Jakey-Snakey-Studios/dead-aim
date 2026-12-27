@@ -6,10 +6,11 @@
 // 0.8.1: from: the beat's entrances ([[x, z], ...] or a function), most of its zombies come from there (fromK, 0.75 by default);
 // step: 0.27.0 metres you walk toward this fight's ground as it starts, so nobody dies far off;
 // wait: seconds before the first spawn; train: the train pulls in when the beat starts. A level may add beat(b), step(dt), reset()
+import { TOUCH } from './core.js';
 import { buildHollis } from './hollis.js';
 import { buildDiner } from './diner.js';
 import { buildSubway, TRAIN } from './subway.js';
-import { buildTunnel, FLOOD } from './tunnel.js'; import { buildHospital, HOSP } from './hospital.js'; import { buildTheatre, SHOW } from './theatre.js'; import { buildDawn, DAWN } from './dawn.js';
+import { buildTunnel, FLOOD } from './tunnel.js'; import { buildHospital, HOSP, CROWD } from './hospital.js'; import { buildTheatre, SHOW } from './theatre.js'; import { buildDawn, DAWN } from './dawn.js';
 import { HN, hnCap, hnBeat, hnStep, hnReset } from './hordenight.js';
 
 /* 0.22.0 top: another way in for the full bodies of a beat (topK: how many take it). Here, up from the track at the tunnel's mouth, clear of the train */
@@ -108,7 +109,7 @@ export const LEVELS = [
         { step: 1.5, look: [-31, -6], waves: [['walker', 7], ['runner', 2]], d: [4, 10], from: [[-33.4, -12.6], [-34, -11.6], [-33.6, -1.8], [-34.2, -0.8], [-26, -6.4, 'drown'], [-24.4, -8.2, 'drown']], cam: { h: 1.5, p: 0, d: 0.5 }, back: [[-1, 0.4, -0.4], [1.2, 0.8, 0.5]] },
         { step: 2, look: [-26.5, -14], waves: [['horde', 70]], d: [8, 18], horde: true, cap: () => 26, sweep: 13, crate: 'hmg', from: [[-26, -31], [-27, -32.5], [-26.4, -34], [-27.2, -35], [-33.4, -12.6], [-34, -11.6]], fromK: 1, cam: { h: 1.9, p: -0.03, f: 0.94, d: 0.4 }, back: [[0, 0.4, -1], [1.2, 0.8, 0.5]] }] } },
       { p: [-21.2, -11.6] }, { p: [-18.4, -15.2] }, { p: [-6, -15.5] },
-      { p: [0.4, -15.5], stop: { name: 'The Shaft', beats: [
+      { p: [0.4, -15.5], stop: { name: 'The Shaft', stay: [{ x: 13, z: -15.5, boss: true, f: -1.57 }], beats: [
         { step: 1, look: [14, -15.5], waves: [['walker', 5]], d: [4, 10], boss: true, at: [13, -15.5], from: [[5, -26.6], [5.6, -27.4], [10, -4.4], [10.6, -3.6]], cam: { h: 1.2, p: 0.05 }, back: [[1, 0.5, 0], [1.2, 0.8, 0.5]] }] } }
     ] },
   /* 0.29.0 Level 5 (docs/next-four-stages.md): the hospital. lie: bodies that get up when you arrive; screamer: where one stands; floor, pack: what the lift opens on */
@@ -124,9 +125,9 @@ export const LEVELS = [
         { step: 3, look: [17, -4], waves: [['walker', 8], ['runner', 1]], d: [4, 9], from: [[11.5, 6.2], [11.5, 5.4], [22.5, 6.2], [22.5, 5.4], [11.5, 10.2], [11.5, 9.6], [22.5, 10.2], [22.5, 9.6]], cam: { h: 1.5, p: 0, d: 0.5 }, back: [[0, 0.5, -1], [0.9, 1, 1]] },
         { step: 8, look: [17, -4], waves: [['walker', 8], ['runner', 2]], d: [4, 9], screamer: [17, -3.6], hint: ['The Screamer', 'Shoot It First'], from: [[11.5, 2.2], [11.5, 1.4], [22.5, 2.2], [22.5, 1.4], [11.5, -1.8], [11.5, -2.4], [22.5, -1.8], [22.5, -2.4]], cam: { h: 1.5, p: 0, d: 0.7 }, back: [[0, 0.5, -1], [0.9, 1, 1]] }] } },
       { p: [17, -4] },
-      { p: [17, -9.6], stop: { name: 'Reception', beats: [
-        { step: 2.5, look: [15.7, -20], waves: [['walker', 8], ['runner', 3]], d: [4, 9], from: [[12.5, -22.6], [12.5, -23.6], [15.7, -22.6], [15.7, -23.6], [18.9, -22.6], [18.9, -23.6]], cam: { h: 1.5, p: 0, d: 0.5 }, back: [[0, 0.5, -1], [0.9, 1, 1]] },
-        { step: 7, look: [2, -11.4], waves: [['walker', 8], ['runner', 2]], d: [4, 10], screamer: [3.4, -11.6], from: [[-0.4, -9.4], [-1, -8.8], [-1, -10], [9.3, -22.6], [9.3, -23.6]], crate: 'shotgun', cam: { h: 1.5, p: 0, d: 0.7 }, back: [[-1, 0.5, 0], [0.9, 1, 1]] }] } },
+      { p: [17, -9.6], stop: { name: 'Reception', stay: CROWD, beats: [
+        { step: 4.6, look: [15.7, -20], wait: 3, breach: true, horde: true, cap: () => TOUCH ? 12 : 20, waves: [['horde', 6], ['walker', 5], ['runner', 2]], d: [4, 9], crate: 'hmg', from: [[4, -22.4], [3.4, -23.4], [3, -21.8], [27.6, -22.2], [28.4, -23.2], [28, -21.6]], fromK: 1, cam: { h: 1.6, p: 0, d: 0.5, f: 0.96 }, back: [[0, 0.5, -1], [0.9, 1, 1]] },
+        { step: 7, look: [2, -11.4], waves: [['walker', 8], ['runner', 2]], d: [4, 10], screamer: [3.4, -11.6], from: [[-0.4, -9.4], [-1, -8.8], [-1, -10], [4, -22.4], [3.4, -23.4]], crate: 'shotgun', cam: { h: 1.5, p: 0, d: 0.7 }, back: [[-1, 0.5, 0], [0.9, 1, 1]] }] } },
       { p: [13, -14.6] }, { p: [5.2, -15.8] },
       { p: [0.7, -15.8], stop: { name: 'The Lift', beats: [
         { look: [-12, -15.8], waves: [], d: [3, 9], floor: 0, wait: 7.2, cam: { h: 1.5, p: 0 }, back: [[-1, 0.4, 0], [0.9, 1, 1]] },
@@ -134,7 +135,7 @@ export const LEVELS = [
         { look: [-12, -15.8], waves: [['runner', 3]], d: [3, 9], floor: 2, pack: [[-5.4, -15.4], [-7.4, -16]], wait: 6.2, from: [[-7.6, -19.4], [-8, -20], [-5, -12.6], [-5.4, -12.4]], cam: { h: 1.5, p: 0 }, back: [[-1, 0.4, 0], [1, 0.7, 0.4]] },
         { look: [-12, -15.8], waves: [['horde', 44]], d: [3, 12], horde: true, cap: () => 18, floor: 3, wait: 6.2, from: [[-14.2, -12.4], [-14.8, -11.6], [-14.2, -19.2], [-14.8, -20], [-7.6, -19.4], [-8.2, -20.2], [-5, -12.6]], fromK: 1, crate: 'hmg', cam: { h: 1.6, p: -0.02, f: 0.94 }, back: [[-1, 0.4, 0], [1, 0.5, 0.4]] }] } },
       { p: [-10.6, -15.8] },
-      { p: [-14.6, -15.8], stop: { name: 'The Operating Theatre', beats: [
+      { p: [-14.6, -15.8], stop: { name: 'The Operating Theatre', stay: [{ x: -28, z: -15.8, boss: true, f: -1.57, pb: 3 }], beats: [
         { step: 1, look: [-30, -15.8], waves: [['walker', 5]], d: [4, 10], boss: true, at: [-28, -15.8], hint: ['The Lamp', 'Drop It On Him'], from: [[-25.2, -21.1], [-25.7, -20.3], [-25.2, -10.6], [-25.6, -11.4]], cam: { h: 1.2, p: 0.05 }, back: [[-1, 0.5, 0], [0.9, 1, 1]] }] } },
       { p: [-19, -12.4] }, { p: [-20.2, -8.4] }
     ] },
@@ -160,7 +161,7 @@ export const LEVELS = [
         { step: 3.6, look: [0, -30], waves: [['horde', 80]], d: [6, 16], horde: true, cap: () => 28, crate: 'hmg', from: [[-3.4, -7.68, 'seat'], [-5.4, -9.02, 'seat'], [-4.2, -11.72, 'seat'], [-6.4, -13.08, 'seat'], [3.4, -7.68, 'seat'], [5.4, -9.02, 'seat'], [4.2, -11.72, 'seat'], [6.4, -13.08, 'seat']], fromK: 1, cam: { h: 1.9, p: -0.01, f: 0.94, d: 0.4 }, back: [[0, 0.5, -1], [1, 0.95, 0.85]] }] } },
       { p: [0, -8] },
       { p: [0, -13.4], stop: { name: 'The Last Reel', beats: [
-        { step: 1, look: [0, -30], waves: [['walker', 5]], d: [4, 10], boss: true, at: [0, -26.6], film: 'burn', from: [[-3.2, -18.48, 'seat'], [-3.4, -19.82, 'seat'], [3.2, -18.48, 'seat'], [3.4, -19.82, 'seat']], cam: { h: 1.2, p: 0.05 }, back: [[0, 0.5, -1], [1, 0.7, 0.4]] }] } },
+        { step: 1, look: [0, -30], waves: [['walker', 5]], d: [4, 10], boss: true, out: [10.5, -23.4], at: [0, -26.6], film: 'burn', from: [[-3.2, -18.48, 'seat'], [-3.4, -19.82, 'seat'], [3.2, -18.48, 'seat'], [3.4, -19.82, 'seat']], cam: { h: 1.2, p: 0.05 }, back: [[0, 0.5, -1], [1, 0.7, 0.4]] }] } },
       { p: [0, -21.6] }, { p: [2, -23.1] }, { p: [13.5, -23.1] }
     ] },
   /* 0.31.0 Level 7 (docs/next-four-stages.md): up the parking garage to the roof. dawn: how light it gets (0..1); riot: how many officers come in helmet and vest; pile: they heap up against the wall */
@@ -185,7 +186,7 @@ export const LEVELS = [
         { step: 7.8, look: [5.4, -26], waves: [['walker', 14], ['runner', 6]], d: [4, 9], dawn: 0.7, riot: 2, pile: true, crate: 'hmg', hint: ['The Pile', 'Shoot It Down'], from: [[4.4, -26, 'ledge'], [5.2, -26, 'ledge'], [6, -26, 'ledge'], [6.8, -26, 'ledge']], cam: { h: 1.6, p: 0, d: 0.7 }, back: [[-0.3, 0.4, -1], [1, 0.75, 0.5]] }] } },
       { p: [2, -14] },
       { p: [-3.6, -15.4], stop: { name: 'The Way Out', beats: [
-        { step: 1, look: [-20, -15.4], waves: [['walker', 5]], d: [4, 10], boss: true, at: [-16, -15.4], dawn: 1, from: [[-16, -23.7], [-16.6, -24], [-16.4, -7.2], [-17, -7]], cam: { h: 1.25, p: 0.05 }, back: [[-1, 0.4, -0.3], [1, 0.75, 0.5]] }] } }
+        { step: 1, look: [-20, -15.4], waves: [['walker', 5]], d: [4, 10], boss: true, out: [-10, -23.7], at: [-16, -15.4], dawn: 1, from: [[-16, -23.7], [-16.6, -24], [-16.4, -7.2], [-17, -7]], cam: { h: 1.25, p: 0.05 }, back: [[-1, 0.4, -0.3], [1, 0.75, 0.5]] }] } }
     ] },
   /* 0.9.0 Horde Night (a mode, not a story level): on the Block's street. Ride in to Hollis & 9th, 10 s to get ready with a shotgun
      crate in the street, then six waves that grow, each down one street (north, east, west, back up Hollis, north, east). How many are

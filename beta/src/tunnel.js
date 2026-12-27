@@ -5,7 +5,7 @@
 import { THREE, S, PBR, opt, HOLD, glowTex, later, shake, CLOCK, CAM } from './core.js';
 import { W, LF, LV, addBox, levelBuild, regLevel, bake, boxUV, grime, lintel, bakeLamps } from './world.js';
 import { shapeOf } from './shape.js';
-import { steel } from './detail.js';
+import { steel, DRESS, dresser } from './detail.js';
 import { unifyWorld } from './cast.js'; import { mark } from './story.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { snd } from './audio.js';
@@ -13,7 +13,7 @@ import { EN, damage } from './actors.js';
 import { sparks } from './fx.js';
 
 const V3 = THREE.Vector3, LEVEL = 0.4, RS = 0.62, RY = 2.48, RI = 3.5, RH = 6.2, CARX = -7, CARZ = 3.5, TRX = -26.5;
-const FILES = { ring: 'tunnel/ring', valve: 'tunnel/valve', worklight: 'tunnel/worklight', flare: 'tunnel/flare', lantern: 'tunnel/lantern', car: 'subway/train', barrel: 'kit/barrel', crate: 'ph/wooden_military_crate',
+const FILES = { ...DRESS, ring: 'tunnel/ring', valve: 'tunnel/valve', worklight: 'tunnel/worklight', flare: 'tunnel/flare', lantern: 'tunnel/lantern', car: 'subway/train', barrel: 'kit/barrel', crate: 'ph/wooden_military_crate',
   ubox: 'ph/utility_box_02', gen: 'street/portable_generator', rack: 'diner/rack', ammo: 'ph/ammo_box', trashbag: 'ph/trashbag', ladder: 'diner/fireescape', debris: 'ph/debris_pack' };
 let ROOT = null; const M = {};
 
@@ -52,7 +52,7 @@ export const FLOOD = { rings: [], water: null, G: null, boss: null, lant: null, 
 const _v = new V3();
 
 function norm(k) { const g = M[k]; if (!g) return null; const o = g.scene.clone(true); o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new V3()); o.position.sub(new V3(c.x, b.min.y, c.z)); const w = new THREE.Group(); w.add(o); w.userData.size = b.getSize(new V3()); return w }
-function put(k, x, z, ry = 0, o = {}) { const w = norm(k); if (!w) return null; const s = w.userData.size; let q = 1; if (o.len) q = o.len / Math.max(s.x, s.z); else if (o.h) q = o.h / s.y; w.scale.setScalar(q);
+function put(k, x, z, ry = 0, o = {}) { const w = norm(k); if (!w) return null; const s = w.userData.size; let q = 1; if (o.len) q = o.len / Math.max(s.x, s.z); else if (o.h) q = o.h / s.y; w.scale.set(q * (o.sx || 1), q, q * (o.sz || 1));
   w.position.set(x, o.y || 0, z); w.rotation.set(o.rx || 0, ry, o.rz || 0); w.traverse(m => { if (m.isMesh) { m.castShadow = !!o.cast; m.receiveShadow = true } }); ROOT.add(w);
   if (o.box !== false) { w.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(w); w.box = addBox((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) / 2 + 0.02, (b.max.z - b.min.z) / 2 + 0.02, 0, b.max.y, null, !!o.climb); shapeOf(w, w.box, M[k].scene) } return w }
 function mesh(g, mat, k = 0.5) { boxUV(g, k); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; ROOT.add(m); return m }
@@ -171,6 +171,13 @@ export async function buildTunnel() {
     /* what the pumping crew left: valves on the walls, their crates, a rack */
     for (const [x, z, r] of [[18.9, -22.6, -Math.PI / 2], [18.9, -20.4, -Math.PI / 2], [18.9, -10.9, -Math.PI / 2]]) put('valve', x, z, r, { h: 2.1 }); put('crate', 11.6, -22.9, 0.1, { len: 1.3 }); put('crate', 12.9, -22.8, -0.1, { len: 1.2 }); put('rack', 2, -7, Math.PI, { h: 1.9 }); put('rack', 16.6, -6.8, Math.PI, { h: 1.9 }); put('trashbag', 0.2, -22.8, 0.4, { len: 0.9 });
     put('gen', 0.2, -8, 0.5, { len: 1.3 }); put('barrel', 18.9, -8, 0, { h: 0.95 }); put('barrel', 18.7, -9.2, 1, { h: 0.95 }); put('ubox', -1.4, -21, Math.PI / 2, { h: 1.7 });
+    /* ---------- 0.34.0 what fifty years of repairs left on the walls, and what the crew dropped ---------- */
+    { const { pipes, riser, papers } = dresser(put), no = { box: false }; pipes('z', 15.15, 12.6, 35.6, 3.5, 0.2); pipes('z', 15.3, 12.6, 35.6, 3.05, 0.1); pipes('z', 8.75, 12.6, 35.6, 3.3, 0.12); pipes('x', -1.62, 4.3, 19.7, 3.3, 0.24); pipes('x', -1.7, 4.3, 19.7, 3.75, 0.13); pipes('z', 4.35, 6.6, 11.8, 3.6, 0.18); for (const x of [6.2, 8.4, 15.6, 17.8]) riser(x + 0.55, -1.66, 0.2, 3.3, 0.13); pipes('x', 8.2, 4.4, 19.6, 5.6, 0.42); pipes('x', 1.6, 4.4, 19.6, 5.75, 0.26);
+      pipes('x', -12.35, -18.2, -2.3, 3.4, 0.2); pipes('x', -18.62, -18.2, -2.3, 3.2, 0.13); pipes('z', -30.65, -19.6, 9.6, 4.3, 0.26); pipes('z', -30.72, -19.6, 9.6, 4.75, 0.13); pipes('z', -18.9, -12, 0, 5, 0.3); riser(-30.66, -8.6, 0.2, 4.3, 0.18); riser(-30.66, 2.9, 0.2, 4.3, 0.18);
+      pipes('x', -23.65, -1.6, 19.6, 4.7, 0.3); pipes('x', -23.7, -1.6, 19.6, 5.2, 0.14); pipes('x', -6.35, -1.6, 19.6, 4.9, 0.22); riser(7.4, -23.68, 0.2, 4.7, 0.2); riser(-1.6, -12.4, 0.2, 5.6, 0.24); riser(19.65, -12.6, 0.2, 6, 0.2); pipes('z', 8, -23.6, -6.4, 5.8, 0.4);
+      put('tyre', 14.2, 23.6, 0.4, { len: 0.7, y: 0.14, ...no }); put('wcrate', 9.6, 24.6, 0.5, { len: 0.8, y: 0.1 }); put('can', 14.3, 27.1, 1, { h: 0.5, y: 0.2, ...no }); put('wcrate', 9.4, 16.1, 0.3, { len: 0.6, y: 0.22, ...no }); put('wcrate', 19, 5.6, 0.2, { len: 0.8, y: 0.1 }); put('can', 18, 11.2, 2, { h: 0.5, y: 0.2, ...no }); put('wcrate', 5.1, 8.4, 0.2, { len: 0.6, y: 0.24, ...no }); put('tyre', -19.6, -3.6, 1, { len: 0.7, y: 0.14, ...no });
+      put('wcrate', -29.9, 7.6, 0.3, { len: 0.9, y: 0.1 }); put('wcrate', -29.8, -18.4, 0.8, { len: 0.9, y: 0.1 }); put('debris', -29.6, 5.2, 0, { len: 1.8, y: 0.15, ...no }); put('barrel', -30.2, -17, 0, { h: 0.95 }); put('gen', -19.6, 5.6, -1.4, { len: 1.3 }); put('wcrate', -3.4, -13.1, 0.4, { len: 0.6, y: 0.24, ...no }); put('wcrate', 1.2, -22.6, 0.3, { len: 0.9, y: 0.1 }); put('debris', 7.6, -22.6, 1, { len: 1.8, y: 0.15, ...no }); put('can', 14.1, -22.7, 0, { h: 0.5, y: 0.2, ...no }); put('tyre', 6.4, -7.1, 2, { len: 0.7, y: 0.14, ...no }); put('wcrate', 13.8, -7.1, 0.1, { len: 0.9, y: 0.1 });
+      put('bag1', 7.6, 11.2, 1.5, { len: 2.05, y: 0.3, ...no }); put('bag2', -29.6, -5, 0.1, { len: 2.05, y: 0.3, ...no }); }
     return ROOT });
   unifyWorld(out); bake(out); mark(out, ['THEY ARE', 'UNDER THE WATER'], 8, 2.1, -1.82, 0, 2.8, { shaky: 0.4 });
   /* ---------- pieces that move stay out of the still world ---------- */

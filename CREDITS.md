@@ -189,3 +189,14 @@ Reduced, repainted without any real service's name, joined and compressed by too
 - "Road Gate Barrier" by ngooiwong, CC BY 4.0: https://sketchfab.com/3d-models/586414c41f6c460ca9256ce691fbf93d
 - "ESMAD Helmet" by Juan Pablo Camacho, CC BY 4.0: https://sketchfab.com/3d-models/cc01c1d2b55a46d2bf513677df33cd1a
 - Car alarm (sfx/calarm): Bluezone Corporation, Retrofuturistic Computer (Alarm 005).
+
+## The Break-In (0.34.0)
+Mercy General's reception and the dressing of the other new stages. Reduced and compressed by tools/reception.mjs (assets/hospital, assets/detail):
+- "Waiting Chair" by creative_beast, CC BY 4.0: https://sketchfab.com/3d-models/76c028f787e049e4b6c3b8550f015f23
+- "Retro Office Props" by YJ_, CC BY 4.0: https://sketchfab.com/3d-models/65e47619f5114df89fd26db1fa7f9d7f
+- "Game Ready Water Cooler & Brochure Stand" by RenendStudio, CC BY 4.0: https://sketchfab.com/3d-models/a04da2d567774f4fb2908ed092bf5a59
+- "Vending Machine" by AtTheSpeedOf, CC BY 4.0: https://sketchfab.com/3d-models/af792a359ab24c6eaf1e8d98640f05a8
+- "Low Poly Exit Sign - Emergency Light 3D Model" by Poligonik, CC BY 4.0: https://sketchfab.com/3d-models/fdbada9b16c4448c9fc6377a8e6b271d
+- "smartinius body bag 3D asset" by smartinius, CC BY 4.0: https://sketchfab.com/3d-models/48d33832605545828f8297b64ddf599d
+- Poly Haven, CC0: potted_plant_02, WetFloorSign_01, metal_office_desk, security_camera_01, modular_industrial_pipes_01, covered_car, fire_alarm, ornate_mirror_01, modern_arm_chair_01.
+- Sounds: the crowd outside (sfx/ambhorde), Freesound 690576, CC0. Breaking glass (sfx/glassbreak): Mechanical Wave, Glass (Sonniss GDC). Cracking glass (sfx/glasscrack): Soundrangers, Foley Elements Ice And Snow (Sonniss GDC).

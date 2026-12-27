@@ -21,7 +21,7 @@ import * as SU from 'three/addons/utils/SkeletonUtils.js';
 const FPS = TOUCH ? 20 : 24;
 // baked clips: [our name, the model's clip, loops, seconds kept]. Only what plays is baked: the lunge tell shows about 0.7 s of
 // the scream, a flinch about 0.4 s of the hit, and a body is gone 3.6 s after death at 1.25x (4.5 s of the fall)
-const CLIPS = [['run', 'Run', true, 9], ['walk', 'Walk', true, 9], ['attack', 'Zombie Scream', false, 1.2], ['hit', 'Hit Reaction', false, 0.6], ['die', 'Shot and Fall Forward', false, 4.6]];
+const CLIPS = [['bang', 'Attack', true, 2.6], ['run', 'Run', true, 9], ['walk', 'Walk', true, 9], ['attack', 'Zombie Scream', false, 1.2], ['hit', 'Hit Reaction', false, 0.6], ['die', 'Shot and Fall Forward', false, 4.6]];
 export const HKEYS = ['h_worker', 'h_officer', 'h_runner'];
 const FILES = { h_worker: ['worker', 1.78], h_officer: ['officer', 1.8], h_runner: ['runner', 1.72] };
 const FULL = { h_worker: 'worker', h_officer: 'officer', h_runner: 'runner' };
@@ -152,6 +152,7 @@ export function drawHorde(dt) {
     let L = e.hn ? T.near : T.far;
     let want = 'run', rate = 1;
     if (!e.alive) { want = 'die'; rate = 1.25 } else if (e.state === 'wind') { want = 'attack'; rate = 1.7 } else if (e.flinch > 0) { want = 'hit'; rate = 2.2 }
+    else if (e.stay) { want = e.stay.k === 'press' ? (L.info.bang ? 'bang' : 'attack') : 'walk'; rate = e.stay.k === 'press' ? 0.85 + 0.3 * Math.sin(e.wob) : 0.42; if (want === 'attack' && e.ha === 'attack' && e.hf >= L.info.attack.n - 1) e.hf = 0 }  /* 0.34.0 waiting outside: hammering on the glass, or shuffling behind those who are */
     else { const sp = Math.hypot(e.vx, e.vz); want = sp > 2.4 ? 'run' : 'walk'; const cs = L.info[want] && L.info[want].speed; rate = cs > 0.2 ? clamp(sp / cs, 0.45, 2.2) : 1 }
     if (!L.info[want] && L !== T.far) { setTier(e, T, false); L = T.far }
     const I = L.info[want] || L.info.run;

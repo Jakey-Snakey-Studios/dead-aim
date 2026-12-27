@@ -4,14 +4,14 @@
 import { THREE, S, PBR, HOLD, FLOOR, shake, glowTex, opt, optTex, DESK } from './core.js';
 import { W, KIT, addBox, levelBuild, regLevel, bake, grime } from './world.js';
 import { setKit } from './setkit.js';
-import { steel } from './detail.js';
+import { steel, DRESS, dresser } from './detail.js';
 import { unifyWorld, TPL, rig } from './cast.js'; import { mark } from './story.js';
 import { snd } from './audio.js';
 import { EN, P, damage } from './actors.js';
 import { sparks } from './fx.js';
 
 const V3 = THREE.Vector3, K = setKit('dawn'), H = 2.9, _v = new V3(), _p = new V3(), _c = new THREE.Color();
-const FILES = { tube: 'diner/tube', ext: 'hospital/extinguisher_us', barrier: 'dawn/barrier', heli: 'dawn/heli', helmet: 'dawn/helmet', trash: 'lo/env_metal_trash_can', util: 'lo/env_utility_box_01', roadblock: 'lo/env_concrete_road_barrier_02', trashbag: 'ph/trashbag', box: 'ph/cardboard_box_01', brick: 'ph/brick_pile' };
+const FILES = { ...DRESS, medbox: 'ph/medical_box', flood: 'street/flood_lights_lo', tarp: 'lo/crate_tarp_large', gen: 'street/portable_generator_lo', trolley: 'hospital/trolley', tube: 'diner/tube', ext: 'hospital/extinguisher_us', barrier: 'dawn/barrier', heli: 'dawn/heli', helmet: 'dawn/helmet', trash: 'lo/env_metal_trash_can', util: 'lo/env_utility_box_01', roadblock: 'lo/env_concrete_road_barrier_02', trashbag: 'ph/trashbag', box: 'ph/cardboard_box_01', brick: 'ph/brick_pile' };
 const PILE = { x: 5.5, z: -26, hw: 1.9 };
 /* the sky from night to sunrise: k 0..1 */
 const NIGHT = { sky: new THREE.Color(0x4c70ac), fog: new THREE.Color(0x141c28), hemi: 0.75 }, DAY = { sky: new THREE.Color(0xffc79a), fog: new THREE.Color(0x9a7f74), hemi: 1.5 };
@@ -126,6 +126,14 @@ export async function buildDawn() {
     for (const [k, x, z, r] of [['negotiator', 3.2, -8.6, 0.1], ['wagon', -6.4, -8.8, 0]]) car(k, x, z, r); for (const x of [-9, 0, 8]) { slab(x - 0.06, x + 0.06, 0, 4.6, -6.5, -6.38, iron); lamp(x, 4.6, -6.9, TUBE, 0.9, { size: 1.3 }) }
     /* where the helicopter comes down */
     { const g = new THREE.RingGeometry(3.3, 3.6, 48).rotateX(-Math.PI / 2).translate(-15, 0.012, -15.4), m = new THREE.Mesh(g, white); ROOT.add(m); for (const x of [-15.9, -14.1]) floor(x - 0.17, x + 0.17, -16.9, -13.9, white, 0.012); floor(-15.8, -14.2, -15.57, -15.23, white, 0.012); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; lamp(-15 + Math.cos(a) * 3.9, 0.12, -15.4 + Math.sin(a) * 3.9, RED, 0.16, { size: 0.45 }) } }
+    /* ---------- 0.34.0 a garage people slept in, and the last aid post in the city on its roof ---------- */
+    { const { papers, exit, pipes, riser } = dresser(put), no = { box: false }, W2 = Math.PI / 2, turn = k => { const n = K.norm(k); return n && n.userData.size.x < n.userData.size.z ? W2 : 0 }, cov = turn('covered');
+      for (const x of [-3.1, 3.1]) { pipes('z', x, 14.6, 35.8, H - 0.42, 0.12); for (const z of [17, 20, 23, 26, 29, 32]) riser(x, z, H - 0.56, H - 0.42, 0.05) } pipes('x', 26.2, -13.8, 13.8, H - 0.5, 0.2); pipes('z', 25, 8.6, 27.6, H - 0.42, 0.12); pipes('x', 16.6, 18.3, 35.8, H - 0.5, 0.2); riser(-13.75, 33.2, 0, H, 0.16); riser(13.75, 26.4, 0, H, 0.16); riser(18.3, 26.6, 0, H, 0.16);
+      put('covered', 9.7, 31.4, cov, { len: 4.6 }); put('covered', 33, 24.4, cov + Math.PI, { len: 4.6 }); for (const [x, z, y] of [[-13.2, 28.7, 0], [-13.15, 28.75, 0.2], [-13.2, 28.65, 0.4], [13.2, 34.9, 0]]) put('tyre', x, z, x + y * 9, { len: 0.72, y, ...no }); put('alarm', 13.8, 18.4, -W2, { h: 0.24, y: 1.45, ...no }); put('alarm', 18.2, 13.4, W2, { h: 0.24, y: 1.45, ...no }); exit(13.75, 20.2, 2.42, 'x'); exit(18.25, 20.2, 2.42, 'x'); exit(18.25, 11.1, 2.42, 'x'); exit(11.5, -6.25, 2.52); lamp(13.4, 2.4, 20.2, RED, 0.35, { size: 0.7, o: 0.35 });
+      put('box', -12.9, 34.6, 0.3, { len: 0.8 }); put('box', -12.2, 35.2, 1.1, { len: 0.6 }); put('wcrate', -11.4, 34.9, 0.2, { len: 0.6 }); put('can', -13.4, 33.8, 0, { h: 0.48, ...no }); put('trashbag', 12.9, 32.2, 1.8, { len: 0.8 }); put('bag1', 5.8, 34.9, 1.5, { len: 2.05, ...no }); put('bag2', 5.6, 35.5, 1.62, { len: 2.05, ...no }); papers(-6, 6, 15.4, 34, 22, 0.014); papers(19, 30, 9.4, 26.5, 18, 0.014);
+      put('box', 18.9, 26.9, 0.4, { len: 0.8 }); put('wcrate', 19.9, 27.2, 1, { len: 0.6 }); put('tyre', 35.4, 27.2, 0, { len: 0.72, ...no }); put('can', 30.4, 27.3, 0, { h: 0.48, ...no }); put('bin', 18.6, 8.9, 0, { h: 0.45 });
+      /* the roof */ for (const [x, z, r] of [[-21.4, -7.1, 0], [-19.6, -7.1, 0], [17, -7.3, 0], [19.4, -7.3, 0]]) put('aircon', x, z, r, { h: 0.95 }); pipes('x', -6.3, -23, 9.8, 0.35, 0.16); pipes('x', -6.32, 13, 21.6, 0.35, 0.16); pipes('z', 21.7, -25.6, -6.6, 0.5, 0.16);
+      put('tarp', -21.6, -20.2, 0.3, { len: 1.7 }); put('tarp', -21.9, -10.8, 1.2, { len: 1.5 }); put('medbox', -20.3, -21.4, 0.4, { len: 0.6 }); put('medbox', -20.6, -9.6, 1.2, { len: 0.6 }); put('trolley', -9.6, -7.6, 0.2, { len: 1.9 }); for (const [x, z, r, k] of [[-11.6, -7.4, 1.5, 'bag1'], [-11.7, -8.3, 1.62, 'bag2'], [-11.5, -9.2, 1.52, 'bag1'], [6.6, -7.3, 1.4, 'bag2']]) put(k, x, z, r, { len: 2.05, y: 0.004, ...no }); put('gen', -22.6, -15.4, W2, { len: 1.3 }); for (const [x, z, r] of [[-22.8, -23.6, 0.8], [-22.8, -7.6, 2.3]]) { put('flood', x, z, r, { h: 2.4 }); lamp(x + Math.sin(r) * 0.4, 2.3, z + Math.cos(r) * 0.4, COLD, 0.8, { size: 1.4, o: 0.5 }) } put('can', -21.8, -14.4, 0.5, { h: 0.48, ...no }); put('box', -20.9, -22.6, 0.7, { len: 0.7 }); papers(-20, 12, -24, -8, 20, 0.016); put('trashbag', 14.8, -7.2, 0.4, { len: 0.8 }); }
     return ROOT });
   unifyWorld(out); bake(out); for (const o of [...K.dyn, ...late]) out.add(o); out.add(dome(DAWN.U)); if (CITY && CITYT) out.add(skyline(DAWN.U, CITY, CITYT)); mark(out, ['BITTEN', 'GO WITHOUT ME'], 18.17, 1.5, 14.3, Math.PI / 2, 2.7, { shaky: 1 }); mark(out, ['ALMOST THERE'], 15.6, 2.3, 21.84, Math.PI, 2, { arrow: -1, shaky: 0.8 });
   /* whoever painted the way: this is as far as they got, under the last thing they wrote */

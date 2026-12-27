@@ -4,14 +4,14 @@
 import { THREE, S, PBR, HOLD, later, shake, glowTex, optTex } from './core.js';
 import { W, addBox, levelBuild, regLevel, bake, grime } from './world.js';
 import { setKit } from './setkit.js';
-import { steel } from './detail.js';
+import { steel, DRESS, dresser } from './detail.js';
 import { unifyWorld, play } from './cast.js'; import { mark } from './story.js';
 import { snd } from './audio.js';
 import { EN, P, spawn, damage } from './actors.js';
 import { sparks } from './fx.js';
 
 const V3 = THREE.Vector3, K = setKit('orpheum'), _v = new V3(), _p = new V3();
-const FILES = { chair: 'theatre/chair', curtain: 'theatre/curtain', popcorn: 'theatre/popcorn', projector: 'theatre/projector', spot: 'theatre/spot', chandelier: 'theatre/chandelier', counter: 'diner/counter', bench: 'kit/bench', lamp: 'kit/streetlight', bus: 'lo/v_bus', police: 'lo/v_police', crate: 'ph/wooden_military_crate', trash: 'lo/env_metal_trash_can' };
+const FILES = { ...DRESS, trashbag: 'ph/trashbag', box: 'ph/cardboard_box_01', barricade: 'lo/barricade', chair: 'theatre/chair', curtain: 'theatre/curtain', popcorn: 'theatre/popcorn', projector: 'theatre/projector', spot: 'theatre/spot', chandelier: 'theatre/chandelier', counter: 'diner/counter', bench: 'kit/bench', lamp: 'kit/streetlight', bus: 'lo/v_bus', police: 'lo/v_police', crate: 'ph/wooden_military_crate', trash: 'lo/env_metal_trash_can' };
 const SEATS = { x: [-15.4, 15.4], z0: -20.5, rows: 13, step: 1.35 }, SCR = { z: -31.6, w: 17, h: 8, y: 5.4 };
 
 /* something heavy that hangs until it is shot, then comes down on whoever is under it */
@@ -22,7 +22,7 @@ class Drop { constructor(m, r, hit, pts, aim = 0) { Object.assign(this, { m, r, 
   reset() { this.m.position.y = this.y0; if (this.flat) this.m.rotation.x = 0; this.on = this.down = false; this.v = 0 } }
 
 export const SHOW = { t: 0, G: null, drops: [], sit: [], film: null, tex: null, mode: 'off', ft: 0, fires: [], torch: null, beamT: 0,
-  beat(b, G) { this.G = G; if (b.film) this.play(b.film); if (b.house) { this.house(b.house); this.seated = true; this.run = true; later(4.2, () => { if (this.G && this.G.state === 'play') { this.play('white'); snd('roar', { vol: 0.8 }) } }) } if (b.torch) later(b.wait || 1, () => { if (!this.G || this.G.state !== 'play') return; const e = spawn('walker', b.torch[0], b.torch[1]); if (e.c.gore) { e.shT = 0; e.c.gore.u.uSh.value = 0 } this.torch = e }) },
+  beat(b, G) { this.G = G; if (b.film) this.play(b.film); if (b.house) { this.house(b.house); this.seated = true; this.run = true; later(4.2, () => { if (this.G && this.G.state === 'play') { this.play('white'); snd('roar', { vol: 0.8 }) } }) } if (b.torch) later(b.wait || 1, () => { if (!this.G || this.G.state !== 'play') return; this.torch = this.G.enterAt('walker', b.torch[0], b.torch[1], b) }) },
   play(m) { this.mode = m; this.ft = 0; if (m === 'white') { snd('crumble', { vol: 0.4, rate: 2.2 }); snd('ambhum', { vol: 0.5 }) } if (m === 'burn') { for (const f of this.fires) if (!W.fires.includes(f)) W.fires.push(f); snd('rocket', { vol: 0.8, rate: 0.6 }) } K.set(this.wash, m !== 'off'); K.set(this.white, m === 'white'); K.set(this.flame, m === 'burn') },
   /* a full house: they sit with their backs to you until the reel goes, then they get up and turn round */
   house(n) { if (this.seated) return; this.seated = true; this.sit = []; const L = []; for (const z of [-4.3, -7, -9.7, -12.4]) for (const x of [-7.55, -5.41, -3.27, 3.27, 5.41, 7.55]) L.push([x, z]); for (const [x, z] of L.slice(0, n)) { const e = spawn('walker', x, z - 0.3); e.sit = 0.72; e.state = 'rise'; e.rise = 99; e.face = Math.PI; if (!play(e.c, 'idle', { fade: 0 })) e.c.cur.paused = true; this.sit.push({ e, at: 5.2 + Math.random() * 1.4 + (z + 4.3) * -0.35, k: 0 }) } },
@@ -83,6 +83,12 @@ export async function buildTheatre() {
     for (const z of [-2, -10, -18]) for (const s of [-1, 1]) lamp(s * 16.3, 3, z, WARM, 0.9, { size: 1 }); for (const s of [-1, 1]) { lamp(s * 9.6, 1, -27.6, [1, 0.45, 0.24], 1.5, { size: 0.6, o: 0.4 }); lamp(s * 13.6, 5.6, -28.4, [1, 0.5, 0.28], 0.9, { size: 0.01 }) } /* footlights on the curtains */ SHOW.wash = lamp(0, 4.5, -22, COLD, 1.5, { size: 0.01, fl: true }); SHOW.white = lamp(0, 5, -17, [1, 0.97, 0.9], 1.7, { size: 0.01, on: false }); SHOW.flame = lamp(0, 3, -27, [1, 0.5, 0.18], 1.6, { size: 0.01, on: false, fl: true });
     /* each block of a row is one low thing to climb over */
     for (let r = 0; r < SEATS.rows; r++) { const z = SEATS.z0 + r * SEATS.step; for (const s of [-1, 1]) { const b = addBox(s * 7, z, 5.3, 0.3, 0, 0.92, null, true); b.mat = 'wood' } }
+    /* ---------- 0.34.0 the last house ran out in the middle of the picture ---------- */
+    { const { papers, exit } = dresser(put), no = { box: false }, W2 = Math.PI / 2; put('barricade', -5.6, 33.8, 0.5, { len: 2.2 }); put('barricade', 5.9, 34.6, -0.35, { len: 2.2 }); put('trashbag', 9.7, 27.3, 0.4, { len: 0.8 }); put('trashbag', -7.4, 27.2, 1.4, { len: 0.7 }); put('box', -8, 27.1, 0.6, { len: 0.6 }); put('bag1', -11.6, 29, 0.3, { len: 2.05, ...no }); put('bag2', -10.4, 28.8, 0.1, { len: 2.05, ...no }); papers(-7, 7, 26.8, 36, 16, 0.024);
+      for (const s of [-1, 1]) { put('mirror', s * 12.8, 18.4 + s * -1.9, -s * W2, { h: 1.7, y: 1.05, ...no }); put('plant', s * 3.4, 13.4, s, { h: 1.2 }); } put('armchair', -11.9, 25, 2.4, { h: 0.85 }); put('armchair', 11.6, 21.4, -1.7, { h: 0.85 }); put('armchair', -8.4, 24.9, 2.9, { h: 0.85 }); put('bin', 3.4, 25.4, 0, { h: 0.45 }); put('bin', -11.9, 15, 0, { h: 0.45 }); put('box', 11.8, 25.2, 0.2, { len: 0.6 }); put('trashbag', -9.4, 15, 0.8, { len: 0.7 }); papers(-9, 9, 13.6, 25, 26, 0.016);
+      exit(12.75, 19, 2.72, 'x'); exit(-12.75, 20.2, 2.72, 'x'); exit(0, 10.2, 2.82); exit(18.2, 19, 2.72, 'x'); exit(32.2, 23.8, 2.72); for (const s of [-1, 1]) exit(s * 16.8, -23.1, 2.72, 'x'); lamp(16.6, 2.6, -23.1, RED, 0.5, { size: 0.7, o: 0.4 }); lamp(-16.6, 2.6, -23.1, RED, 0.5, { size: 0.7, o: 0.4 });
+      put('armchair', 19.2, 22.8, 2.2, { h: 0.85 }); put('trashbag', 35.2, 23.2, 1, { len: 0.7 }); put('box', 34.8, 22.2, 0.5, { len: 0.6 }); put('spot', 35, 12, -2.4, { h: 1.7 }); papers(19, 35, 10.8, 23, 14, 0.006); papers(-1.4, 1.4, -20, 5, 16, 0.014); papers(-14, 14, -27.6, -21.4, 14);
+      for (const [x, z, r] of [[-10.6, -29.2, 0.3], [-11.2, -30, 1], [10.9, -29.4, 0.1]]) put('crate', x, z, r, { len: 1.1, y: 0.5, ...no }); for (const s of [-1, 1]) put('spot', s * 8.4, -28.9, s * -2.6, { h: 1.7, y: 0.5, ...no }); put('bin', 1.95, 5.4, 0, { h: 0.45 }); put('wet', -2.6, 21.6, 0.5, { h: 0.62 }); }
     return ROOT });
   unifyWorld(out); bake(out); for (const o of [...K.dyn, ...late]) out.add(o); mark(out, ["DON'T SIT DOWN"], -10.2, 1.9, 26.16, 0, 3.4, { shaky: 0.7 });
   /* the seats: one chair drawn many times over */
