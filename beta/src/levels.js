@@ -126,7 +126,7 @@ export const LEVELS = [
         { step: 8, look: [17, -4], waves: [['walker', 8], ['runner', 2]], d: [4, 9], screamer: [17, -3.6], hint: ['The Screamer', 'Shoot It First'], from: [[11.5, 2.2], [11.5, 1.4], [22.5, 2.2], [22.5, 1.4], [11.5, -1.8], [11.5, -2.4], [22.5, -1.8], [22.5, -2.4]], cam: { h: 1.5, p: 0, d: 0.7 }, back: [[0, 0.5, -1], [0.9, 1, 1]] }] } },
       { p: [17, -4] },
       { p: [17, -9.6], stop: { name: 'Reception', stay: CROWD, beats: [
-        { step: 4.6, look: [15.7, -20], wait: 3, breach: true, horde: true, cap: () => TOUCH ? 12 : 20, waves: [['horde', 6], ['walker', 5], ['runner', 2]], d: [4, 9], crate: 'hmg', from: [[4, -22.4], [3.4, -23.4], [3, -21.8], [27.6, -22.2], [28.4, -23.2], [28, -21.6]], fromK: 1, cam: { h: 1.6, p: 0, d: 0.5, f: 0.96 }, back: [[0, 0.5, -1], [0.9, 1, 1]] },
+        { step: 3.4, look: [15.7, -20], wait: 3, breach: true, horde: true, cap: () => TOUCH ? 12 : 20, waves: [['horde', 6], ['walker', 5], ['runner', 2]], d: [4, 9], crate: 'hmg', from: [[4, -22.4], [3.4, -23.4], [3, -21.8], [27.6, -22.2], [28.4, -23.2], [28, -21.6]], fromK: 1, cam: { h: 1.6, p: 0, d: 0.5, f: 0.96 }, back: [[0, 0.5, -1], [0.9, 1, 1]] },
         { step: 7, look: [2, -11.4], waves: [['walker', 8], ['runner', 2]], d: [4, 10], screamer: [3.4, -11.6], from: [[-0.4, -9.4], [-1, -8.8], [-1, -10], [4, -22.4], [3.4, -23.4]], crate: 'shotgun', cam: { h: 1.5, p: 0, d: 0.7 }, back: [[-1, 0.5, 0], [0.9, 1, 1]] }] } },
       { p: [13, -14.6] }, { p: [5.2, -15.8] },
       { p: [0.7, -15.8], stop: { name: 'The Lift', beats: [
