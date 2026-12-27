@@ -9,7 +9,7 @@ try {
   const pg = await br.newPage({ viewport: { width: 960, height: 540 } }); pg.on('pageerror', e => console.log('ERROR', e.message));
   await pg.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); let next = 0; window.requestAnimationFrame = f => raf(function g(t) { if (t < next) return raf(g); next = t + 100; f(t) }) });
   await pg.goto(`http://localhost:${srv.address().port}/beta/index.html?look=0`, { waitUntil: 'commit' }); await pg.waitForFunction(() => window.__ready, null, { timeout: 60000, polling: 250 });
-  await pg.evaluate(async id => { __da.manual(true); await __da.start(__da.LEVELS.findIndex(l => l.id === id)) }, ID); await pg.waitForFunction(() => __da.G.state === 'play', null, { polling: 100, timeout: 60000 });
+  await pg.evaluate(async id => { __da.manual(true); await __da.start(__da.LEVELS.findIndex(l => l.id === id)) }, ID); await pg.waitForFunction(() => __da.G.state === 'play', null, { polling: 100, timeout: 60000 });  await pg.evaluate(n => { if (n > 1) __da.jump(n - 1) }, +STOP);
   const run = (n, stop, gun, x) => pg.evaluate(({ n, stop, gun, x }) => { const D = __da, G = D.G, EN = D.EN; window.FF ||= 0;
     for (let i = 0; i < n && G.state === 'play'; i++) { FF++; const at = G.phase === 'stop' && G.stop >= stop - 1; if (x === null && at) return 'at'; G.bot = FF % 60 < 40 && (gun || !at); if (!G.bot) G.botFire = false; if (D.P.hp < 4) D.P.hp = 5; D.tick(1 / 60, false) }
     return x === null ? G.state : JSON.stringify(eval(x)) }, { n, stop, gun, x });

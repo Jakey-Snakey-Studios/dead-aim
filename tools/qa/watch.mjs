@@ -1,0 +1,15 @@
+/* Watches every zombie from your eye and notes the ones that appear, move or vanish in plain view. Runs inside the page: call WATCH() after each tick. Used by pops.mjs and film.mjs */
+export const watcher = () => {
+      const D = __da, G = D.G, out = window.OUT = [], seen = new Map(), r1 = v => +v.toFixed(1), V = D.cam.position.constructor, q = new V(); let f = 0; window.N = 0;
+      /* a drawn curtain hides whoever is behind it (rounds go through it, so stopAt does not count it) */ const cloth = (c, x, z) => D.W.boxes.some(b => { if (!b.on || b.mat !== 'cloth') return false; let a = 0, k = 1; for (const [o, d, m, h] of [[c.x, x - c.x, b.cx, b.hx], [c.z, z - c.z, b.cz, b.hz]]) { if (Math.abs(d) < 1e-6) { if (Math.abs(o - m) > h) return false; continue } const p = (m - h - o) / d, q = (m + h - o) / d; a = Math.max(a, Math.min(p, q)); k = Math.min(k, Math.max(p, q)) } return a <= k });
+      const vis = e => { if (!e.c.root.visible) return false; const y0 = e.c.root.position.y; if (y0 < -0.8 || e.sit > 0.5) return false; const c = D.cam.position;
+        for (const h of [1.55, 1.1]) { q.set(e.x, y0 + h, e.z).project(D.cam); if (q.z >= 1 || Math.abs(q.x) > 0.97 || Math.abs(q.y) > 1) continue; const dx = e.x - c.x, dy = y0 + h - c.y, dz = e.z - c.z, d = Math.hypot(dx, dy, dz), s = D.stopAt({ x: c.x, y: c.y, z: c.z }, { x: dx / d, y: dy / d, z: dz / d }, false); if (!cloth(c, e.x, e.z) && s.stopT > d - 0.35 && !(s.post && s.post.t < d - 0.35)) return true } return false };
+      const say = (k, e, o) => { const s = G.phase === 'stop' && G.stopNode ? G.stopNode.stop.name + ' ' + (G.beat + 1) : 'walk after stop ' + (G.stop + 1); out.push([k, s, e.type + (e.scr ? ' (screamer)' : ''), r1(e.x), r1(e.z), r1(Math.hypot(e.x - D.P.x, e.z - D.P.z)), e.way || '', o || '']) };
+      window.WATCH = () => { f++; if (f % 4) return; D.cam.updateMatrixWorld(true); D.cam.matrixWorldInverse.copy(D.cam.matrixWorld).invert();
+          for (const e of D.EN) { let s = seen.get(e); if (!s) { seen.set(e, s = { f, x: e.x, z: e.z, v: false }); if (e.alive) window.N++ }
+            if (!e.alive) { if (s.v && !e.c.root.visible && !s.g && e.dead < 6.2 && e.dead >= 6) { s.g = 1; say('GONE', e) } continue }
+            const lying = (e.state === 'rise' || e.lie) && !(e.stay && e.stay.k !== 'lie' && e.stay.k !== 'bed') && !e.entr || e.cl || e.out || f <= 4, v = vis(e), hop = Math.hypot(e.x - s.x, e.z - s.z);
+            if (v && !lying) { if (!s.k && s.f > 8 && f - s.f <= 8) { s.k = 1; say('MADE', e) } if (hop > 1.1) say('MOVED', e, 'from ' + r1(s.x) + ',' + r1(s.z)); if (e.shT !== undefined && e.shT < 0.9 && !s.fd) { s.fd = 1; if (!s.k) say('FADE', e) } }
+            s.x = e.x; s.z = e.z; s.v = v } } };
+/* the notes, by fight */
+export const report = L => { const by = {}; for (const l of L) { const k = l[1].padEnd(26) + l[0].padEnd(6) + l[2]; (by[k] ||= []).push(`${l[3]},${l[4]} (${l[5]} m${l[6] ? ' ' + l[6] : ''})${l[7] ? ' ' + l[7] : ''}`) } return Object.entries(by).map(([k, v]) => '  ' + k + '  x' + v.length + '  ' + v.slice(0, 5).join('  ')).join('\n') };

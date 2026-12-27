@@ -12,6 +12,7 @@ Work restarted on Dec 22, 2026 (Jacob: bring over the other shooters' upgrades, 
 - [ ] Phone graphics memory: The Block peaks at 216 MB, the budget is 200 MB (Rosie's 143 MB and the station 101 MB since 0.20.0) — Dec 23, 2026
 
 ## P2 (Jacob Asked)
+- [ ] 0.34.0 The Break-In: hard pass on Levels 4 to 7 (natural entrances, the reception horde and glass, more detail) on the test page; waits for Jacob's go-live — Dec 27, 2026
 - [x] 0.33.0 Microsoft Rocketbox people as zombies ("Yes, Hollis Street", then "Yes, love them. DO more"): fourteen, with a real actor's idle and Mixamo moves — Dec 26, 2026
 - [x] 0.18.0 UI and menu design pass on the test page — Dec 23, 2026
 - [x] Jacob signed off 0.18.0 and it went live — Dec 23, 2026

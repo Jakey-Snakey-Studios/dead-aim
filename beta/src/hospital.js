@@ -2,7 +2,7 @@
    Layout (x east, z south): the basement laundry (x 10..24, z 18..34), the ward (x 8..26, z -6..18, five curtained bays a side), reception (x 2..26, z -20..-6, glass front to the
    north), the lift (x -0.9..1.9, z -17.3..-14.3) with a corridor beyond it (x -12.5..-0.9), and the operating theatre (x -32..-12.5, z -25..-7).
    The lift does not move: its far doors shut, the corridor behind them is dressed again, and they open on another floor. */
-import { THREE, S, PBR, HOLD, later, shake, clamp, CAM, TOUCH } from './core.js';
+import { THREE, S, PBR, HOLD, later, shake, clamp, CAM, TOUCH, PHONE } from './core.js';
 import { W, addBox, levelBuild, regLevel, bake, grime } from './world.js';
 import { setKit } from './setkit.js';
 import { steel, poster, dresser } from './detail.js';
@@ -13,7 +13,7 @@ import { sparks } from './fx.js';
 
 const V3 = THREE.Vector3, K = setKit('hospital'), H = 3.2, LZ = -15.8, _v = new V3();
 const FILES = { bed: 'hospital/bed', curtain: 'hospital/curtain', trolley: 'hospital/trolley', iv: 'hospital/iv', cart: 'hospital/cart', wheelchair: 'hospital/wheelchair', medset: 'hospital/medset', optable: 'hospital/optable',
-  ...Object.fromEntries(['chairs', 'phone', 'pc', 'tray', 'officechair', 'bin', 'folder', 'paper1', 'paper2', 'paper3', 'stack', 'cooler', 'brochures', 'vending', 'exitsign', 'bag1', 'bag2', 'plant', 'wet', 'desk', 'camera'].map(k => [k, 'hospital/' + k])),
+  ...Object.fromEntries(PHONE ? [] : ['chairs', 'phone', 'pc', 'tray', 'officechair', 'bin', 'folder', 'paper1', 'paper2', 'paper3', 'stack', 'cooler', 'brochures', 'vending', 'exitsign', 'bag1', 'bag2', 'plant', 'wet', 'desk', 'camera'].map(k => [k, 'hospital/' + k])),
   tube: 'diner/tube', rack: 'diner/rack', barrel: 'kit/barrel', trashbag: 'ph/trashbag', box: 'ph/cardboard_box_01', ext: 'hospital/extinguisher_us', amb: 'hospital/ambulance_us', bench: 'kit/bench' };
 
 /* 0.34.0 Reception (Jacob: "there should be a horde outside, and then when the sequence starts they break through the glass and start flooding in"). They are out there from the start of the level: a row

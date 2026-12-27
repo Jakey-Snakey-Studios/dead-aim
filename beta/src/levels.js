@@ -149,8 +149,8 @@ export const LEVELS = [
         { step: 4.5, look: [9, 31], waves: [['walker', 6], ['runner', 3]], d: [4, 9], from: [[15.4, 33], [16, 32.6], [15.6, 29], [5, 24.6], [5.8, 24.2]], cam: { h: 1.45, p: 0.03, d: 0.6 }, back: [[1, 0.5, -0.4], [1, 0.85, 0.6]] }] } },
       { p: [1.7, 28] },
       { p: [1.7, 24], stop: { name: 'The Lobby', beats: [
-        { step: 4.5, look: [0, 11], waves: [['walker', 8], ['runner', 3]], d: [4, 10], from: [[-11.4, 11.1, 'stair', 3], [-11.8, 11.7, 'stair', 3], [11.4, 11.1, 'stair', 3], [11.8, 11.7, 'stair', 3]], cam: { h: 1.45, p: 0.06, d: 0.6 }, back: [[0, 0.6, -1], [1, 0.85, 0.6]] },
-        { step: 7.5, look: [-12, 20], waves: [['walker', 7], ['runner', 2]], d: [4, 9], torch: [-14.8, 20.2], hint: ['The Usher', 'Shoot The Torch'], from: [[-15.4, 20.8], [-16, 19.8], [-15.2, 19.4], [-11.4, 11.1, 'stair', 3], [-11.8, 11.7, 'stair', 3]], crate: 'shotgun', cam: { h: 1.45, p: 0.02, d: 0.6 }, back: [[-1, 0.5, 0], [1, 0.85, 0.6]] }] } },
+        { step: 4.5, look: [0, 11], waves: [['walker', 8], ['runner', 3]], d: [4, 10], from: [[-11.4, 11.1, 'stair', 3, 9.3], [-11.8, 11.7, 'stair', 3, 9.2], [11.4, 11.1, 'stair', 3, 9.3], [11.8, 11.7, 'stair', 3, 9.2]], cam: { h: 1.45, p: 0.06, d: 0.6 }, back: [[0, 0.6, -1], [1, 0.85, 0.6]] },
+        { step: 7.5, look: [-12, 20], waves: [['walker', 7], ['runner', 2]], d: [4, 9], torch: [-14.8, 20.2], hint: ['The Usher', 'Shoot The Torch'], from: [[-15.4, 20.8], [-16, 19.8], [-15.2, 19.4], [-11.4, 11.1, 'stair', 3, 9.3], [-11.8, 11.7, 'stair', 3, 9.2]], crate: 'shotgun', cam: { h: 1.45, p: 0.02, d: 0.6 }, back: [[-1, 0.5, 0], [1, 0.85, 0.6]] }] } },
       { p: [4, 19.2] }, { p: [12, 19] }, { p: [19.5, 18.6] },
       { p: [23.4, 17.6], stop: { name: 'The Balcony', beats: [
         { step: 3, look: [24.4, 9], waves: [['walker', 8], ['runner', 3]], d: [3, 8], from: [[21.4, 10, 'ledge'], [21.8, 10, 'ledge'], [26.6, 10, 'ledge'], [27, 10, 'ledge']], cam: { h: 1.55, p: 0, d: 0.5 }, back: [[0, 0.4, -1], [1, 0.85, 0.6]] },
@@ -174,8 +174,8 @@ export const LEVELS = [
         { step: 7, look: [11, 22], waves: [['walker', 7], ['runner', 3]], d: [4, 9], from: [[16, 20.4], [16.6, 19.8], [15.8, 19.4]], cam: { h: 1.5, p: 0, d: 0.6 }, back: [[0.8, 0.4, -0.6], [1, 0.9, 0.65]] }] } },
       { p: [1.6, 26] },
       { p: [1.8, 23.4], stop: { name: 'The Ramp', beats: [
-        { step: 5, look: [0, 8], waves: [['walker', 9], ['runner', 3]], d: [4, 9], from: [[0.4, 0.6, 'stair', 3, 1], [1.8, 0.4, 'stair', 3, 1], [3.2, 0.7, 'stair', 3, 1], [-3, 0.5, 'stair', 3, 1]], hint: ['The Wedge', 'Let The Car Roll'], cam: { h: 1.5, p: 0.05, d: 0.5 }, back: [[0, 0.5, -1], [1, 0.9, 0.65]] },
-        { step: 5.5, look: [0.6, 8], waves: [['walker', 9], ['runner', 2]], d: [4, 9], riot: 2, from: [[0.4, 0.6, 'stair', 3, 1], [1.8, 0.4, 'stair', 3, 1], [3.2, 0.7, 'stair', 3, 1], [-3, 0.5, 'stair', 3, 1]], hint: ['Riot Officer', 'Knock The Helmet Off'], cam: { h: 1.5, p: 0.05, d: 0.6 }, back: [[0, 0.5, -1], [1, 0.9, 0.65]] }] } },
+        { step: 5, look: [0, 8], waves: [['walker', 9], ['runner', 3]], d: [4, 9], from: [[0.4, 0.6, 'stair', 3, -2.3], [1.8, 0.4, 'stair', 3, -2.3], [3.2, 0.7, 'stair', 3, -2.3], [-3, 0.5, 'stair', 3, -2.3]], hint: ['The Wedge', 'Let The Car Roll'], cam: { h: 1.5, p: 0.05, d: 0.5 }, back: [[0, 0.5, -1], [1, 0.9, 0.65]] },
+        { step: 5.5, look: [0.6, 8], waves: [['walker', 9], ['runner', 2]], d: [4, 9], riot: 2, from: [[0.4, 0.6, 'stair', 3, -2.3], [1.8, 0.4, 'stair', 3, -2.3], [3.2, 0.7, 'stair', 3, -2.3], [-3, 0.5, 'stair', 3, -2.3]], hint: ['Riot Officer', 'Knock The Helmet Off'], cam: { h: 1.5, p: 0.05, d: 0.6 }, back: [[0, 0.5, -1], [1, 0.9, 0.65]] }] } },
       { p: [8, 20.6] }, { p: [14, 20.2] }, { p: [18.4, 20.2] },
       { p: [23.4, 18.6], stop: { name: 'Open Sides', beats: [
         { step: 3, look: [23.6, 8], waves: [['walker', 8], ['runner', 3]], d: [4, 9], dawn: 0.3, from: [[21, 8, 'ledge'], [21.6, 8, 'ledge'], [25.1, 8, 'ledge'], [25.8, 8, 'ledge']], cam: { h: 1.55, p: 0, d: 0.5 }, back: [[0, 0.4, -1], [0.8, 0.85, 1]] },

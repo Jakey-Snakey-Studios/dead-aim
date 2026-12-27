@@ -1,5 +1,14 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.34.0 (Dec 27, 2026) The Break-In (Test Page)
+A hard pass over the four newest stages. Jacob: "Zombies appear out of thin air, not natural... there should be a horde outside, and then when the sequence starts they break through the glass and start flooding in."
+- **Reception at Mercy General:** a crowd stands outside from the start of the level, hammering on five panes; you see them down the ward before you get there. The glass cracks where it is hit (your rounds crack it too), the middle pane goes first and the rest follow over eight seconds, and whoever was behind each one climbs in over the sill. `glass.js` cuts a pane into its shards while loading and flies them in the shader: one draw a pane.
+- **Nobody fades in:** a way in you can see into is now only the direction. The game finds the nearest spot by it that you can't see (round a door frame, behind a curtain) and they walk in from there (`offstage` in `game.js`). It covers every story level.
+- **Already there:** `stop.stay` puts bodies in place while you can't see the spot: the crowd, both Screamers, the Surgeon with his back to you at the table, the Motorman and his lantern. The Leading Man and the Marauder walk in from the side.
+- **Stairs:** theatre and garage zombies come out of the dark doorway behind the landing; they used to be put down on it.
+- **Dressing** from the asset library: waiting chairs, desks, a vending machine, exit signs, body bags and papers in the hospital; pipework, crates and drums in the tunnel; mirrors, armchairs and barricades at the Orpheum; covered cars, sprinkler pipes and tyres in the garage, and an aid post on its roof.
+- **Tests:** `tools/qa/pops.mjs` plays a stage and lists every zombie that appears, moves or vanishes in plain view; `film.mjs` photographs every fight; `peek.mjs` prints what is going on inside one.
+
 ## 0.33.0 (Dec 26, 2026) Townsfolk (Test Page)
 Fourteen new street zombies, made from Microsoft Rocketbox people (MIT). Jacob approved the look of the first six from close-ups on Dec 26 ("Yes, love them. DO more").
 - **Who:** nurse, doctor, orderly, paramedic, firefighter, builder, clerk, guard, chef, trucker, local, teacher, jogger, gymgoer. Each level uses the ones who belong there, beside the old three (`CASTS` in `actors.js`). Only that level's people keep pictures on the graphics card.
