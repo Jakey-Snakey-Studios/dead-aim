@@ -1,7 +1,7 @@
 // The player (Brannigan, the leather-jacket brawler from Knuckle Row, on his Mixamo rig with a rifle on the hand bone) and the invaders.
 // Every enemy has a readable tell before it hurts you: rings, laser lines, glows.
 import { FLOOR, THREE, S, cam, TOUCH, PHONE, rnd, clamp, angDiff, CLOCK, CAM, shake, hitStop, kick, shotCam, later, load, opt, _v, glowTex } from './core.js';
-import { TPL, template, rig, play, clipLen, bone, strideTs } from './cast.js';
+import { TPL, template, rig, play, clipLen, bone, strideTs, PEOPLE, TALL } from './cast.js';
 import { W, LV, collide, rayCover, los, flowDir, clearWalk, blocked, hurtProp } from './world.js';
 import { FX, muzzle, tracer, sparks, hitFX, dust, gibs, brass, explosion, ring, laser, flash } from './fx.js';
 import { snd, gunshot, heavyShot, impact } from './audio.js';
@@ -24,6 +24,7 @@ export async function loadCast() {
     template('officer', 'assets/lo/c_zombie_officer.glb', 1.8, { rim: RIM.zed, hi: 'assets/hi/z_officer.glb' }),
     template('runner', 'assets/lo/c_zombie_runner.glb', 1.72, { rim: RIM.zed, hi: 'assets/hi/z_runner.glb' }),
     template('cop', 'assets/lo/c_mixamo_copzombie.glb', 1.78, { rim: RIM.zed, hi: 'assets/hi/z_cop.glb' }),
+    ...PEOPLE.map(k => template(k, 'assets/lo/r_' + k + '.glb', TALL[k], { rim: RIM.zed, hi: 'assets/hi/r_' + k + '.glb' })),
     // 0.17.0: the stalker is cut (one prowl clip, legs sank 0.4 m into the street, no hit or death clip); runners take its slots
     template('boss', 'assets/lo/c_mixamo_marauder.glb', 3.3, { rim: RIM.boss, boost: 1.0 }),
     /* 0.28.0 the Motorman (the flooded tunnel's boss): the dead transit officer, half as big again as you */
@@ -384,7 +385,13 @@ function getRig(key) { const p = POOL[key] || (POOL[key] = []); const c = p.pop(
 function freeRig(key, c) { if (c.horde) return; unkick(c); cleanRig(c); if (c.kicks) c.kicks.length = 0; S.remove(c.root); c.root.rotation.set(0, 0, 0); c.root.scale.setScalar(1); if (c.m) c.m.rotation.x = 0; if (c.mats) for (const m of c.mats) if (m.userData.e0) m.emissive.copy(m.userData.e0); c.root.position.y = 0; (POOL[key] || (POOL[key] = [])).push(c) }
 export function warmPools(n) { for (const [k, cnt] of Object.entries(n)) { if (!TPL[k]) continue; for (let i = 0; i < cnt; i++) { const c = newRig(k); c.root.position.set(i * 2 - 20, 0, -12); S.add(c.root); (POOL[k] || (POOL[k] = [])).push(c) } } }
 /* 0.15.2 one of each waiting zombie back in the scene while a level's shaders are built: each level has its own lights, so its own zombie shaders */
-export function rewarm() { warmPicks(); for (const p of Object.values(POOL)) if (p.length) { p[0].root.visible = true; S.add(p[0].root) } }
+/* 0.33.0 who walks each level: people who belong there, beside the three street zombies. Only this level's people keep their pictures on the graphics card */
+const CASTS = { block: [['trucker', 'local', 'clerk', 'teacher', 'fireman'], ['jogger']], diner: [['chef', 'trucker', 'local', 'teacher', 'clerk'], ['gymgoer']], subway: [['builder', 'clerk', 'guard', 'local', 'teacher'], ['jogger']],
+  tunnel: [['builder', 'fireman', 'guard', 'clerk'], []], hospital: [['nurse', 'doctor', 'orderly', 'medic', 'guard'], ['gymgoer']], orpheum: [['teacher', 'clerk', 'guard', 'local'], ['jogger']], dawn: [['fireman', 'medic', 'trucker', 'builder'], []] };
+const OUT = new Set();
+export function setCast(id, R) { const [all, run] = CASTS[id] || CASTS.block, walk = PHONE ? all.slice(0, 3) : all /* a phone's graphics memory is already full */, on = new Set([...walk, ...run]); DEF.walker.tpl = ['worker', 'officer', 'cop', ...walk].filter(k => TPL[k]); DEF.runner.tpl = ['runner', ...run].filter(k => TPL[k]); OUT.clear();
+  for (const k of PEOPLE) { if (!TPL[k]) continue; if (!on.has(k)) OUT.add(k); const seen = new Set(); TPL[k].scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const t of [m.map, m.normalMap]) if (t && !seen.has(t)) { seen.add(t); on.has(k) ? R.initTexture(t) : t.dispose() } }) } }
+export function rewarm() { warmPicks(); for (const [k, p] of Object.entries(POOL)) if (p.length && !OUT.has(k)) { p[0].root.visible = true; S.add(p[0].root) } }
 /* 0.32.0 one of each thing you can pick up, too: the first health box of a level froze the picture for 37 ms */
 export function warmPicks() { for (const k of ['health', 'mag', 'frag']) drop(k, 0, -60); for (const k of Object.keys(PKG)) drop('gun', 0, -60, k); if (PK.crate) { const m = PK.crate.clone(true); m.position.set(0, 0, -60); S.add(m); PICKW.push(m) } }
 const PICKW = [];
@@ -590,18 +597,20 @@ export function stepEnemies(dt, sdt) {
       /* 0.22.0 (Jacob: "can dead bodies melt into the ground instead of blinking?"): it lies for 3 s, then its flesh runs, it flattens into a spreading pool and is gone */
       if (e.dead > 3) { const k = clamp((e.dead - 3) / 2.1, 0, 1), m = k * k * (3 - 2 * k); if (!e.melt) { e.melt = 1; FX.pool.add(c.root.position.x, c.root.position.z, rnd(1.5, 1.9)) } if (c.gore) c.gore.u.uMe.value = k; c.root.scale.set(1 + 0.16 * m, 1 - 0.93 * m, 1 + 0.16 * m) }
       if (e.dead < 1.8 && !e.cl && !e.fly && e.type !== 'boss') clearWall(c.root.position);
+      if (e.hop) { const y0 = FLOOR.y(e.x, e.z), r = c.root.position; if (!e.ky) r.y = Math.max(y0, r.y - dt * 3); if (r.y <= y0 + 0.01) e.hop = null }  /* shot on the sill: it drops off it */
       if (c.mx && e.dead < 2.5) { c.mx.update(sdt); if (!e.fly && !e.ky) groundBody(c, sdt); stepKicks(c, sdt) }
       if (e.dead > 5.1) { freeRig(e.key, c); EN.splice(i, 1) } continue }
     const D = e.D, dx = P.x - e.x, dz = P.z - e.z, dist = Math.hypot(dx, dz) || 0.01, ux = dx / dist, uz = dz / dist;
     e.t += sdt; e.cool -= sdt; e.flinch -= sdt;
     /* Dead Aim 0.4.2: a body in the street getting up (its death clip played backwards); it can be shot, but does not move or swipe */
-    if (e.state === 'rise') { if (c.mx) c.mx.update(sdt); stepKicks(c, sdt); if (e.D.horde) { const k = Math.max(0, e.rise) / (e.riseD || 1); e.sit = k * k * (3 - 2 * k); e.ry = 0 } c.root.position.set(e.x, FLOOR.y(e.x, e.z) - (e.sit || 0), e.z); c.root.rotation.y = e.face;  /* 0.30.0 sit: sunk behind a theatre seat */
+    if (e.state === 'rise') { if (c.mx) c.mx.update(sdt); stepKicks(c, sdt); if (e.D.horde && !e.stay) { const k = Math.max(0, e.rise) / (e.riseD || 1); e.sit = k * k * (3 - 2 * k); e.ry = 0 } c.root.position.set(e.x, FLOOR.y(e.x, e.z) - (e.sit || 0), e.z); c.root.rotation.y = e.face;  /* 0.30.0 sit: sunk behind a theatre seat */
       if (!e.lie && (e.rise -= sdt) <= 0) { e.state = 'move'; e.cool = 0.7; if (c.mx) play(c, 'walk', { fade: 0.3 }) } continue }
     // voices (0.17.0): each type has its own, spaced out and capped so a horde murmurs instead of droning; the boss stomps
     e.vox = (e.vox ?? Math.random() * 6) - sdt;
     if (e.vox <= 0 && dist < 26) { e.vox = 4 + Math.random() * 6; const v = { walker: 'zmoan', horde: Math.random() < 0.3 ? 'rshriek' : 'zmoan', runner: 'rshriek', trooper: 'agrowl', drone: 'dalert' }[e.type]; if (v) snd(v, { vol: 0.42, x: e.x, z: e.z, gap: 0.5, max: 2, rate: e.key === 'cop' ? 0.9 : 1 }) }
     if (e.type === 'boss' && Math.hypot(e.vx, e.vz) + (e.state === 'move' || e.state === 'charge' ? 1 : 0) > 0.5) { e.step = (e.step ?? 0) - sdt; if (e.step <= 0) { e.step = e.state === 'charge' ? 0.36 : 0.62; snd('bstep', { vol: 0.8, x: e.x, z: e.z, gap: 0.2 }) } }
     if (e.cl && stepOver(e, sdt)) { if (c.mx) c.mx.update(sdt); stepKicks(c, sdt); continue }
+    if (e.hop && stepHop(e, sdt)) continue;
     let mvx = 0, mvz = 0, sp = e.sp; const RB = STAIRS.has(LV.cur) ? onStair(e) : null;
     const brain = BRAIN[e.type]; const r = brain(e, sdt, dist, ux, uz); if (r) { mvx = r[0]; mvz = r[1]; sp = r[2] ?? sp }
     /* 0.20.0 the further out it is, the faster it comes: a pack closes in from the dark, then slows to a shamble near you */
@@ -618,6 +627,7 @@ export function stepEnemies(dt, sdt) {
        slices their heads open. Nothing on foot comes closer than 1.2 m; every reach is 1.55 m or more, so swipes still land */
     if (!e.fly) { const near = e.type === 'boss' ? 3.4 : 1.2, qx = e.x - P.x, qz = e.z - P.z, qd = Math.hypot(qx, qz); /* 0.20.1 the Marauder too: its charge used to run right through you */ if (qd < near && qd > 1e-3) { e.x = P.x + qx / qd * near; e.z = P.z + qz / qd * near; const vr = (e.vx * qx + e.vz * qz) / qd; if (vr < 0) { e.vx -= vr * qx / qd; e.vz -= vr * qz / qd } } }
     if (!e.D.horde && !e.crawl && !e.fly && !RB && e.state === 'move' && !(e.hold > 0) && e.type !== 'boss') tryOver(e);
+    if (e.D.horde && !RB && e.state === 'move' && !(e.hold > 0)) tryHop(e);
     const fx = e.state === 'move' && Math.hypot(e.vx, e.vz) > 0.5 && dist > 6 ? Math.atan2(e.vx, e.vz) : Math.atan2(ux, uz);
     e.face += clamp(angDiff(e.face, e.lure ? Math.atan2(e.lure.box.cx - e.x, e.lure.box.cz - e.z) : fx), -9 * sdt, 9 * sdt);  /* 0.31.0 lure: a car alarm they turn to */
     c.root.position.set(e.x, e.fly ? e.fly + Math.sin(e.t * 2 + e.wob) * 0.25 : FLOOR.y(e.x, e.z), e.z); c.root.rotation.y = e.face;
@@ -645,7 +655,16 @@ const PATH = {
 function onPath(e, P0, ax, az, ux, uz, box) { e.cl = Object.assign(P0, { ax, az, ux, uz, box, t: 0, i: -1, s0: P0.k[0].s, off: 0 }); P0.ny ??= null; e.vx = e.vz = 0; e.kx = e.kz = 0; e.state = 'move'; unkick(e.c); if (e.c.kicks) e.c.kicks.length = 0; e.jolt = 0; e.ry = undefined; return true }
 /* a zombie that comes in by the tracks or over the train: x, z is the point on the edge it crosses, and it comes out along +z */
 export function comeIn(e, kind, x, z, h = 0) { onPath(e, PATH[kind](h), x, z, 0, 1, null); e.face = 0; stepOver(e, 0) }
-function tryOver(e) { for (const b of W.boxes) { if (!b.climb || !b.on || b.ramp || b.h < 0.4) continue; const dx = e.x - b.cx, dz = e.z - b.cz, R = b.hx + b.hz + 0.7; if (Math.abs(dx) > R || Math.abs(dz) > R) continue;
+/* 0.34.0 the crowd goes over a low sill: up on it, across and down, one behind another. They have no skeleton to pose, so it is a path and a lean */
+function tryHop(e) { for (const b of W.boxes) { if (!b.climb || !b.on || b.ramp || b.shut || b.h < 0.25 || b.h > 0.8) continue; const dx = e.x - b.cx, dz = e.z - b.cz, R = b.hx + b.hz + 0.7; if (Math.abs(dx) > R || Math.abs(dz) > R) continue;
+    const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c, ax = b.hx < b.hz, u = ax ? lx : lz, v = ax ? lz : lx, H = ax ? b.hx : b.hz, half = Math.max(0, (ax ? b.hz : b.hx) - 0.35); if (Math.abs(u) - H > 0.5 || Math.abs(v) > half + 0.45) continue;
+    const vx = e.vx * b.c - e.vz * b.s, vz = e.vx * b.s + e.vz * b.c, sd = Math.sign(u) || 1; if ((ax ? vx : vz) * sd > -0.25) continue; const side = clamp(v, -half, half);
+    if (EN.some(o => o !== e && o.alive && o.hop && o.hop.b === b && o.hop.t < 0.5 && Math.abs(o.hop.v - side) < 0.6)) { e.hold = 0.1; return }
+    const q = -sd * (H + 0.62), px = ax ? q : side, pz = ax ? side : q; e.hop = { b, v: side, t: 0, d: rnd(0.62, 0.84), h: b.h, x0: e.x, z0: e.z, x1: b.cx + px * b.c + pz * b.s, z1: b.cz - px * b.s + pz * b.c }; if (e.state === 'wind') e.state = 'move'; snd('flesh', { vol: 0.25, x: e.x, z: e.z, gap: 0.2, rate: 0.6 }); return } }
+const sm01 = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k) };
+function stepHop(e, dt) { const q = e.hop; q.t += dt / q.d; const u = Math.min(1, q.t), nx = q.x0 + (q.x1 - q.x0) * u, nz = q.z0 + (q.z1 - q.z0) * u; e.vx = (nx - e.x) / Math.max(dt, 1e-3); e.vz = (nz - e.z) / Math.max(dt, 1e-3); e.x = nx; e.z = nz; e.lost = e.stuck = 0; e.jolt = -1.7 * Math.sin(Math.PI * u);
+  e.face += clamp(angDiff(e.face, Math.atan2(q.x1 - q.x0, q.z1 - q.z0)), -9 * dt, 9 * dt); e.c.root.position.set(e.x, FLOOR.y(e.x, e.z) + (q.h + 0.03) * sm01(u / 0.4) * (1 - sm01((u - 0.55) / 0.45)), e.z); e.c.root.rotation.y = e.face; if (u >= 1) { e.hop = null; e.jolt = 0 } return true }
+function tryOver(e) { for (const b of W.boxes) { if (!b.climb || !b.on || b.ramp || b.shut || b.h < 0.4) continue; const dx = e.x - b.cx, dz = e.z - b.cz, R = b.hx + b.hz + 0.7; if (Math.abs(dx) > R || Math.abs(dz) > R) continue;
     const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c, vx = e.vx * b.c - e.vz * b.s, vz = e.vx * b.s + e.vz * b.c, ox = Math.abs(lx) - b.hx, oz = Math.abs(lz) - b.hz, ax = ox > oz; if ((ax ? ox : oz) > 0.45 || (ax ? oz : ox) > 0.12) continue;
     const sd = Math.sign(ax ? lx : lz) || 1, v = ax ? vx : vz; if (v * sd > -0.25) continue; const H = ax ? b.hx : b.hz, half = (ax ? b.hz : b.hx) - 0.4; let side = clamp(ax ? lz : lx, -Math.max(0, half), Math.max(0, half));
     /* one body to a place: the next one along shuffles sideways to a free stretch, or waits its turn */

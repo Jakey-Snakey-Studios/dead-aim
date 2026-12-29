@@ -17,7 +17,7 @@ const FILES = { counter: 'diner/counter', booth: 'diner/booth', table: 'diner/ta
   fridge: 'diner/fridge', stove: 'diner/stove', fryer: 'diner/fryer', cabinets: 'diner/cabinets', fence: 'diner/fence', crate: 'diner/crate', pcrate: 'diner/pcrate',
   seclight: 'diner/seclight', fireescape: 'diner/fireescape', shutter: 'diner/shutter', pendant: 'diner/pendant', tube: 'diner/tube', rack: 'diner/rack',
   dumpster: 'ph/dumpster', trashbag: 'ph/trashbag', box: 'ph/cardboard_box_01', aircon: 'ph/exterior_aircon_unit', rshut: 'ph/rollershutter_window_01',
-  streetlight: 'kit/streetlight', stoveb: 'lo/env_barrel_stove', trash: 'lo/env_metal_trash_can', ext: 'diner/extinguisher', bottles: 'diner/bottles', crock: 'diner/crock' };
+  streetlight: 'kit/streetlight', stoveb: 'lo/env_barrel_stove', trash: 'lo/env_metal_trash_can', ext: 'hospital/extinguisher_us', bottles: 'diner/bottles', crock: 'diner/crock' };
 
 let ROOT = null;
 const M = {};
@@ -166,7 +166,7 @@ export async function buildDiner() {
     put('trash', -1.2, 23.5, 0, { h: 0.9, box: true }); put('trash', 7.5, 23.4, 0, { h: 0.9, box: true });
 
     // ---------- the side lots (where the window crowds come from) ----------
-    block(-40, -24, 2, 37, 9, brickD); block(24, 40, -16, 37, 9, brickD);
+    block(-40, -24, 2, 37, 9, brickD); block(24, 40, -16, 37, 9, brickD); slab(-40, 40, 0, 9, 40, 40.4, brickD, 0.5, false);  /* 0.32.2 the far side of the street: from the alley's gap it was open sky down to the ground */
     put('dumpster', -18, 3.4, 0, { len: 1.9, box: true }); put('dumpster', 18.5, 4, Math.PI, { len: 1.9, box: true });
     for (const [x, z] of [[-14, 7], [-21, 15], [15, 11], [20, 18], [-16.5, 3.6], [17.2, 3.1]]) { put('trashbag', x, z, rnd(0, 6), { len: 0.7, box: false }); addBox(x, z, 0.24, 0.24, 0, 0.5) }
     put('aircon', -10.6, 8.5, -Math.PI / 2, { len: 1, y: 2.4, box: false }); put('aircon', 10.6, 6.5, Math.PI / 2, { len: 1, y: 2.4, box: false });

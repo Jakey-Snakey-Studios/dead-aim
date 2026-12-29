@@ -1,6 +1,6 @@
 # Nobody Leaves Hollis Street Changelog
 
-## 0.34.0 (Dec 27, 2026) The Break-In (Test Page)
+## 0.34.0 The Break-In, with 0.32.2 and 0.33.0 (live 29 Dec 2026, Jacob: "check that all of the pending versions of the apps are pushed live")
 A hard pass over the four newest stages. Jacob: "Zombies appear out of thin air, not natural... there should be a horde outside, and then when the sequence starts they break through the glass and start flooding in."
 - **Reception at Mercy General:** a crowd stands outside from the start of the level, hammering on five panes; you see them down the ward before you get there. The glass cracks where it is hit (your rounds crack it too), the middle pane goes first and the rest follow over eight seconds, and whoever was behind each one climbs in over the sill. `glass.js` cuts a pane into its shards while loading and flies them in the shader: one draw a pane.
 - **Nobody fades in:** a way in you can see into is now only the direction. The game finds the nearest spot by it that you can't see (round a door frame, behind a curtain) and they walk in from there (`offstage` in `game.js`). It covers every story level.

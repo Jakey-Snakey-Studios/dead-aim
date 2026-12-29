@@ -54,3 +54,14 @@ function sheet() { if (SHEET) return SHEET; const c = document.createElement('ca
 export function poster(root, i, x, y, z, ry, w = 0.7, h = 0.95, framed = null, tilt = 0) { const g = new THREE.PlaneGeometry(w, h), u = g.attributes.uv; for (let k = 0; k < 4; k++) u.setXY(k, ((i % 4) + 0.01 + u.getX(k) * 0.98) / 4, 1 - ((i / 4 | 0) + 1 - (0.01 + u.getY(k) * 0.98)) / 2);
   const m = new THREE.Mesh(g, sheet()); m.position.set(x + Math.sin(ry) * 0.022, y, z + Math.cos(ry) * 0.022); m.rotation.set(0, ry, tilt, 'YXZ'); m.receiveShadow = true; root.add(m);
   if (framed) { const L = []; for (const [a, b, c, d] of [[-w / 2 - 0.045, w / 2 + 0.045, h / 2, h / 2 + 0.045], [-w / 2 - 0.045, w / 2 + 0.045, -h / 2 - 0.045, -h / 2], [-w / 2 - 0.045, -w / 2, -h / 2, h / 2], [w / 2, w / 2 + 0.045, -h / 2, h / 2]]) bx(L, a, b, c, d, -0.022, 0.03, 0xffffff); const f = new THREE.Mesh(mergeGeometries(L.map(k => k.index ? k.toNonIndexed() : k), false), framed); f.geometry.deleteAttribute('color'); f.position.copy(m.position); f.rotation.copy(m.rotation); root.add(f) } return m }
+/* 0.34.0 dressing the indoor stages share. DRESS: the files; dresser(put): the ways of laying them down */
+export const DRESS = PHONE ? {} : { /* a phone's graphics memory is already full: put() leaves out what was not loaded */ pipe: 'detail/pipe', covered: 'detail/covered', alarm: 'detail/alarm', mirror: 'detail/mirror', armchair: 'detail/armchair', tyre: 'street/old_tyre', wcrate: 'street/wooden_crate_01', can: 'ph/metal_jerrycan', aircon: 'ph/exterior_aircon_unit',
+  ...Object.fromEntries(['exitsign', 'paper1', 'paper2', 'paper3', 'bag1', 'bag2', 'plant', 'wet', 'bin'].map(k => [k, 'hospital/' + k])) };
+const fr = n => { const h = Math.sin(n) * 43758.5; return h - Math.floor(h) };
+export const dresser = put => ({
+  /* sheets blown about on a floor */
+  papers: (x0, x1, z0, z1, n, y = 0.004) => { for (let i = 0; i < n; i++) put(['paper1', 'paper2', 'paper1', 'paper3'][i & 3], x0 + (x1 - x0) * fr(i * 91.7 + x0), z0 + (z1 - z0) * fr(i * 37.3 + z0), i * 2.4, { len: (i & 3) === 3 ? 0.08 : 0.3, y: y + i * 0.0004, box: false }) },
+  /* pipework: from a to b along x or z, d metres thick */
+  pipes: (axis, c, a, b, y, d = 0.14) => { const n = Math.max(1, Math.round((b - a) / 3)), L = (b - a) / n, s = d / (0.21 * L / 1.95); for (let i = 0; i < n; i++) if (axis === 'x') put('pipe', a + (i + 1) * L, c, 0, { h: L, y, rz: Math.PI / 2, sx: s, sz: s, box: false }); else put('pipe', c, a + i * L, Math.PI / 2, { h: L, y, rz: Math.PI / 2, sx: s, sz: s, box: false }) },
+  /* a pipe up a wall */ riser: (x, z, y0, y1, d = 0.14) => { const L = y1 - y0, s = d / (0.21 * L / 1.95); put('pipe', x, z, 0, { h: L, y: y0, sx: s, sz: s, box: false }) },
+  /* the lit EXIT box over a door; face: 'x' it is read looking along x, 'z' along z */ exit: (x, z, y, face = 'z') => put('exitsign', x, z, face === 'z' ? Math.PI / 2 : 0, { len: 0.5, y, box: false }) });

@@ -56,7 +56,7 @@ function bake(t, max, shadow) {
   const info = {}; let rows = 0;
   for (const [name, cn, loop, keep] of CLIPS) { const c = t.clips[cn] || t.clips[name]; if (!c) continue; const dur = Math.min(c.duration, keep);
     const n = Math.max(2, Math.round(dur * FPS) + (loop ? 0 : 1)); info[name] = { row: rows, n, loop, dur, speed: (c.userData && c.userData.speed) || 0, c }; rows += n }
-  const parts = sms.map(sm => { const nv = sm.geometry.attributes.position.count; return { sm, nv, P: new Uint16Array(nv * rows * 4), N: new Uint16Array(nv * rows * 4), fy: new Float32Array(nv) } });
+  const parts = sms.map(sm => { const nv = sm.geometry.attributes.position.count, tw = Math.min(nv, 4096), tr = Math.ceil(nv / tw), st = tw * tr; /* 0.34.0 the PC bodies have over 10,000 points: past the widest picture some chips take (8192), so nobody was drawn up close there. A frame now folds over as many rows as it needs */ return { sm, nv, tw, tr, st, P: new Uint16Array(st * rows * 4), N: new Uint16Array(st * rows * 4), fy: new Float32Array(nv) } });
   const hd = new Float32Array(rows * 3), a = new THREE.Vector3(), b = new THREE.Vector3(), n0 = new THREE.Vector3();
   for (const [name, I] of Object.entries(info)) {
     mx.stopAllAction(); const act = mx.clipAction(I.c); act.reset().play();
@@ -64,15 +64,15 @@ function bake(t, max, shadow) {
       const tt = I.loop ? f / I.n * I.dur : Math.min(I.c.duration - 1e-4, f / (I.n - 1) * I.dur);
       mx.setTime(tt); wrap.updateMatrixWorld(true);
       let lo = 1e9;
-      for (const p of parts) { const { sm, nv, P, N, fy } = p, pos = sm.geometry.attributes.position, nor = sm.geometry.attributes.normal, mw = sm.matrixWorld;
+      for (const p of parts) { const { sm, nv, st, P, N, fy } = p, pos = sm.geometry.attributes.position, nor = sm.geometry.attributes.normal, mw = sm.matrixWorld;
         for (let i = 0; i < nv; i++) {
           a.fromBufferAttribute(pos, i); n0.fromBufferAttribute(nor, i); b.copy(a).addScaledVector(n0, 0.05);
           sm.applyBoneTransform(i, a); sm.applyBoneTransform(i, b); a.applyMatrix4(mw); b.applyMatrix4(mw); b.sub(a).normalize();
-          const o = ((I.row + f) * nv + i) * 4; P[o] = H(a.x); P[o + 2] = H(a.z); fy[i] = a.y; if (a.y < lo) lo = a.y;
+          const o = ((I.row + f) * st + i) * 4; P[o] = H(a.x); P[o + 2] = H(a.z); fy[i] = a.y; if (a.y < lo) lo = a.y;
           N[o] = H(b.x); N[o + 1] = H(b.y); N[o + 2] = H(b.z); P[o + 3] = N[o + 3] = H(1) } }
       // the death clip ends on the street: its lowest point rests 3 cm up (the same rule as groundBody for the full rigs)
       const dy = name === 'die' ? 0.03 - lo : 0;
-      for (const { nv, P, fy } of parts) for (let i = 0; i < nv; i++) P[((I.row + f) * nv + i) * 4 + 1] = H(fy[i] + dy);
+      for (const { nv, st, P, fy } of parts) for (let i = 0; i < nv; i++) P[((I.row + f) * st + i) * 4 + 1] = H(fy[i] + dy);
       if (head) { head.getWorldPosition(a); hd.set([a.x, a.y + dy, a.z], (I.row + f) * 3) } else hd.set([0, 1.6, 0], (I.row + f) * 3) }
   }
   mx.stopAllAction();
@@ -80,8 +80,8 @@ function bake(t, max, shadow) {
   const anim = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); anim.setUsage(THREE.DynamicDrawUsage);
   const fx = new THREE.InstancedBufferAttribute(new Float32Array(max), 1); fx.setUsage(THREE.DynamicDrawUsage);
   let bytes = 0, tris = 0; const ims = [];
-  for (const { sm, nv, P, N } of parts) {
-    const tex = d => { const x = new THREE.DataTexture(d, nv, rows, THREE.RGBAFormat, THREE.HalfFloatType); x.minFilter = x.magFilter = THREE.NearestFilter; x.generateMipmaps = false; x.needsUpdate = true; return x };
+  for (const { sm, tw, tr, P, N } of parts) {
+    const tex = d => { const x = new THREE.DataTexture(d, tw, rows * tr, THREE.RGBAFormat, THREE.HalfFloatType); x.minFilter = x.magFilter = THREE.NearestFilter; x.generateMipmaps = false; x.needsUpdate = true; return x };
     const tPos = tex(P), tNrm = tex(N); bytes += P.byteLength * 2;
     // the instanced body: the same triangles and UVs, positions come from the textures
     const geo = sm.geometry, g = new THREE.BufferGeometry(); g.setIndex(geo.index); g.setAttribute('position', geo.attributes.position); g.setAttribute('normal', geo.attributes.normal);
@@ -89,11 +89,11 @@ function bake(t, max, shadow) {
     tris += (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
     const src = sm.material, mat = src.clone(), base = src.onBeforeCompile;
     if (mat.defines) mat.defines.JSS_RAW = '';  /* no surface wear (jss-look): a body posed from a texture would have it swim */
-    mat.onBeforeCompile = (sh, r) => { if (base) base.call(src, sh, r); vat(sh, tPos, tNrm, true) };
-    mat.customProgramCacheKey = () => 'horde-vat2' + (base ? base.toString().length : '');
+    mat.onBeforeCompile = (sh, r) => { if (base) base.call(src, sh, r); vat(sh, tPos, tNrm, tw, tr, true) };
+    mat.customProgramCacheKey = () => 'horde-vat3' + (base ? base.toString().length : '');
     const im = new THREE.InstancedMesh(g, mat, max); im.frustumCulled = false; im.receiveShadow = false; im.count = 0;
     im.castShadow = shadow;
-    if (shadow) { const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); dm.onBeforeCompile = sh => vat(sh, tPos, tNrm, false); dm.customProgramCacheKey = () => 'horde-vat2-depth'; im.customDepthMaterial = dm }
+    if (shadow) { const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); dm.onBeforeCompile = sh => vat(sh, tPos, tNrm, tw, tr, false); dm.customProgramCacheKey = () => 'horde-vat3-depth'; im.customDepthMaterial = dm }
     if (ims.length) im.instanceMatrix = ims[0].instanceMatrix; else im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     S.add(im); ims.push(im) }
   HSTAT.mb += bytes / 1048576;
@@ -101,13 +101,13 @@ function bake(t, max, shadow) {
 }
 
 // the shader: positions and normals from the textures (mixed between two frames), and the hit flash in the colour pass
-function vat(sh, tPos, tNrm, colour) {
-  sh.uniforms.tPos = { value: tPos }; sh.uniforms.tNrm = { value: tNrm };
-  sh.vertexShader = sh.vertexShader.replace('void main() {', `uniform highp sampler2D tPos;uniform highp sampler2D tNrm;attribute vec4 aAnim;attribute float aFx;varying float vFx;
+function vat(sh, tPos, tNrm, tw, tr, colour) {
+  sh.uniforms.tPos = { value: tPos }; sh.uniforms.tNrm = { value: tNrm }; sh.uniforms.tW = { value: tw }; sh.uniforms.tR = { value: tr };
+  sh.vertexShader = sh.vertexShader.replace('void main() {', `uniform int tW,tR;uniform highp sampler2D tPos;uniform highp sampler2D tNrm;attribute vec4 aAnim;attribute float aFx;varying float vFx;
 void main() {
 float hn=aAnim.y,hf=aAnim.z,f0=floor(hf),fr=hf-f0,f1=f0+1.0;
 if(aAnim.w>0.5){f0=mod(f0,hn);f1=mod(f1,hn);}else{f0=min(f0,hn-1.0);f1=min(f1,hn-1.0);fr=f0==f1?0.0:fr;}
-ivec2 hc0=ivec2(gl_VertexID,int(aAnim.x+f0)),hc1=ivec2(gl_VertexID,int(aAnim.x+f1));
+int hx=gl_VertexID%tW,hy=gl_VertexID/tW;ivec2 hc0=ivec2(hx,int(aAnim.x+f0)*tR+hy),hc1=ivec2(hx,int(aAnim.x+f1)*tR+hy);
 vFx=aFx;`)
     .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normalize(mix(texelFetch(tNrm,hc0,0).xyz,texelFetch(tNrm,hc1,0).xyz,fr));')
     .replace('#include <begin_vertex>', 'vec3 transformed=mix(texelFetch(tPos,hc0,0).xyz,texelFetch(tPos,hc1,0).xyz,fr);');
@@ -152,11 +152,13 @@ export function drawHorde(dt) {
     let L = e.hn ? T.near : T.far;
     let want = 'run', rate = 1;
     if (!e.alive) { want = 'die'; rate = 1.25 } else if (e.state === 'wind') { want = 'attack'; rate = 1.7 } else if (e.flinch > 0) { want = 'hit'; rate = 2.2 }
+    else if (e.stay) { want = e.stay.k === 'press' ? 'attack' : 'walk'; rate = 0.42 }  /* 0.34.0 waiting outside: hammering on the glass, or shuffling behind those who are */
     else { const sp = Math.hypot(e.vx, e.vz); want = sp > 2.4 ? 'run' : 'walk'; const cs = L.info[want] && L.info[want].speed; rate = cs > 0.2 ? clamp(sp / cs, 0.45, 2.2) : 1 }
     if (!L.info[want] && L !== T.far) { setTier(e, T, false); L = T.far }
     const I = L.info[want] || L.info.run;
     if (e.ha !== want) { const was = L.info[e.ha];   // loops keep their stride phase when run and walk swap; one-shots start at 0
       e.hf = I.loop ? (was && was.loop ? (e.hf / was.n) * I.n : Math.random() * I.n) : 0; e.ha = want }
+    else if (e.alive && e.stay && want === 'attack') { e.pt = (e.pt ?? Math.random() * 6) + dt * (3.2 + Math.sin(e.wob)); e.hf = (I.n - 1) * (0.5 - 0.42 * Math.cos(e.pt)) }  /* to and fro */
     else { e.hf += dt * FPS * rate; if (I.loop && e.hf >= I.n) e.hf -= I.n * Math.floor(e.hf / I.n) }
     if (!e.seen || L.n >= L.max) { culled++; continue }
     L.ims[0].setMatrixAt(L.n, e.hm); L.anim.setXYZW(L.n, I.row, I.n, e.hf, I.loop ? 1 : 0); L.fx.setX(L.n, e.fl > 0 ? 1 : 0); L.n++ }
