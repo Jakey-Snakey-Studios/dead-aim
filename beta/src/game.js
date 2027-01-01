@@ -121,7 +121,7 @@ function routeAt(s, out) { s = clamp(s, 0, ROUTE_LEN); let i = 0; while (i < PTS
 // ---------- the guns: the rifle never runs dry (reload only); heavy guns come from crates and go when empty ----------
 const GUN = {
   /* 0.15.0 (Jacob: "This game needs to play like the others"): Steel Badge and Dead Man's Hand's gun, one shot per trigger pull. The slot keeps its old key, 'rifle' */
-  rifle: { name: '.44 Magnum', mag: 8, cd: JSSGun.gap(1), dmg: 50, bd: 44, spread: 0, reload: 0.6, kick: 1.45, shake: 0, semi: true },
+  rifle: { name: '.44 Magnum', mag: 8, cd: JSSGun.gap(1), dmg: 50, bd: 44, hd: 66, spread: 0, reload: 0.6, kick: 1.45, shake: 0, semi: true },
   /* 0.25.0 (Jacob: "a more high caliber auto-shotgun"): the Saiga-12. Fewer, heavier shells; each pellet goes through one body into the next */
   shotgun: { name: 'Auto Shotgun', ammo: 20, cd: 0.3, dmg: 40, hd: 26, bd: 10, pellets: 9, pierce: 1, spread: 0.055, kick: 2.3, shake: 0.09 },
   /* 0.23.0 the minigun is gone (Jacob: "it's too powerful"). bd: what one round or pellet does to the boss, so a heavy gun helps against him without ending it */
@@ -597,11 +597,12 @@ function stepNades(dt) { autoNade(dt); for (let i = NADES.length - 1; i >= 0; i-
   n.m.position.set(n.ax + (n.tx - n.ax) * k, n.ay * (1 - k) + Math.sin(k * Math.PI) * 1.2, n.az + (n.tz - n.az) * k); n.m.rotation.x += dt * 12;
   if (k >= 1) { S.remove(n.m); NADES.splice(i, 1); clearScreen(n.tx, n.tz) } } }
 function clearScreen(x, z) {
-  explosion(x, z, 1.15); blast(x, z, 5, 260); shake(0.6); hitStop(0.08); flashScreen(); G.spT = 1.2;  /* a beat of quiet after the bomb */
+  explosion(x, z, 1.15); G.bomb = true; blast(x, z, 5, 260); G.bomb = false; /* the crowd's share is dealt below */ shake(0.6); hitStop(0.08); flashScreen(); G.spT = 1.2;  /* a beat of quiet after the bomb */
   const hit = EN.filter(e => e.alive && Math.hypot(e.x - VIEW.x, e.z - VIEW.z) < 40 && inView(e.x, e.z, 1.04)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
   let booms = 0;
   /* 0.37.0 in the crowd it is a blast, not a switch: the near ones are thrown one after another as it reaches them, the next ring is hurt and knocked back, the rest are rocked on their feet. Everyone on the screen used to drop in half a second */
-  for (const e of hit) if (e.D.horde) { const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz) || 1; later(d * 0.045 + rnd(0, 0.16), () => { if (!e.alive) return; if (d < 6) damage(e, 9999, dx / d, dz / d, 2.2, true); else if (d < 12) damage(e, rnd(30, 62), dx / d, dz / d, 1.8, true); else reel(e, dx / d, dz / d, false) }) }
+  let n = 0; /* nine at most, a beat apart: packed shoulder to shoulder, twenty stood inside the six metres */
+  for (const e of hit) if (e.D.horde) { const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz) || 1; const i = n++, dies = i < 9 && d < 6.5; later(dies ? i * 0.085 + rnd(0, 0.05) : d * 0.05 + rnd(0.05, 0.3), () => { if (!e.alive) return; if (dies) damage(e, 9999, dx / d, dz / d, 2.2, true); else if (d < 12) damage(e, rnd(30, 62), dx / d, dz / d, 1.8, true); else reel(e, dx / d, dz / d, false) }) }
   hit.forEach((e, i) => e.D.horde || later(Math.min(0.5, Math.hypot(e.x - x, e.z - z) * 0.022) + i * 0.004, () => { if (!e.alive) return;
     const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz) || 1;
     if (e.type === 'boss') { damage(e, e.max * 0.05, dx / d, dz / d, 1, true); return }
@@ -613,7 +614,7 @@ function flashScreen() { screenFlash('255,210,150', 0.4, 250) }
 // one blast for everything: zombies, you (barely), cars and barrels (chain reactions)
 function blast(x, z, r, dmg, skip = null, carChain = false, enemyFire = false) {
   let killed = 0;
-  if (!enemyFire) for (const e of EN) { if (!e.alive) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < r + e.r) { const k = 1 - d / (r + e.r); if (e.D.horde) { const q = dmg * (0.25 + 0.75 * k), ux = (e.x - x) / (d || 1), uz = (e.z - z) / (d || 1); killed += q >= e.hp; later(d * 0.045 + rnd(0, 0.14), () => damage(e, q, ux, uz, 3, true)); continue } damage(e, dmg * (0.35 + 0.65 * k) * (e.type === 'boss' ? 0.7 : 1), (e.x - x) / (d || 1), (e.z - z) / (d || 1), 3, true); if (!e.alive) killed++ } }
+  if (!enemyFire) for (const e of EN) { if (!e.alive || G.bomb && e.D.horde) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < r + e.r) { const k = 1 - d / (r + e.r); if (e.D.horde) { const q = dmg * (0.25 + 0.75 * k), ux = (e.x - x) / (d || 1), uz = (e.z - z) / (d || 1); killed += q >= e.hp; later(d * 0.045 + rnd(0, 0.14), () => damage(e, q, ux, uz, 3, true)); continue } damage(e, dmg * (0.35 + 0.65 * k) * (e.type === 'boss' ? 0.7 : 1), (e.x - x) / (d || 1), (e.z - z) / (d || 1), 3, true); if (!e.alive) killed++ } }
   const pd = Math.hypot(P.x - x, P.z - z); if (enemyFire && pd < r * 0.55) hurtPlayer((enemyFire ? dmg : dmg * 0.08) * (1 - pd / r), (P.x - x) / (pd || 1), (P.z - z) / (pd || 1));
   blastProps(x, z, r, dmg, { blast }, skip); blastLoose(x, z, r); blastFence(x, z, r);
   if (killed >= 3 && CLOCK.t > (G.scT || 0)) { shotCam(x, z, 0.5); G.scT = CLOCK.t + 4 }

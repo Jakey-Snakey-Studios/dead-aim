@@ -7,9 +7,12 @@ Jacob: "The camera work and respawns in hollis street are broken and need a rewo
 - **Nobody is put down in sight.** When a way in has no cover, the others are tried, then ground further back (`entrance` in `game.js`).
 - **Coming back after you die:** the view eases down and up again (it dropped 0.9 m and snapped back in one frame), 3.5 seconds of safety, whoever stands over you is thrown off one by one, the rest are shoved back, the magnum is full.
 - **Horde bodies take hits** (`horde.js`, `actors.js`): about two or three to the body, one to the head. They flinch to the side they were hit, stagger, and fall in eleven ways, never one of the last two; some reel first. Before, one hit killed almost every one with the same fall, up to 23 in a single frame.
-- **A round goes through two bodies at most** in a crowd, and the grenade throws them one after another by distance; further out they are hurt and rocked.
+- **A round goes through two bodies at most** in a crowd, and the grenade throws the nine nearest one after another; the rest are hurt and rocked.
 - **Fewer, tougher bodies:** Horde Night waves 36 to 100 (were 60 to 240), The Horde 64 (was 130). They spread out on the way in instead of coming in single file.
-- **Tests:** `tour.mjs` (camera and entrance faults in every fight), `feel.mjs` (how a crowd dies), `strip.mjs` (a fight as a strip of pictures), `hand.mjs` (a steadier test player).
+- **They keep a line you can shoot into,** two to four metres out, and step out of it to swing. They used to press against the lens, and in Horde Night a runner could stand below the picture and hold the wave for 30 seconds.
+- **Less waiting:** when nobody is in the picture, those still out of sight run (up to 13 seconds of empty picture before).
+- **Menus:** the bottom row of the title screen no longer falls off a wide, low window (1280x600), and in Light Gun Mode only the button the shot would press lights up.
+- **Tests:** `menu.mjs` (title buttons at 12 window sizes), `tour.mjs` (camera and entrance faults in every fight), `feel.mjs` (how a crowd dies), `strip.mjs` (a fight as a strip of pictures), `hand.mjs` (a steadier test player).
 
 ## 0.36.1 Gun Kick (live 1 Jan 2027, Jacob: Claude Desk card 0101-0a2b)
 - **Gun Kick row in Settings** (Connect, On or Off, and Try It with this game's weapons). It was only inside Light Gun Set-Up before. Shared code: `lib/jss-lightgun.js` v1.1.
