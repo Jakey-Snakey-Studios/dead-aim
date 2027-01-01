@@ -173,7 +173,7 @@ export const heavyHud = () => P.wpn && P.wpn !== 'rifle' ? [P.wAmmo, WPN[P.wpn].
 const GUNDROP = { n: 14 }, DROPCD = { t: 6 };
 export const holdDrops = s => { DROPCD.t = Math.max(DROPCD.t, s) };
 // ---------- the player ----------
-export const P = { x: 0, z: 2, vx: 0, vz: 0, face: Math.PI, ax: 0, az: -1, hp: 100, max: 100, mag: 30, spare: Infinity, maxSpare: 6, frags: 3, side: false,
+export const P = { line: 0, x: 0, z: 2, vx: 0, vz: 0, face: Math.PI, ax: 0, az: -1, hp: 100, max: 100, mag: 30, spare: Infinity, maxSpare: 6, frags: 3, side: false,
   reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 0, dead: false, hurtT: 0, c: null, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0 };
 export function makePlayer() { P.c = rig(TPL.hero); S.add(P.c.root); holdSetup(P.c); play(P.c, 'R Idle Aiming'); P.c.spine = [/(^|rig)Spine0?2$/, /(^|rig)Spine0?1$/, /(^|rig)Spine$/].map(re => bone(P.c, re)).filter(Boolean); return P }
 // twin-stick body: the legs run the eight-way rifle clips, then the chest turns so the barrel itself points at the aim
@@ -648,7 +648,7 @@ export function stepEnemies(dt, sdt) {
     e.x += (e.vx + sx * 6) * sdt; e.z += (e.vz + sz * 6) * sdt; if (!e.fly) collide(e, e.D.horde ? e.r : e.r + 0.08, e.type === 'boss' ? 1.2 : 0);
     /* 0.12.1 (Jacob, Review 1: "clipped and no good"): the crowd and the lunges pushed zombies into the camera, where the near plane
        slices their heads open. Nothing on foot comes closer than 1.2 m; every reach is 1.55 m or more, so swipes still land */
-    if (!e.fly) { const near = e.type === 'boss' ? 3.4 : e.D.horde ? 1.5 : 1.2, qx = e.x - P.x, qz = e.z - P.z, qd = Math.hypot(qx, qz); /* 0.20.1 the Marauder too: its charge used to run right through you */ if (qd < near && qd > 1e-3) { e.x = P.x + qx / qd * near; e.z = P.z + qz / qd * near; const vr = (e.vx * qx + e.vz * qz) / qd; if (vr < 0) { e.vx -= vr * qx / qd; e.vz -= vr * qz / qd } } }
+    if (!e.fly) { const near = e.type === 'boss' ? 3.4 : e.D.horde ? Math.max(1.5, P.line - 0.6) : 1.2, qx = e.x - P.x, qz = e.z - P.z, qd = Math.hypot(qx, qz); /* 0.20.1 the Marauder too: its charge used to run right through you */ if (qd < near && qd > 1e-3) { e.x = P.x + qx / qd * near; e.z = P.z + qz / qd * near; const vr = (e.vx * qx + e.vz * qz) / qd; if (vr < 0) { e.vx -= vr * qx / qd; e.vz -= vr * qz / qd } } }
     if (!e.D.horde && !e.crawl && !e.fly && !RB && e.state === 'move' && !(e.hold > 0) && e.type !== 'boss') tryOver(e);
     if (e.D.horde && !RB && e.state === 'move' && !(e.hold > 0)) tryHop(e);
     const fx = e.state === 'move' && Math.hypot(e.vx, e.vz) > 0.5 && dist > 6 ? Math.atan2(e.vx, e.vz) : Math.atan2(ux, uz);
@@ -795,10 +795,10 @@ function screamer(e, dt, dist, ux, uz) { const c = e.c; if (e.state === 'lunge')
 function stand(e, dt, dist, ux, uz, fast) {
   if (e.scr && !e.crawl) return screamer(e, dt, dist, ux, uz);
   if (e.crawl) return crawler(e, dt, dist, ux, uz);
-  const c = e.c, M = e.mk || (e.mk = e.D.mark + (Math.random() * 2 - 1) * 0.35);
+  const c = e.c, M = Math.max(e.mk || (e.mk = e.D.mark + (Math.random() * 2 - 1) * 0.35), (P.line || 0) + 0.3);
   if (e.state === 'move') { const vis = seenNow(e); if (vis) e.vis = (e.vis || 0) + dt; const see = vis && los(e.x, e.z, P.x, P.z);
     if (see && dist < M + 0.45 && e.cool <= 0 && e.vis > DIFF.grace && winding() < DIFF.wind) { e.state = 'wind'; e.t = 0; e.sw = false; snd(fast ? 'rshriek' : 'zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 1.1, gap: 0.25, max: 2 }) }
-    const back = see && dist < M - 0.9, hold = see && dist < M;
+    if (!vis && dist < P.line) return [-ux, -uz, 2.2]; const back = see && dist < Math.max(M - 0.9, P.line - 0.1), hold = see && dist < M;
     if (c.mx && e.flinch <= 0) play(c, !hold && (fast || dist > 9 && e.key === 'cop') ? 'run' : 'walk', { ts: fast && !hold ? 1.2 : 1 });
     if (back) return [-ux, -uz, 1.7]; if (see && dist < M + 3) { const a = slotOf(e), gx = P.x + Math.sin(a) * (M - 0.1), gz = P.z + Math.cos(a) * (M - 0.1), tx = gx - e.x, tz = gz - e.z, l = Math.hypot(tx, tz); if (l < 0.12) return [0, 0, 0];
       /* 0.20.0 it goes straight to its place only when the ground between is clear; otherwise round by the open street */
@@ -808,21 +808,21 @@ function stand(e, dt, dist, ux, uz, fast) {
   if ((e.state === 'wind' || e.state === 'lunge') && lostIt(e)) return [0, 0, 0];
   if (e.state === 'wind') { const T = tellOf(e); if (!e.sw && e.t > T - 0.35) { e.sw = true; if (c.acts.attack) play(c, 'attack', { once: true, ts: 1.4, fade: 0.08 }) }
     if (e.t >= T) { e.state = 'lunge'; e.t = 0; e.ls = Math.max(2, (dist - 1.7) / 0.3) } return [ux * 0.1, uz * 0.1] }
-  if (e.state === 'lunge') { if (dist < 2.2) { hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }); e.state = 'move'; e.t = 0; e.cool = e.D.cool + rnd(0, 0.8) } else if (e.t > 0.7) { e.state = 'move'; e.cool = e.D.cool } return [ux, uz, e.ls * 1.25] }
+  if (e.state === 'lunge') { if (dist < Math.max(2.2, P.line - 0.2)) { hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }); e.state = 'move'; e.t = 0; e.cool = e.D.cool + rnd(0, 0.8) } else if (e.t > 0.7) { e.state = 'move'; e.cool = e.D.cool } return [ux, uz, e.ls * 1.25] }
 }
 function melee(e, dt, dist, ux, uz, fast) {
   if (e.crawl) return crawler(e, dt, dist, ux, uz);  /* 0.24.0 one of the horde with a leg gone got up again and walked on it */
   const c = e.c;
   if (e.state === 'move') { if (c.mx && e.flinch <= 0) play(c, fast || dist > 9 && e.key === 'cop' ? 'run' : 'walk', { ts: fast ? 1.2 : 1 });
     /* 0.14.0 nobody swipes from outside the screen, or before you have had time to see them */ const vis = seenNow(e); if (vis) e.vis = (e.vis || 0) + dt;
-    /* 0.37.0 the crowd has a line too, two to three metres out: it used to press up to 1.2 m, and the picture was all chests and the tops of heads. One steps out of it to swing, then back */ const M = e.D.horde ? e.mk || (e.mk = rnd(2, 2.9)) : 0, R0 = M ? M + 0.4 : e.D.reach;
+    /* 0.37.0 the crowd has a line too, two to three metres out: it used to press up to 1.2 m, and the picture was all chests and the tops of heads. One steps out of it to swing, then back */ const M = e.D.horde ? Math.max(e.mk || (e.mk = rnd(2, 2.9)), (P.line || 0) + e.mk - 2) : 0, R0 = M ? M + 0.4 : e.D.reach;
     if (dist < R0 && e.cool <= 0 && vis && e.vis > DIFF.grace && winding() < DIFF.wind) { e.state = 'wind'; e.t = 0;  /* Dead Aim 0.2.0: arcade fairness, at most two swipes wind up at once, each telegraphed 0.7 to 0.9 s */ if (c.acts.attack) play(c, 'attack', { once: true, ts: 1.6, fade: 0.08 }); if (Math.random() < 0.5) snd(e.type === 'runner' ? 'rshriek' : 'zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 1.1, gap: 0.25, max: 2 }) }
     if ((e.back = (e.back || 0) - dt) > 0) return [-ux, -uz, 2.6];  /* one pressed against you gives ground (it used to jump 7 m away) */
-    if (M && vis && dist < M) { if (dist < M - 0.45) return [-ux, -uz, 1.8]; const s = Math.sin(e.wob + e.t * 0.8) > 0 ? 1 : -1; return [-uz * s, ux * s, 0.5] }
+    if (M && !vis && dist < P.line) return [-ux, -uz, 2.2]; if (M && vis && dist < M) { if (dist < M - 0.45) return [-ux, -uz, 1.8]; const s = Math.sin(e.wob + e.t * 0.8) > 0 ? 1 : -1; return [-uz * s, ux * s, 0.5] }
     return seek(e, dist, ux, uz) }
   if (e.state === 'wind' && lostIt(e)) return [0, 0, 0];
   if (e.state === 'wind') {
-    if (e.t >= tellOf(e)) { e.state = 'move'; e.cool = e.D.cool; if (e.D.horde) e.back = 0.7; if (dist < (e.D.horde ? 2.3 : e.D.reach + 0.3)) { hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }) } if (!e.D.horde) { e.vx += ux * (fast ? 7 : 3); e.vz += uz * (fast ? 7 : 3) } } if (e.D.horde) return dist > 1.65 ? [ux, uz, 2.6] : [0, 0, 0]; return [ux * 0.2, uz * 0.2] }
+    if (e.t >= tellOf(e)) { e.state = 'move'; e.cool = e.D.cool; if (e.D.horde) e.back = 0.7; if (dist < (e.D.horde ? Math.max(2.3, P.line + 0.4) : e.D.reach + 0.3)) { hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }) } if (!e.D.horde) { e.vx += ux * (fast ? 7 : 3); e.vz += uz * (fast ? 7 : 3) } } if (e.D.horde) return dist > Math.max(1.65, P.line - 0.3) ? [ux, uz, 2.6] : [0, 0, 0]; return [ux * 0.2, uz * 0.2] }
 }
 
 // ---------- pickups ----------

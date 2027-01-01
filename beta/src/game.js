@@ -690,7 +690,7 @@ function entrance(b, far = 0, type = '') {
   const base = yawTo(b.look[0], b.look[1]) + VIEW.off, half = halfW(), max = LVL.build ? 17 : 33; let best = null, bs = -9; const few = AWAKE() < 2;  /* with the street nearly empty the next one comes the quickest way */
   for (let i = 0; i < 46; i++) { const near = SW.n > 0 && i < 12, a = base + rnd(-1, 1) * (half + 0.75), d = rnd(7, max), x = near ? SW.x + rnd(-1.6, 1.6) : VIEW.x + Math.sin(a) * d, z = near ? SW.z + rnd(-1.6, 1.6) : VIEW.z + Math.cos(a) * d;
     if (Math.abs(x) > 38.5 || Math.abs(z) > 38.5 || blocked(x, z)) continue; const wd = walkDist(x, z), dd = Math.hypot(x - VIEW.x, z - VIEW.z); if (wd > 60 || wd > dd * 1.9 + 6 || dd < 6) continue;
-    const u = unseen(x, z); if (!u || unseen(x, z, base) === '' || u === 'off' && dd < 8.5) continue;  /* 0.21.0 one just past the edge of the picture was at your elbow the moment you turned */
+    const u = unseen(x, z); if (!u || unseen(x, z, base) === '' || u === 'off' && dd < 8.5 || u === 'hid' && bare(x, z)) continue;  /* 0.21.0 one just past the edge of the picture was at your elbow the moment you turned */
     /* walk its route until it shows */
     let px = x, pz = z, t = 0, ok = u === 'dark'; const lim = (far ? 14 : 8); while (!ok && t < lim) { const f = flowDir(px, pz); if (!f.x && !f.z) break; px += f.x * 0.7; pz += f.z * 0.7; t += 0.7; if (!unseen(px, pz, base)) ok = true } if (!ok) continue;
     const sd = Math.hypot(px - VIEW.x, pz - VIEW.z); if (sd < 4.6 && !far) continue;
@@ -886,6 +886,8 @@ function stepDirector(dt) {
     const dx = gx - VIEW.sx, dz = gz - VIEW.sz, l = Math.hypot(dx, dz), v = l > 0.01 ? Math.min(l / dt, 2.6 * clamp(l / 0.8, 0.15, 1)) : 0; VIEW.sv += (v - VIEW.sv) * Math.min(1, dt * 6); const k = l > 1e-4 ? Math.min(1, VIEW.sv * dt / l) : 0; VIEW.sx += dx * k; VIEW.sz += dz * k; if (G.phase === 'stop' && l > 0.05) { VIEW.bob += dt * VIEW.sv * 1.9; G.speedK = Math.max(G.speedK, VIEW.sv / 5.2) } }
   VIEW.x = _r.x + VIEW.sx; VIEW.z = _r.z + VIEW.sz; VIEW.tx += (_r.tx - VIEW.tx) * Math.min(1, dt * 4); VIEW.tz += (_r.tz - VIEW.tz) * Math.min(1, dt * 4);
   P.x = VIEW.x; P.z = VIEW.z; P.vx = P.vz = 0;
+  /* 0.37.0 how near to you a body can stand and still have its chest in the picture. The lens hangs ahead of you, and in Horde Night high up: a runner at your feet was below the picture and held the last wave for 30 s */
+  { const a = Math.atan(0.72 * Math.tan(cam.fov * Math.PI / 360)) - (VIEW.pt + VIEW.cp), L = clamp((VIEW.h > 1.25 ? (VIEW.h - 1.25) / Math.tan(Math.max(0.12, a)) : 0) + VIEW.dl, 0, 4.2); P.line = (P.line || 0) + (L - (P.line || 0)) * Math.min(1, dt * 2) }
 }
 
 // ---------- states ----------
