@@ -17,8 +17,9 @@ import { loadProbe, finishLook, bulletHole, LOOK } from './look.js';
 import { voxRay } from './shape.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
-export const VERSION = '0.36.0';
+export const VERSION = '0.36.1';
 export const CHANGES = [
+  ['0.36.1 Gun Kick', 'Gun Kick has its own row in Settings: connect an X-Gunner, turn the kick on or off, and try each weapon', 'The magnum is one heavy kick for each pull, the shotgun a double one, the .50 cal one for each round'],
   ['0.36.0 Light Gun Standard', 'One Light Gun Mode for all our shooters: a crosshair from the title on, no mouse pointer, no gun in hand, full screen and a thin border. Turn it on in Settings', 'Calibration: shoot five marks once, and every shooter on the site uses it', 'Near misses are kinder, and every hit shows the same impact star as our other shooters', 'The magnum keeps up with ten pulls a second, in step with an X-Gunner in single or rapid fire. An X-Gunner can kick with every shot'],
   ['0.34.0 The Break-In', 'Mercy General: a horde hammers on the reception windows, the glass cracks, and they come through it pane by pane', 'Zombies walk in from behind doors, corners and curtains; nobody fades in where you can see them', 'Each boss of the new stages is there before you, or walks in', 'The new stages are dressed: a waiting room left in a hurry, pipework, abandoned cars, an aid post on the roof'],
   ['0.33.0 Townsfolk', 'Fourteen new zombies: nurse, doctor, orderly, paramedic, firefighter, builder, office clerk, guard, chef, trucker, local, teacher, jogger and gymgoer', 'Each level has the people who belong there, beside the old three', 'They sway like a real actor playing the dead, and walk, lunge, stagger and fall with their own weight'],
