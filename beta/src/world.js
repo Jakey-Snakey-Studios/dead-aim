@@ -54,34 +54,48 @@ export const LINTEL = []; export const lintel = (lv, axis, c, a, b, y0, y1) => L
 export const los = (ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz); return !rayCover(ax, az, dx / d, dz / d, d, 1.2) };
 
 // ---------- nav grid and flow field (1 m cells, BFS from the player) ----------
-const N = ARENA * 2, BLOCK = new Uint8Array(N * N), DIST = new Float32Array(N * N), Q = new Int32Array(N * N);
+const N = ARENA * 2, BLOCK = new Uint8Array(N * N), DIST = new Float32Array(N * N), DIST0 = DIST, Q = new Int32Array(N * N);
 const cell = (x, z) => clamp(Math.floor(x + ARENA), 0, N - 1) + clamp(Math.floor(z + ARENA), 0, N - 1) * N;
 function rebuildBlock() {
-  BLOCK.fill(0);
-  for (const b of W.boxes) { if (!b.on || b.climb) continue; const R = Math.hypot(b.hx, b.hz) + 0.5;
+  BLOCK.fill(0); CLIMB.fill(0);
+  for (const b of W.boxes) { if (!b.on || b.ramp && b.climb) continue; const R = Math.hypot(b.hx, b.hz) + 0.5;
     for (let z = Math.floor(b.cz - R); z <= Math.ceil(b.cz + R); z++) for (let x = Math.floor(b.cx - R); x <= Math.ceil(b.cx + R); x++) {
       if (x < -ARENA || x >= ARENA || z < -ARENA || z >= ARENA) continue;
       const ox = x + 0.5 - b.cx, oz = z + 0.5 - b.cz, lx = ox * b.c - oz * b.s, lz = ox * b.s + oz * b.c;
-      if (Math.abs(lx) < b.hx + 0.35 && Math.abs(lz) < b.hz + 0.35) BLOCK[cell(x + 0.5, z + 0.5)] = 1 } }
+      if (Math.abs(lx) < b.hx + 0.35 && Math.abs(lz) < b.hz + 0.35) (b.climb ? CLIMB : BLOCK)[cell(x + 0.5, z + 0.5)] = b.climb ? 5 : 1 } }
   W.dirty = false;
 }
 /* 0.23.2 the field only changes when you cross into another metre of ground or something in the way moves, so it is worked out only then. The queue goes round
    (a corner reached twice used to run it off its end, and one refresh took 3 to 5 ms: every eighth frame was a slow one) */
-let flowC = -1; const INQ = new Uint8Array(N * N), STEP = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+let flowC = -1, frontC = -1; const DISTF = new Float32Array(N * N), COST = new Uint8Array(N * N), CLIMB = new Uint8Array(N * N), INQ = new Uint8Array(N * N), STEP = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 export function flow(px, pz) {
-  const s = cell(px, pz); if (!W.dirty && s === flowC) return; if (W.dirty) rebuildBlock(); flowC = s;
+  const s = cell(px, pz); if (!W.dirty && s === flowC) return; if (W.dirty) rebuildBlock(); flowC = s; frontC = -1; fill(DIST, s, null);
+}
+function fill(DIST, s, cost) {
   const L = N * N; DIST.fill(1e9); INQ.fill(0); let h = 0, t = 1, n = 1; DIST[s] = 0; Q[0] = s; INQ[s] = 1;
   while (n > 0) { const c = Q[h]; if (++h === L) h = 0; n--; INQ[c] = 0; const cx = c % N, cz = (c / N) | 0, d = DIST[c];
     for (let i = 0; i < 8; i++) { const dx = STEP[i][0], dz = STEP[i][1], x = cx + dx, z = cz + dz; if (x < 0 || z < 0 || x >= N || z >= N) continue;
-      const m = x + z * N, nd = Math.fround(d + (dx && dz ? 1.414 : 1)); if (nd >= DIST[m] || BLOCK[m]) continue; if (dx && dz && (BLOCK[x + cz * N] || BLOCK[cx + z * N])) continue;
+      const m = x + z * N, nd = Math.fround(d + (dx && dz ? 1.414 : 1) + (cost ? cost[m] : 0)); if (nd >= DIST[m] || BLOCK[m]) continue; if (dx && dz && (BLOCK[x + cz * N] || BLOCK[cx + z * N])) continue;
       DIST[m] = nd; if (!INQ[m]) { INQ[m] = 1; Q[t] = m; if (++t === L) t = 0; n++ } } }
+}
+/* 0.35.0 a second field, to the open ground in front of the lens: whoever is outside the picture follows this one, so everybody has one goal. The ground you stand on costs extra, so the way
+   there goes round you and not through you. x, z: the lens; yaw: where it looks */
+export function flowFront(x, z, yaw, px, pz) {
+  if (flowC < 0) return false; const sx = Math.sin(yaw), sz = Math.cos(yaw); let g = -1;
+  for (const r of [2.6, 3.2, 2.1, 3.9, 4.6]) { const c = cell(x + sx * r, z + sz * r); if (!BLOCK[c] && DIST[c] < r * 2 + 5) { g = c; break } }
+  if (g < 0) { frontC = -1; return false }
+  const k = g * N * N + cell(x, z); if (k === frontC) return true; frontC = k; COST.set(CLIMB);  /* over a seat row or a sill only when the way round is a long one */
+  for (const [qx, qz] of [[x, z], [px, pz]]) for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const X = Math.floor(qx) + a + 0.5, Z = Math.floor(qz) + b + 0.5, c = cell(X, Z); if (c !== g && Math.hypot(X - qx, Z - qz) < 1.5) COST[c] += 6 }
+  fill(DISTF, g, COST); return true;
 }
 // direction to walk from (x,z): toward the lowest-distance neighbour
 const OUT = { x: 0, z: 0, d: 0 };
-export function flowDir(x, z) {
+export function flowDir(x, z, front = false) { const DIST = front ? DISTF : DIST0;
   /* 0.20.0 every neighbour nearer to you pulls, the nearest hardest, so the way round a corner is a curve and not a string of 45 degree turns */
   const c = cell(x, z), cx = c % N, cz = (c / N) | 0, d0 = DIST[c]; let bx = 0, bz = 0;
   for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const X = cx + dx, Z = cz + dz; if ((!dx && !dz) || X < 0 || Z < 0 || X >= N || Z >= N) continue; const d = DIST[X + Z * N]; if (d >= d0) continue; if (dx && dz && (DIST[cx + dx + cz * N] > 1e8 || DIST[cx + (cz + dz) * N] > 1e8)) continue; const k = Math.min(3, d0 - d) ** 2 / (dx && dz ? 1.414 : 1); bx += dx * k; bz += dz * k }
+  /* 0.35.0 on a shut cell (hard by a door frame) every open neighbour pulled the same and the pulls could cancel out: take the best one alone */
+  if (front && d0 > 1e8) { let m = 1e8; bx = bz = 0; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const X = cx + dx, Z = cz + dz; if ((!dx && !dz) || X < 0 || Z < 0 || X >= N || Z >= N) continue; const d = DIST[X + Z * N] + (dx && dz ? 0.4 : 0); if (d < m) { m = d; bx = X + 0.5 - ARENA - x; bz = Z + 0.5 - ARENA - z } } }
   const l = Math.hypot(bx, bz) || 1; OUT.x = bx / l; OUT.z = bz / l; OUT.d = d0; return OUT;
 }
 export const blocked = (x, z) => BLOCK[cell(x, z)] === 1;

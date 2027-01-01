@@ -552,6 +552,13 @@ export function hurtPlayer(dmg, dx = 0, dz = 0) {
 
 // ---------- the AI ----------
 const SEP = 0.95;
+/* 0.35.0 where the fight's picture points (set by the camera). Anyone on foot who comes near outside it walks round to the front, so nobody stands where you can't shoot them */
+export const FRONT = { on: false, way: false, yaw: 0, half: 0.6 };
+/* measured from the lens, not from your feet: the camera pushes in during a fight, and whoever stood level with it was out of the picture. It follows the field that leads to the ground in front
+   of the lens, and so does seek() for as long as it is outside: with two goals (the front, then you) it walked to and fro beside you for up to 15 s */
+function outside(e, k) { const dx = e.x - cam.position.x, dz = e.z - cam.position.z; return Math.abs(angDiff(FRONT.yaw, Math.atan2(dx, dz))) > FRONT.half * k }
+function toFront(e) { if (!FRONT.way || Math.hypot(e.x - cam.position.x, e.z - cam.position.z) > 10 || !outside(e, e.fr ? 0.6 : 0.78)) { e.fr = false; return null }
+  const f = flowDir(e.x, e.z, true); if (!f.x && !f.z) { e.fr = false; return null }  /* f.d is no test: hard by a wall it stands on a shut cell, and the way off it still counts */ e.fr = true; return [f.x, f.z, Math.max(e.sp, 4.2)] }
 const FRU = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 2.2);
 /* 0.9.2 (Jacob, Dec 20, 2026: "those zombies look too low detail"): the instanced horde models are Major Invasion's, reduced for a
    top-down camera, and tear into spiky faces up close in first person. A horde zombie that comes within PROMO_R of the camera
@@ -613,6 +620,7 @@ export function stepEnemies(dt, sdt) {
     if (e.hop && stepHop(e, sdt)) continue;
     let mvx = 0, mvz = 0, sp = e.sp; const RB = STAIRS.has(LV.cur) ? onStair(e) : null;
     const brain = BRAIN[e.type]; const r = brain(e, sdt, dist, ux, uz); if (r) { mvx = r[0]; mvz = r[1]; sp = r[2] ?? sp }
+    if (FRONT.on && !RB && !e.crawl && !e.fly && !e.out && e.state === 'move' && e.type !== 'boss') { const f = toFront(e); if (f) { mvx = f[0]; mvz = f[1]; sp = f[2] } } else e.fr = false;
     /* 0.20.0 the further out it is, the faster it comes: a pack closes in from the dark, then slows to a shamble near you */
     if (e.state === 'move' && !e.crawl && dist > 6) sp *= Math.min(e.D.horde ? 1.5 : e.type === 'runner' ? 1.3 : 2.2, 1 + (dist - 6) * 0.2);  /* 0.27.0 from 6 m out, was 9: they are on you sooner */ if (e.hidK && e.state === 'move' && !e.crawl) sp = Math.max(sp, 4.2);  /* still behind the corner: it hurries, so the way in never stands empty */
     if (RB) { mvx = RB[0]; mvz = RB[1]; if (!e.crawl) { sp = Math.max(sp, 3.6); if (c.mx && !(e.hold > 0) && e.state === 'move') play(c, 'run', { fade: 0.2 }) } }  /* 0.21.0 on the stairs there is one way to go: straight down, at a run */
@@ -664,13 +672,15 @@ function tryHop(e) { for (const b of W.boxes) { if (!b.climb || !b.on || b.ramp 
 const sm01 = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k) };
 function stepHop(e, dt) { const q = e.hop; q.t += dt / q.d; const u = Math.min(1, q.t), nx = q.x0 + (q.x1 - q.x0) * u, nz = q.z0 + (q.z1 - q.z0) * u; e.vx = (nx - e.x) / Math.max(dt, 1e-3); e.vz = (nz - e.z) / Math.max(dt, 1e-3); e.x = nx; e.z = nz; e.lost = e.stuck = 0; e.jolt = -1.7 * Math.sin(Math.PI * u);
   e.face += clamp(angDiff(e.face, Math.atan2(q.x1 - q.x0, q.z1 - q.z0)), -9 * dt, 9 * dt); e.c.root.position.set(e.x, FLOOR.y(e.x, e.z) + (q.h + 0.03) * sm01(u / 0.4) * (1 - sm01((u - 0.55) / 0.45)), e.z); e.c.root.rotation.y = e.face; if (u >= 1) { e.hop = null; e.jolt = 0 } return true }
-function tryOver(e) { for (const b of W.boxes) { if (!b.climb || !b.on || b.ramp || b.shut || b.h < 0.4) continue; const dx = e.x - b.cx, dz = e.z - b.cz, R = b.hx + b.hz + 0.7; if (Math.abs(dx) > R || Math.abs(dz) > R) continue;
+/* 0.35.0 one that has just crossed a thing does not cross it again for 2.5 s: the ground it wanted was level with the seat row, so it vaulted the same row back and forth, 15 s beside the picture */
+function tryOver(e) { if (FRONT.on && e.oc >= 2) return false;  /* 0.35.0 outside the picture for 2 s: no new climb, or the clock that brings it back (it waits for a climb to end) never gets its turn */
+  for (const b of W.boxes) { if (!b.climb || !b.on || b.ramp || b.shut || b.h < 0.4 || FRONT.on && b === e.ovB && CLOCK.t < e.ovT) continue; const dx = e.x - b.cx, dz = e.z - b.cz, R = b.hx + b.hz + 0.7; if (Math.abs(dx) > R || Math.abs(dz) > R) continue;
     const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c, vx = e.vx * b.c - e.vz * b.s, vz = e.vx * b.s + e.vz * b.c, ox = Math.abs(lx) - b.hx, oz = Math.abs(lz) - b.hz, ax = ox > oz; if ((ax ? ox : oz) > 0.45 || (ax ? oz : ox) > 0.12) continue;
     const sd = Math.sign(ax ? lx : lz) || 1, v = ax ? vx : vz; if (v * sd > -0.25) continue; const H = ax ? b.hx : b.hz, half = (ax ? b.hz : b.hx) - 0.4; let side = clamp(ax ? lz : lx, -Math.max(0, half), Math.max(0, half));
     /* one body to a place: the next one along shuffles sideways to a free stretch, or waits its turn */
     const L = EN.filter(o => o !== e && o.alive && o.cl && o.cl.box === b).map(o => o.cl.side); const free = q => Math.abs(q) <= Math.max(0, half) && L.every(o => Math.abs(o - q) > 0.85); if (!free(side)) { let f = null; for (let k = 1; k < 9 && f === null; k++) for (const g of [k * 0.3, -k * 0.3]) if (free(side + g)) { f = side + g; break } if (f === null || Math.abs(f - side) > 1) { e.hold = 0.25; e.vx = e.vz = 0; return true } side = f }
     const ux = ax ? -sd * b.c : -sd * b.s, uz = ax ? sd * b.s : -sd * b.c, px = ax ? 0 : side, pz = ax ? side : 0, s = -Math.abs(ax ? lx : lz), q = e.type === 'runner' ? 0.8 : 1;
-    onPath(e, PATH[b.thru ? 'thru' : 'vault'](b.h, H, s, q), b.cx + px * b.c + pz * b.s, b.cz - px * b.s + pz * b.c, ux, uz, b); e.cl.side = side; e.cl.dx = e.x - (e.cl.ax + ux * s); e.cl.dz = e.z - (e.cl.az + uz * s); snd('flesh', { vol: 0.3, x: e.x, z: e.z, gap: 0.15, rate: 0.6 }); return true } return false }
+    onPath(e, PATH[b.thru ? 'thru' : 'vault'](b.h, H, s, q), b.cx + px * b.c + pz * b.s, b.cz - px * b.s + pz * b.c, ux, uz, b); e.ovB = b; e.ovT = CLOCK.t + 2.5 + e.cl.end; e.cl.side = side; e.cl.dx = e.x - (e.cl.ax + ux * s); e.cl.dz = e.z - (e.cl.az + uz * s); snd('flesh', { vol: 0.3, x: e.x, z: e.z, gap: 0.15, rate: 0.6 }); return true } return false }
 const herm = (K, i, n, t) => { const a = K[i], b = K[i + 1], h = b.t - a.t, k = clamp((t - a.t) / h, 0, 1), m = j => { if (j === 0 || j === K.length - 1 || K[j].fall || K[j + 1] && K[j + 1].fall && n !== 's') return j === 0 ? 0 : (K[j][n] - K[j - 1][n]) / (K[j].t - K[j - 1].t) * (K[j].fall ? 0 : 1); const p = K[j - 1], q = K[j + 1]; return (q[n] - p[n]) / (q.t - p.t) }, k2 = k * k, k3 = k2 * k; return (2 * k3 - 3 * k2 + 1) * a[n] + (k3 - 2 * k2 + k) * h * m(i) + (3 * k2 - 2 * k3) * b[n] + (k3 - k2) * h * m(i + 1) };
 function stepOver(e, dt) { const q = e.cl, c = e.c, K = q.k; q.t += dt; e.lost = e.stuck = 0; e.hold = e.flinch = 0; let i = 0; while (i < K.length - 2 && q.t >= K[i + 1].t) i++;
   while (q.i < i) { const k = K[++q.i]; if (k.fall) { dust(e.x, e.z); snd('flesh', { vol: 0.25, x: e.x, z: e.z, rate: 0.7, gap: 0.1 }) } if (!k.c || !c.mx) continue; if (k.keep && c.cur === c.acts[k.c]) c.cur.setEffectiveTimeScale(k.ts); else play(c, k.c, { once: k.c === 'land' || k.c === 'climb', fade: k.f || 0, ts: k.ts }) }
@@ -692,7 +702,8 @@ function onStair(e) { if (e.type === 'boss') return null; let L = null; for (con
   if (!L.ramp[0] && !L.ramp[1]) { const f = L; L = null; for (const b of W.boxes) if (b.ramp && (b.ramp[0] || b.ramp[1]) && Math.hypot(b.cx - f.cx, b.cz - f.cz) < (f.far || 6)) L = b; if (!L) return null }
   _rb[0] = -L.ramp[0]; _rb[1] = -L.ramp[1]; if (L.ramp[0]) e.z = clamp(e.z, L.cz - L.hz + 0.55, L.cz + L.hz - 0.55); else e.x = clamp(e.x, L.cx - L.hx + 0.55, L.cx + L.hx - 0.55); return _rb }
 // walk the flow field, or go straight when the path is clear and close
-function seek(e, dist, ux, uz) { if (dist < 7 && clearWalk(e.x, e.z, P.x, P.z)) return [ux, uz]; const f = flowDir(e.x, e.z); if (f.x || f.z) return [f.x, f.z]; return [ux, uz] }
+function seek(e, dist, ux, uz) { if (FRONT.on && FRONT.way && e.type !== 'boss' && dist < 10 && !(seenNow(e) && clearWalk(e.x, e.z, P.x, P.z))) { const f = flowDir(e.x, e.z, true); if (f.d > 1.5 && (f.x || f.z)) return [f.x, f.z] }  /* 0.35.0 not in the picture, or something between: to the front, never to your side */
+  if (dist < 7 && clearWalk(e.x, e.z, P.x, P.z)) return [ux, uz]; const f = flowDir(e.x, e.z); if (f.x || f.z) return [f.x, f.z]; return [ux, uz] }
 export const CWIND = 1.2;  /* how long the Marauder winds up a charge */
 const BRAIN = {
   walker(e, dt, dist, ux, uz) { return stand(e, dt, dist, ux, uz, false) },

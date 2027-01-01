@@ -6,7 +6,7 @@
    CAMERA  something solid filling the picture, or the camera inside something
    DOOR    a box that opens or moves and would still keep bullet holes (needs nohole)
    SLOW    a fight still going after 50 seconds */
-import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import { nodraw } from './nodraw.mjs'; import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../..'); let pw; for (const p of [HERE, path.resolve(ROOT, '../../../tools/qa')]) { try { pw = createRequire(p + '/x.js')('playwright-core'); break } catch {} } if (!pw) throw new Error('playwright-core not found: npm install in tools/qa');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
 const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); r.end(d) }) }).listen(0);
@@ -15,7 +15,7 @@ const br = await (SOFT ? pw : await import('./card.mjs')).chromium.launch({ chan
 pg.on('pageerror', e => log.push('ERROR ' + e.message)); pg.on('response', r => { if (r.status() >= 400) log.push(r.status() + ' ' + new URL(r.url()).pathname) });
 await pg.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); let next = 0; window.requestAnimationFrame = f => raf(function g(t) { if (t < next) return raf(g); next = t + 66; f(t) }) });
 let bad = 0;
-try { await pg.goto(`http://localhost:${srv.address().port}/beta/index.html?look=0`, { waitUntil: 'commit' }); await pg.waitForFunction(() => window.__ready, null, { timeout: 150000, polling: 200 });
+try { await nodraw(pg, !!process.env.SOFT && !process.env.DRAW); await pg.goto(`http://localhost:${srv.address().port}/beta/index.html?look=0`, { waitUntil: 'commit' }); await pg.waitForFunction(() => window.__ready, null, { timeout: 150000, polling: 200 });
   for (const li of process.argv.slice(2).map(Number)) { await pg.evaluate(async i => { __da.manual(true); await __da.start(i) }, li); await pg.waitForFunction(() => __da.G.state === 'play', null, { polling: 100, timeout: 90000 });
     await pg.evaluate(() => { const D = __da, W = D.W, out = window.OUT = new Map(), say = window.SAY = (k, s) => out.set(k, (out.get(k) || [0, s]).map((v, i) => i ? s : v + 1)), r1 = v => +v.toFixed(1);
       const loc = (b, x, z) => { const ox = x - b.cx, oz = z - b.cz; return [Math.abs(ox * b.c - oz * b.s), Math.abs(ox * b.s + oz * b.c)] };

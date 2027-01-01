@@ -1,6 +1,6 @@
 /* Does anything stand in the way? For each stage: props on the line you ride, and ways in that zombies cannot walk from. Nothing is drawn.
    SOFT=1 node tools/qa/ways.mjs <level id..> */
-import { chromium } from './card.mjs'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+import { nodraw } from './nodraw.mjs'; import { chromium } from './card.mjs'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 const ROOT = path.resolve(import.meta.dirname, '../..'), IDS = process.argv.slice(2), T0 = Date.now(); let bad = 0;
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
 const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); r.end(d) }) }).listen(0);
@@ -8,7 +8,7 @@ const br = await chromium.launch({ channel: 'msedge', headless: true, args: proc
 try {
   const pg = await br.newPage({ viewport: { width: 640, height: 360 } }); pg.on('pageerror', e => console.log('ERROR', e.message)); pg.on('response', r => { if (r.status() >= 400) console.log(r.status(), new URL(r.url()).pathname) });
   await pg.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); let next = 0; window.requestAnimationFrame = f => raf(function g(t) { if (t < next) return raf(g); next = t + 100; f(t) }) });
-  await pg.goto(`http://localhost:${srv.address().port}/beta/index.html?look=0`, { waitUntil: 'commit' }); await pg.waitForFunction(() => window.__ready, null, { timeout: 60000, polling: 250 });
+  await nodraw(pg, !!process.env.SOFT && !process.env.DRAW); await pg.goto(`http://localhost:${srv.address().port}/beta/index.html?look=0`, { waitUntil: 'commit' }); await pg.waitForFunction(() => window.__ready, null, { timeout: 60000, polling: 250 });
   for (const id of IDS) {
     await pg.evaluate(async id => { __da.manual(true); await __da.start(__da.LEVELS.findIndex(l => l.id === id)) }, id); await pg.waitForFunction(() => __da.G.state === 'play', null, { polling: 100, timeout: 60000 });
     const L = await pg.evaluate(() => {
