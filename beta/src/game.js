@@ -700,7 +700,7 @@ function entrance(b, far = 0, type = '') {
 /* off the train: it starts beside the door inside the carriage and walks out through it */
 /* 0.27.0 (Jacob: "work in the train again there's clipping"): it slid out of the wall beside the door on a slant, through the door leaf and the pole. Now it walks down the middle of the car between the seats, turns at the door and comes
    straight out through the middle of it, one behind the other */
-const AISLE = -0.72, WALK = 2.3, TURN = 0.38; function stepOut(dt) { for (const e of EN) { const o = e.out; if (!o) continue; if (!e.alive) { e.out = null; continue } const out = o.z - AISLE, arc = TURN * Math.PI / 2, L = WALK - TURN + arc + out - TURN; o.t += dt * o.v / L; if (o.t >= 1) { e.out = null; e.vx = 0; e.vz = o.v; continue }
+const AISLE = -0.72, WALK = 2.3, TURN = 0.38; function stepOut(dt) { for (const e of EN) { const o = e.out; if (!o) continue; if (!e.alive) { e.out = null; continue } const out = o.z - AISLE, arc = TURN * Math.PI / 2, L = WALK - TURN + arc + out - TURN; o.t += dt * o.v / L * (e.c.horde && e.flinch > 0 ? 0.2 : 1); if (o.t >= 1) { e.out = null; e.vx = 0; e.vz = o.v; continue }
   const q = o.t * L; let x, z, tx, tz; if (q < WALK - TURN) { x = WALK - q; z = 0; tx = -1; tz = 0 } else if (q < WALK - TURN + arc) { const a = (q - WALK + TURN) / TURN; x = TURN * (1 - Math.sin(a)); z = TURN * (1 - Math.cos(a)); tx = -Math.cos(a); tz = Math.sin(a) } else { x = 0; z = TURN + q - (WALK - TURN + arc); tx = 0; tz = 1 }
   e.x = o.x + x; e.z = AISLE + z; e.vx = tx * o.v; e.vz = tz * o.v; e.lost = e.stuck = 0; e.hold = Math.min(e.hold || 0, 0); e.face = Math.atan2(tx, tz); e.c.root.position.x = e.x; e.c.root.position.z = e.z; e.c.root.rotation.y = e.face } }
 /* 0.27.0 what lies where it fell: along the slope of the stairs, not flat across them, and never through the side of the train */
@@ -909,7 +909,7 @@ async function startLevel(li, fresh) {
     lv0: { score: G.score, kills: G.kills, hs: G.hs, shots: G.shots, hits: G.hits, taken: G.taken, conts: G.conts, t: CLOCK.t } });
   startWalk(); routeAt(0, _r); VIEW.yw = Math.atan2(_r.tx, _r.tz); VIEW.x = _r.x; VIEW.z = _r.z; VIEW.tx = _r.tx; VIEW.tz = _r.tz; VIEW.lx = VIEW.x + _r.tx * 12; VIEW.ly = 1.35; VIEW.lz = VIEW.z + _r.tz * 12;
   planNext(-1); stepBodies(0, true);  /* 0.20.0 the first bodies are down before the picture comes up */
-  VIEW.h = EYE; VIEW.dl = VIEW.cp = VIEW.bt = VIEW.sx = VIEW.sz = VIEW.sv = 0; VIEW.ck = 1;
+  VIEW.dk = 0; VIEW.h = EYE; VIEW.dl = VIEW.cp = VIEW.bt = VIEW.sx = VIEW.sz = VIEW.sv = 0; VIEW.ck = 1;
   if (moved) { cam.position.set(VIEW.x, EYE, VIEW.z); cam.lookAt(VIEW.lx, VIEW.ly, VIEW.lz); cam.updateMatrixWorld(); R.shadowMap.needsUpdate = true;
     /* 0.15.1 another level has other lights, so its shaders are new the first time: build them behind the black card instead of freezing for 4 s */
     if (!LV.warm.has(wid)) { LV.warm.add(wid); if (!$('fade').classList.contains('bar')) fadeBar(0); G.state = 'load'; fadeTo(1, L.full || L.name, true); fadeBar(0.7); await new Promise(r => setTimeout(r, 60)); rewarm(); await buildShaders(cam, null, k => fadeBar(0.7 + 0.27 * k)); if (me !== LV.n) { unwarm(); return } fadeBar(1); await paint(); VM2.env = LOOK.env || null; warmDraw(); unwarm(); setCast(wid, R); /* 0.33.0 the warm-up puts everyone's pictures on the card: hand back those who are not in this level */ if (DESK) for (let i = 0; i < 5; i++) { R.shadowMap.needsUpdate = true; draw(); await paint(); if (me !== LV.n) return } /* 0.32.0 the first full-size pictures take the card 40-80 ms each: they are made under the loading card */ G.state = 'play'; G.t0 += CLOCK.t - G.moveT0; G.lv0.t = G.moveT0 = CLOCK.t } }
@@ -930,8 +930,8 @@ function doContinue() { if (G.state !== 'cont') return; G.conts++; G.score = G.l
      (All within 5 m used to drop dead in the same frame, and the ones behind them swung at once.) The view settles on the fight's own shot */
   let n = 0; for (const e of EN.filter(e => e.alive && !e.lie && !e.fly && e.state !== 'rise').sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))) { const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d; e.cool = Math.max(e.cool, 2.5 + 0.25 * n);
     if (e.type === 'boss') { if (e.state !== 'roar') { e.state = 'move'; e.t = 0 } e.hold = Math.max(e.hold || 0, 1.6); continue } if (e.state === 'wind' || e.state === 'lunge') { e.state = 'move'; e.t = 0 }
-    if (d < 9) { n++; later(0.05 + d * 0.05 + rnd(0, 0.08), () => { if (!e.alive || e.cl || e.hop) return; if (d < 3 && n < 9) return damage(e, 9999, ux, uz, 3, true); const v = (10 - d) * 1.5; if (e.c.horde) reel(e, ux, uz, true); else { e.zn = 'chest'; react(e, ux, uz, 'shotgun') } e.vx = ux * v; e.vz = uz * v; e.hold = e.flinch = rnd(0.7, 1.2) }) } }
-  if (G.phase === 'stop') { VIEW.off = 0; VIEW.none = VIEW.side = 0 }
+    if (d < 9) { const i = n++; later(0.05 + d * 0.05 + rnd(0, 0.08), () => { if (!e.alive || e.cl || e.hop) return; if (d < 3 && i < 8) return damage(e, 9999, ux, uz, 3, true); const v = (10 - d) * 2.6; if (e.c.horde) reel(e, ux, uz, true); else { e.zn = 'chest'; react(e, ux, uz, 'shotgun') } e.vx = ux * v; e.vz = uz * v; e.hold = e.flinch = rnd(0.7, 1.2) }) } }
+  if (G.phase === 'stop' && !G.boss) { VIEW.off = 0; VIEW.none = VIEW.side = 0 }
   explosion(P.x + VIEW.tx * 3, P.z + VIEW.tz * 3, 0.4, { debris: false }); banner('Back In', 'Score Halved') }
 function endScreen(won) {
   G.state = 'end'; document.body.classList.remove('play'); $('hud').classList.remove('on'); $('cont').classList.remove('on'); AIM.down = false; ambience(false); music(null);
@@ -957,7 +957,7 @@ function nextLevel() { if (G.state !== 'tally') return; G.state = 'ride'; $('tal
   fadeTo(1, 'Level ' + (n + 1) + ' · ' + (N.full || N.name)); setTimeout(() => startLevel(n, false), 900) }
 export function pause() { if (G.state !== 'play') return; G.paused = true; AIM.down = false; $('pause').classList.add('on'); document.body.classList.remove('play'); pauseAudio(true); document.documentElement.classList.add('paused') }
 export function resume() { G.paused = false; $('pause').classList.remove('on'); document.body.classList.add('play'); pauseAudio(false); document.documentElement.classList.remove('paused'); last = performance.now() }
-function toTitle() { G.state = 'title'; G.paused = false; clearLater(); VIEW.rev = VIEW.fly = null; VIEW.arr = 0; letterbox(false); hush(); clearEnemies(); clearPickups(); useLevel('block'); fitFPS(); setRoute(LEVELS[0]); fadeTo(0); ['pause', 'end', 'cont', 'tally'].forEach(i => $(i).classList.remove('on')); $('hud').classList.remove('on'); document.body.classList.remove('play'); ambience(false); music(null); pauseAudio(false); $('title').classList.add('on') }
+function toTitle() { G.state = 'title'; VIEW.dk = 0; G.paused = false; clearLater(); VIEW.rev = VIEW.fly = null; VIEW.arr = 0; letterbox(false); hush(); clearEnemies(); clearPickups(); useLevel('block'); fitFPS(); setRoute(LEVELS[0]); fadeTo(0); ['pause', 'end', 'cont', 'tally'].forEach(i => $(i).classList.remove('on')); $('hud').classList.remove('on'); document.body.classList.remove('play'); ambience(false); music(null); pauseAudio(false); $('title').classList.add('on') }
 
 // ---------- HUD ----------
 let hudN = 0;

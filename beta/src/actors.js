@@ -495,7 +495,7 @@ export function damage(e, dmg, dx, dz, kb = 1, blast = false) {
   if (e.hp <= 0) kill(e, dx, dz, blast); else if (blast && e.c.horde) { e.zn = null; reel(e, dx, dz, true) }
 }
 function kill(e, dx, dz, blast) {
-  e.alive = false; e.dead = 0; P.kills++; hitStop(blast ? 0.06 : e.D.horde ? e.lw === 'rifle' ? 0.035 : 0.015 : 0.06);  /* 0.8.0 Dead Man's Hand kill stop */ HOOK.onKill(e, blast);  // 0.29.0: a horde kill barely stops the clock (a minigun into 200 would be slow motion)
+  e.alive = false; e.dead = 0; P.kills++; hitStop(blast ? e.D.horde ? 0.012 : 0.06 : e.D.horde ? e.lw === 'rifle' ? 0.035 : 0.015 : 0.06);  /* 0.8.0 Dead Man's Hand kill stop */ HOOK.onKill(e, blast);  // 0.29.0: a horde kill barely stops the clock (a minigun into 200 would be slow motion)
   const c = e.c; e.kx = dx * (blast ? 7 : 4); e.kz = dz * (blast ? 7 : 4); if (e.fwd) { e.kx *= 0.3; e.kz = Math.abs(e.kz) * 0.3 }
   /* 0.27.0 a body comes in two only for a heavy gun up close, a bit less than half the time (any second body shot used to do it) */
   { const heavy = e.lw === 'hmg' || e.lw === 'shotgun', body = e.zn === 'chest' || e.zn === 'gut'; e.blow = blast ? Math.random() < 0.28 : heavy && body && Math.random() < (Math.hypot(e.x - P.x, e.z - P.z) < 5 ? 0.45 : 0.12) } e.ky = blast ? rnd(4, 7) : 0; e.spin = blast ? rnd(-8, 8) : 0;
@@ -509,6 +509,8 @@ function kill(e, dx, dz, blast) {
 /* 0.37.0 no two next to each other fall alike: a fall that fits where it was hit and is not one of the last two, at its own speed, turned by the round, some of them reeling for a moment first.
    They also melt at different times, so a heap never vanishes in one go */
 const HFALL = { head: ['dieHead', 'dieB', 'dieF', 'dieR'], chest: ['dieB', 'dieR', 'dieF', 'die', 'dieL', 'dieHead'], gut: ['dieF', 'die', 'dieB'], armL: ['dieL', 'dieB', 'die'], armR: ['dieR', 'dieB', 'die'], legL: ['die', 'dieF', 'dieL'], legR: ['die', 'dieF', 'dieR'] }, LASTF = [];
+/* a phone carries fewer clips (horde.js): choose only from what is there */
+if (TOUCH) { const no = /^(stagF|gut|dieF|dieL)$/; for (const T of [HFALL, HREACT]) for (const k in T) { T[k] = T[k].filter(c => !no.test(c)); for (const c of T === HFALL ? ['die', 'dieB', 'dieR'] : ['hit', 'stagL', 'stagR']) if (T[k].length < 3 && !T[k].includes(c)) T[k].push(c) } }
 function hordeFall(e, blast) { const zn = blast ? 'chest' : e.zn || 'chest', L = HFALL[zn] || HFALL.chest, M = L.filter(k => !LASTF.includes(k)), P0 = M.length ? M : L, k = P0[Math.min(P0.length - 1, Math.random() * Math.random() * P0.length * 1.3 | 0)]; LASTF.push(k); if (LASTF.length > 2) LASTF.shift();
   e.dk = k; e.dr = k === 'die' ? rnd(1.05, 1.5) : rnd(1.5, 2.25); e.d0 = rnd(0, 0.07); e.sw = rnd(-2.8, 2.8); e.again = true; e.kx *= rnd(0.5, 1.5); e.kz *= rnd(0.5, 1.5); e.dead = -rnd(0, 0.9);
   if (!blast && zn !== 'head' && Math.random() < 0.45) { e.fd = rnd(0.1, 0.36); const R = HREACT[zn] || HREACT.chest; e.hk = R[Math.random() * R.length | 0]; e.hr = rnd(1.6, 2.1) } else e.fd = 0 }
@@ -721,7 +723,8 @@ export const CWIND = 1.2;  /* how long the Marauder winds up a charge */
 const BRAIN = {
   walker(e, dt, dist, ux, uz) { return stand(e, dt, dist, ux, uz, false) },
   runner(e, dt, dist, ux, uz) { return stand(e, dt, dist, ux, uz, true) },
-  horde(e, dt, dist, ux, uz) { return melee(e, dt, dist, ux, uz, true) },
+  /* 0.37.0 each keeps a line of its own on the way in: they came in single file, one hiding the next */
+  horde(e, dt, dist, ux, uz) { const r = melee(e, dt, dist, ux, uz, true); if (!r || e.state !== 'move' || dist < 4.5 || e.stuck) return r; e.lane ??= rnd(-0.55, 0.55); const k = e.lane * Math.min(1, (dist - 4.5) / 4), x = r[0] - r[1] * k, z = r[1] + r[0] * k, l = Math.hypot(x, z) / (Math.hypot(r[0], r[1]) || 1) || 1; return [x / l, z / l, r[2]] },
   stalker(e, dt, dist, ux, uz) {
     if (e.state === 'move') { const [mx, mz] = seek(e, dist, ux, uz), w = Math.sin(e.t * 3 + e.wob) * 0.6; if (e.c.mx) play(e.c, 'run', { ts: 1.6 });
       if (dist < e.D.reach && dist > 3 && e.cool <= 0 && los(e.x, e.z, P.x, P.z)) { e.state = 'wind'; e.t = 0; e.tx = P.x + P.vx * 0.4; e.tz = P.z + P.vz * 0.4; snd('radio', { vol: 0.3, x: e.x, z: e.z }) }
