@@ -1,5 +1,16 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.37.0 One At A Time (test page, 1 Jan 2027)
+Jacob: "The camera work and respawns in hollis street are broken and need a rework. go through the whole game and remap it all. I also don't like the feel of the horde mode, it feels like all of the zombies fall down at once and die instantly, not satisfying." Holds the unpublished 0.35.0 "Eyes Front" camera and entrance work (`docs/0.35.0-handover.md`).
+- **The camera holds one picture per fight** in all seven levels (`cam` and `back` on every beat in `levels.js`). It leans a little toward whoever you shoot and no longer turns after bodies beside you.
+- **Zombies come to the front.** One out of the picture walks round to where you are looking, never to your side. After 3 seconds out of sight near you it is brought back in by a way in. One parked right on the edge of the picture counted as gone to you and in sight to that rule; it now walks in.
+- **Nobody is put down in sight.** When a way in has no cover, the others are tried, then ground further back (`entrance` in `game.js`).
+- **Coming back after you die:** the view eases down and up again (it dropped 0.9 m and snapped back in one frame), 3.5 seconds of safety, whoever stands over you is thrown off one by one, the rest are shoved back, the magnum is full.
+- **Horde bodies take hits** (`horde.js`, `actors.js`): about two or three to the body, one to the head. They flinch to the side they were hit, stagger, and fall in eleven ways, never one of the last two; some reel first. Before, one hit killed almost every one with the same fall, up to 23 in a single frame.
+- **A round goes through two bodies at most** in a crowd, and the grenade throws them one after another by distance; further out they are hurt and rocked.
+- **Fewer, tougher bodies:** Horde Night waves 36 to 100 (were 60 to 240), The Horde 64 (was 130). They spread out on the way in instead of coming in single file.
+- **Tests:** `tour.mjs` (camera and entrance faults in every fight), `feel.mjs` (how a crowd dies), `strip.mjs` (a fight as a strip of pictures), `hand.mjs` (a steadier test player).
+
 ## 0.36.1 Gun Kick (live 1 Jan 2027, Jacob: Claude Desk card 0101-0a2b)
 - **Gun Kick row in Settings** (Connect, On or Off, and Try It with this game's weapons). It was only inside Light Gun Set-Up before. Shared code: `lib/jss-lightgun.js` v1.1.
 - Connecting works in Light Gun Mode: the same press used to ask for full screen, and the browser then refused its list of guns. The row says what is wrong (`lib/gunlink.js` v1.1, from Dead Man's Hand 0.30.1).

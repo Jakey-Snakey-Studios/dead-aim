@@ -6,6 +6,11 @@ Stage: Beta (seven levels, the ending and Horde Night)   Live: 0.34.0 (Dec 29, 2
 
 Work restarted on Dec 22, 2026 (Jacob: bring over the other shooters' upgrades, then "push through getting this game over the finish line"). Still to come from the first plan: the shared cabinet layer from Steel Badge (`steel-badge/docs/cabinet-layer.md`).
 
+## Camera, Entrances And Hordes (0.37.0, 1 Jan 2027)
+- [x] Remap the camera and the ways in at every stop, and the return after dying (Jacob, 1 Jan 2027)
+- [x] Horde bodies take hits, react and fall one at a time (Jacob, 1 Jan 2027)
+- [ ] The page can hang on "Connection Hiccup" when the network drops while it loads (`fail()` with `da-retry` in `index.html`; seen by another session, cause not found)
+
 ## Light Gun Standard (0.36.0, 1 Jan 2027)
 - [x] Shared Light Gun Mode, calibration, impact, pace and near misses (Jacob, card 0101-1725)
 - [ ] Try it with the real X-Gunner: calibration, kick, and how the pace feels
