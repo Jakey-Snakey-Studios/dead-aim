@@ -1,5 +1,15 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.36.0 Light Gun Standard (live 1 Jan 2027, Jacob: Claude Desk card 0101-1725)
+- **One Light Gun Mode**, the same in all seven shooters (`lib/jss-lightgun.js`, rules in the Showcase repo's `studio/LIGHTGUN.md`): no pointer, one crosshair from the title screen on, full screen with Esc kept for the game, a thin white border, no gun in hand, big buttons that forgive a near miss.
+- **Calibration:** five marks in Settings, Light Gun Set-Up. One correction for every shooter on the site.
+- **Near misses** go to the nearest zombie in reach of the shot.
+- **Impact:** Dead Man's Hand's star on zombies, bosses and pickups.
+- **Pace:** the magnum answers every click, the machine gun fires ten a second.
+- **X-Gunner kick** (`lib/gunlink.js`, from Gun Range 0.11.0): connect once in Light Gun Set-Up.
+- **Not checked:** on a real light gun, and no sound was listened to.
+- 0.35.0 is skipped: that number belongs to "Eyes Front", a build on the laptop that is not public yet.
+
 ## 0.34.0 The Break-In, with 0.32.2 and 0.33.0 (live 29 Dec 2026, Jacob: "check that all of the pending versions of the apps are pushed live")
 A hard pass over the four newest stages. Jacob: "Zombies appear out of thin air, not natural... there should be a horde outside, and then when the sequence starts they break through the glass and start flooding in."
 - **Reception at Mercy General:** a crowd stands outside from the start of the level, hammering on five panes; you see them down the ward before you get there. The glass cracks where it is hit (your rounds crack it too), the middle pane goes first and the rest follow over eight seconds, and whoever was behind each one climbs in over the sill. `glass.js` cuts a pane into its shards while loading and flies them in the shader: one draw a pane.

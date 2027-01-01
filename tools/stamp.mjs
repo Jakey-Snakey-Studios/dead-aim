@@ -16,5 +16,6 @@ for (const [page, dir] of [['index.html', 'src/'], ['beta/index.html', 'beta/src
   let h = fs.readFileSync(`${R}/${page}`, 'utf8');
   h = h.replace(/<script type="importmap">.*?<\/script>(<link rel="modulepreload"[^>]*>)*/, '<script type="importmap">' + JSON.stringify({ imports: map }) + '</script>' + pre);
   h = h.replace(/(<script type="module" src="(?:beta\/)?src\/game\.js)[^"]*("><\/script>)/, `$1?v=${v}$2`).replace(/(jss-pad\.js\?v=)[\d.]+/, `$1${v}`);
+  h = h.replace(/jss-lightgun\.js\?v=[^"]*/, 'jss-lightgun.js?v=' + v);
   fs.writeFileSync(`${R}/${page}`, h); console.log('stamped', page, v, libs.size, 'library files');
 }

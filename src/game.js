@@ -3,7 +3,7 @@
 // Built on Major Invasion's world, zombies, horde, effects and sound; this file is the rail, the gun and the arcade layer.
 import { PIC, FLOOR, VMR, glowTex, THREE, $, S, R, cam, DESK, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, LOWGFX, warmGuns, buildShaders, HOLD, warmDraw, TOUCH } from './core.js';
 import { preloadMusic, loadSfx, snd, gunshot, heavyShot, impact, music, unlock, pauseAudio, setSfxVol, setMusicOn, setMusicVol, ambience, stepAmbience } from './audio.js';
-import { initFX, stepFX, beginFX, clearFX, clearAir, FX, explosion, sparks, dust, muzzleLight, impactHit, armourHit } from './fx.js';
+import { initFX, stepFX, beginFX, clearFX, clearAir, FX, explosion, sparks, dust, muzzleLight, impactHit, hitStar, armourHit } from './fx.js';
 import { LEVELS } from './levels.js'; import { TRAIN } from './subway.js'; import { FLOOD } from './tunnel.js'; import { HOSP } from './hospital.js'; import { SHOW } from './theatre.js'; import { DAWN } from './dawn.js'; import { radio, hush, letterbox } from './story.js';
 import { screenFlash, joinStreet, LINTEL, W, LV, useLevel, lightAll, buildLevel, lights, bakeLamps, stepWorld, flow, blastProps, stepProps, rayCover, hurtProp, blocked, walkDist, clearWalk, flowDir, freeOfBld, resetBarrels, warmWrecks } from './world.js';
 import { stepStill } from './batch.js';
@@ -17,8 +17,9 @@ import { loadProbe, finishLook, bulletHole, LOOK } from './look.js';
 import { voxRay } from './shape.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
-export const VERSION = '0.34.0';
+export const VERSION = '0.36.0';
 export const CHANGES = [
+  ['0.36.0 Light Gun Standard', 'One Light Gun Mode for all our shooters: a crosshair from the title on, no mouse pointer, no gun in hand, full screen and a thin border. Turn it on in Settings', 'Calibration: shoot five marks once, and every shooter on the site uses it', 'Near misses are kinder, and every hit shows the same impact star as our other shooters', 'The magnum keeps up with ten pulls a second, in step with an X-Gunner in single or rapid fire. An X-Gunner can kick with every shot'],
   ['0.34.0 The Break-In', 'Mercy General: a horde hammers on the reception windows, the glass cracks, and they come through it pane by pane', 'Zombies walk in from behind doors, corners and curtains; nobody fades in where you can see them', 'Each boss of the new stages is there before you, or walks in', 'The new stages are dressed: a waiting room left in a hurry, pipework, abandoned cars, an aid post on the roof'],
   ['0.33.0 Townsfolk', 'Fourteen new zombies: nurse, doctor, orderly, paramedic, firefighter, builder, office clerk, guard, chef, trucker, local, teacher, jogger and gymgoer', 'Each level has the people who belong there, beside the old three', 'They sway like a real actor playing the dead, and walk, lunge, stagger and fall with their own weight'],
   ['0.32.2 Final Polish', 'A continue halves only what the level has earned so far, and an S rank now means no continues', 'Your pistol is the same steel in every level', 'Mercy General: a clear view of the second laundry fight, a shorter first lift ride, and a local ambulance', 'Dawn: real bricks under the parked wagon, still there to shoot out', 'Close shots no longer fill the screen with smoke'],
@@ -94,7 +95,7 @@ export const CHANGES = [
 export const G = { state: 'load', score: 0, chain: 0, chainT: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, conts: 0, stop: -1, beat: -1, phase: 'move',
   s: 0, q: [], spT: 0, beatT: 0, taken: 0, stopTaken: 0, contT: 0, boss: null, bot: SHOWCASE, manual: false, paused: false, t0: 0, speedK: 0, stopNode: null };
 const SET = { lg: false, xh: true, easy: false, snd: 4, mus: 4 };
-try { SET.lg = localStorage.getItem('da_lg') === '1'; SET.xh = localStorage.getItem('da_xh') !== '0'; SET.easy = localStorage.getItem('da_easy') === '1'; for (const k of ['snd', 'mus']) { const v = localStorage.getItem('da_' + k); if (/^[0-4]$/.test(v)) SET[k] = +v } } catch (e) {}
+try { SET.lg = JSSGun.on; SET.xh = localStorage.getItem('da_xh') !== '0'; SET.easy = localStorage.getItem('da_easy') === '1'; for (const k of ['snd', 'mus']) { const v = localStorage.getItem('da_' + k); if (/^[0-4]$/.test(v)) SET[k] = +v } } catch (e) {}
 document.documentElement.classList.toggle('sc', SHOWCASE);
 if (SHOWCASE) document.documentElement.classList.add('sc-wait');
 
@@ -117,11 +118,11 @@ function routeAt(s, out) { s = clamp(s, 0, ROUTE_LEN); let i = 0; while (i < PTS
 // ---------- the guns: the rifle never runs dry (reload only); heavy guns come from crates and go when empty ----------
 const GUN = {
   /* 0.15.0 (Jacob: "This game needs to play like the others"): Steel Badge and Dead Man's Hand's gun, one shot per trigger pull. The slot keeps its old key, 'rifle' */
-  rifle: { name: '.44 Magnum', mag: 8, cd: 0.15, dmg: 50, bd: 44, spread: 0, reload: 0.6, kick: 1.45, shake: 0, semi: true },
+  rifle: { name: '.44 Magnum', mag: 8, cd: JSSGun.gap(1), dmg: 50, bd: 44, spread: 0, reload: 0.6, kick: 1.45, shake: 0, semi: true },
   /* 0.25.0 (Jacob: "a more high caliber auto-shotgun"): the Saiga-12. Fewer, heavier shells; each pellet goes through one body into the next */
   shotgun: { name: 'Auto Shotgun', ammo: 20, cd: 0.3, dmg: 40, bd: 10, pellets: 9, pierce: 1, spread: 0.055, kick: 2.3, shake: 0.09 },
   /* 0.23.0 the minigun is gone (Jacob: "it's too powerful"). bd: what one round or pellet does to the boss, so a heavy gun helps against him without ending it */
-  hmg: { name: '.50 Cal', ammo: 100, cd: 0.1, dmg: 110, bd: 24, pierce: 3, spread: 0.006, kick: 1.0, shake: 0.03 }
+  hmg: { name: '.50 Cal', ammo: 100, cd: JSSGun.RAPID, dmg: 110, bd: 24, pierce: 3, spread: 0.006, kick: 1.0, shake: 0.03 }
 };
 const GS = { buf: 0, w: 'rifle', mag: 8, ammo: 0, cd: 0, rel: 0 };
 function setGun(w) { GS.w = w; P.wpn = w; GS.cd = 0.2; GS.rel = 0; if (w === 'rifle') GS.mag = GUN.rifle.mag; else GS.ammo = GUN[w].ammo; for (const [k, v] of Object.entries(VMG)) v.g.visible = k === w; VM2.w = VM2.on && w === 'rifle'; vmSwap = 0.35; fitArms(); hudAmmo() }
@@ -191,13 +192,13 @@ function readPad(gp) { const s = PADS.seen[gp.index] || (PADS.seen[gp.index] = {
   const b7 = gp.buttons[7]; return { held, l: stick(ax(0), ax(1)), r: stick(ax(2), ax(3)), rt: !!(b7 && s.up[7] && (b7.pressed || b7.value > 0.35)) } }
 /* the pad as it is this moment, for telling a real mouse or key from Steam's copy */
 function padNow() { const gp = getPad(); if (!gp) return { tilt: false, btn: false, fire: false }; const p = readPad(gp); return { tilt: !!(p.l[0] || p.l[1] || p.r[0] || p.r[1]), btn: p.rt || p.held.some(Boolean), fire: p.rt } }
-function padOff() { if (!PADS.on) return; PADS.on = false; if (PADS.fire) { PADS.fire = false; AIM.down = AIM.md } document.documentElement.classList.remove('padxh') }
+function padOff() { if (!PADS.on) return; PADS.on = false; JSSGun.pad(false); if (PADS.fire) { PADS.fire = false; AIM.down = AIM.md } document.documentElement.classList.remove('padxh') }
 function stick(x, y) { const m = Math.hypot(x, y), dz = 0.18; if (m < dz) return [0, 0]; const n = Math.min(1, (m - dz) / (1 - dz)), v = 0.25 * n + 2 * n * n * n; return [x / m * v, y / m * v] }  // screen heights per second: fine near the centre, fast at full tilt
 function stepPad(rdt) {
   const gp = getPad(); if (!gp) { padOff(); PADS.prev = []; return }
   const { held, l, r, rt } = readPad(gp), now = performance.now(), edge = i => held[i] && !PADS.prev[i], tilt = l[0] || l[1] || r[0] || r[1];
   if (tilt) PADS.stickT = now; if (rt || held.some(Boolean)) PADS.btnT = now;
-  if (tilt || held.some((h, i) => h && !PADS.prev[i])) { PADS.mv = 0; if (!PADS.on) { PADS.on = true; document.documentElement.classList.add('padxh') } }
+  if (tilt || held.some((h, i) => h && !PADS.prev[i])) { PADS.mv = 0; if (!PADS.on) { PADS.on = true; JSSGun.pad(true); document.documentElement.classList.add('padxh') } }
   if (edge(9) && now - escT > ECHO) {   // Start: pause and resume (the kit leaves Start to us), or start from the title
     if (sheet()) ; else if (G.state === 'play' && !G.bot) G.paused ? resume() : pause();
     else if (G.state === 'title' && $('bPlay').style.display !== 'none') { unlock(); start() }
@@ -451,13 +452,13 @@ function bodyHit(e, o, d) {
   return best && (best.t <= body.t + 0.4 || y > hy - 0.28) ? best : body;
 }
 function assist(sx, sy) {  // the nearest chest on screen within a small ring of the cursor (bigger in Lightgun Mode)
-  const R2 = (SET.lg ? 58 : 38) ** 2; let best = null, bd = R2;
-  for (const e of EN) { if (!e.alive) continue; for (let yy of [1.15, e.type === 'boss' ? 2.6 : 1.55]) { let ax = e.x, az = e.z; if (e.crawl || e.cl) { chestOf(e, _sp); ax = _sp.x; yy = _sp.y; az = _sp.z } _sp.set(ax, yy, az).project(cam); if (_sp.z > 1) continue;
-    const px = (_sp.x + 1) / 2 * innerWidth, py = (1 - _sp.y) / 2 * innerHeight, q = (px - sx) ** 2 + (py - sy) ** 2; if (q < bd) { bd = q; best = { e, x: ax, y: yy, z: az } } } }
-  return best;
+  const L = [], K = innerHeight / 2 / Math.tan(cam.fov * Math.PI / 360);   /* 0.36.0 the same reach as in every shooter, measured from the edge of the body, not its middle */
+  for (const e of EN) { if (!e.alive) continue; for (let yy of [1.15, e.type === 'boss' ? 2.6 : 1.55]) { let ax = e.x, az = e.z; if (e.crawl || e.cl) { chestOf(e, _sp); ax = _sp.x; yy = _sp.y; az = _sp.z } _sp.set(ax, yy, az); const d = _sp.distanceTo(cam.position); _sp.project(cam); if (_sp.z > 1) continue;
+    L.push([(_sp.x + 1) / 2 * innerWidth, (1 - _sp.y) / 2 * innerHeight, 0.2 * K / d, { e, x: ax, y: yy, z: az }]) } }
+  return JSSGun.near(sx, sy, L);
 }
 function fire() {
-  const g = GUN[GS.w], n = g.pellets || 1; G.shots++; let any = false;
+  const g = GUN[GS.w], n = g.pellets || 1; G.shots++; if (!G.bot) JSSGun.shot(GS.w === 'rifle' ? 'magnum' : GS.w === 'hmg' ? 'auto' : 'shotgun'); let any = false;
   muzzleWorld(_mz);
   for (let i = 0; i < n; i++) {
     aimDir(AIM.x, AIM.y, _dir); _o.copy(cam.position);
@@ -497,14 +498,14 @@ function scan(o, d, g, tracerOn) {
   if (post && post.t < stopT && !hits.some(h => h.t > post.t && h.t < stopT)) { stopT = post.t; prop = post.b }
   // pickups lying on the street: shoot them to take them
   for (const p of PICK) { const tp = (p.x - o.x) * d.x + (0.55 - o.y) * d.y + (p.z - o.z) * d.z; if (tp < 0.5 || tp > stopT + 0.5 || p.t > p.life || (p.kind === 'gun' && GS.w !== 'rifle')) continue;  /* 0.2.1: a heavy gun in hand is never swapped by a stray round */
-    const q = Math.hypot(o.x + d.x * tp - p.x, o.y + d.y * tp - 0.55, o.z + d.z * tp - p.z); if (q < (p.kind === 'gun' ? 1.05 : 0.8)) { collect(p); return true } }
-  { const pts = LVL.shot && LVL.shot(o, d, stopT); if (pts) { addScore(pts); return true } }
+    const q = Math.hypot(o.x + d.x * tp - p.x, o.y + d.y * tp - 0.55, o.z + d.z * tp - p.z); if (q < (p.kind === 'gun' ? 1.05 : 0.8)) { JSSGun.impact(AIM.x, AIM.y); collect(p); return true } }
+  { const pts = LVL.shot && LVL.shot(o, d, stopT); if (pts) { JSSGun.impact(AIM.x, AIM.y); addScore(pts); return true } }
   let left = (g.pierce || 0) + 1, hitAny = false, endT = stopT;
   for (const h of hits) { if (h.t > stopT || left <= 0) break; left--; hitAny = true; endT = h.t;
     const e = h.e, dx = d.x / (hl || 1), dz = d.z / (hl || 1), boss = e.type === 'boss';
     const hx = o.x + d.x * h.t, hy = o.y + d.y * h.t, hz2 = o.z + d.z * h.t, wk = boss && onWeak(e, o, d);
     /* 0.14.0 the spark where the round lands (one per body every 45 ms, or a shotgun would white it out), and the struck part swings */
-    if (!(CLOCK.t < e.impT)) { e.impT = CLOCK.t + 0.045; let glow = 0.9; HLF = 9; if (boss) { glow = 0.7 + 0.5 * armourHit(e, hx, hy, hz2, h.t, wk); HLF = 6 } else impactHit(hx, hy, hz2, h.t, h.head, dx, dz, e.D.horde ? 0.7 : 1); HITLIGHT.value.set(hx, hy, hz2, glow);
+    if (!(CLOCK.t < e.impT)) { e.impT = CLOCK.t + 0.045; let glow = 0.9; HLF = 9; if (boss) { glow = 0.7 + 0.5 * armourHit(e, hx, hy, hz2, h.t, wk); hitStar(hx, hy, hz2, wk); HLF = 6 } else impactHit(hx, hy, hz2, h.t, h.head, dx, dz, e.D.horde ? 0.7 : 1); HITLIGHT.value.set(hx, hy, hz2, glow);
       if (!boss) { const zn = h.head ? 'head' : hitZone(e, hx, h.y, hz2, dx, dz); hitReact(e, zn, dx, dz, 1.15) } }
     if (wk) weakHit(e);
     if (e.riot && LVL.armour && LVL.armour(e, h.head ? 'head' : hitZone(e, hx, h.y, hz2, dx, dz), hx, h.y, hz2, dx, dz)) continue;  /* 0.31.0 the riot officer: helmet and vest */
@@ -1016,11 +1017,12 @@ function frame(now) { requestAnimationFrame(frame); if (G.manual) return; const 
 const volApply = () => { const t = v => v ? v * 25 + '%' : 'Off'; $('bSND').textContent = t(SET.snd); $('bMUS').textContent = t(SET.mus); setSfxVol(SET.snd / 4); if (SET.mus) { setMusicOn(true); setMusicVol(0.2 * SET.mus / 4) } else setMusicOn(false); try { localStorage.setItem('da_snd', SET.snd); localStorage.setItem('da_mus', SET.mus) } catch (e) { } };
 for (const [b, k] of [['bSND', 'snd'], ['bMUS', 'mus']]) $(b).onclick = () => { SET[k] = (SET[k] + 4) % 5; volApply() };
 function applySet() { document.documentElement.classList.toggle('lg', SET.lg); document.documentElement.classList.toggle('noxh', !SET.xh);
-  $('bLG').textContent = SET.lg ? 'On' : 'Off'; $('bXH').textContent = SET.xh ? 'On' : 'Off';
+  $('bXH').textContent = SET.xh ? 'On' : 'Off';
   if (/[?&]easy\b/.test(location.search)) SET.easy = true; else if (/[?&]normal\b/.test(location.search)) SET.easy = false;
   Object.assign(DIFF, SET.easy ? { tell: 1.5, wind: 1, grace: 1.4, hit: 1.3, inv: 2, dmg: 1, hp: 1, sp: 1, stag: 1, more: 0 } : /* 0.27.0 (Jacob: "raise the difficulty for normal") */ { tell: 0.85, wind: 3, grace: 0.5, hit: 1, inv: 1, dmg: 1, hp: 1.55, sp: 1.12, stag: 0.65, more: 1 }); for (const b of $('bEZ').children) { const on = (b.dataset.ez === '1') === SET.easy; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on) }
-  try { localStorage.setItem('da_easy', SET.easy ? '1' : '0'); localStorage.setItem('da_lg', SET.lg ? '1' : '0'); localStorage.setItem('da_xh', SET.xh ? '1' : '0') } catch (e) {} }
-$('bLG').onclick = () => { SET.lg = !SET.lg; SET.xh = !SET.lg; applySet() };
+  try { localStorage.setItem('da_easy', SET.easy ? '1' : '0'); localStorage.setItem('da_xh', SET.xh ? '1' : '0') } catch (e) {} }
+/* 0.36.0 the studio's one light gun mode (lib/jss-lightgun.js): no gun in hand, the shared crosshair, pace, impact and calibration */
+JSSGun.hook({ playing: () => G.state === 'play' && !G.paused && !G.bot, changed: on => { SET.lg = on; applySet() }, own: '#xh', grow: '.btn,.seg button' });
 $('bXH').onclick = () => { SET.xh = !SET.xh; applySet() };
 $('bEZ').onclick = e => { const b = e.target.closest('[data-ez]'); if (b) { SET.easy = b.dataset.ez === '1'; applySet() } };
 /* 0.12.3 Low Graphics: model textures are sized when they load, so switching saves the choice and reloads */

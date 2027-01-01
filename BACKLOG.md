@@ -6,6 +6,10 @@ Stage: Beta (seven levels, the ending and Horde Night)   Live: 0.34.0 (Dec 29, 2
 
 Work restarted on Dec 22, 2026 (Jacob: bring over the other shooters' upgrades, then "push through getting this game over the finish line"). Still to come from the first plan: the shared cabinet layer from Steel Badge (`steel-badge/docs/cabinet-layer.md`).
 
+## Light Gun Standard (0.36.0, 1 Jan 2027)
+- [x] Shared Light Gun Mode, calibration, impact, pace and near misses (Jacob, card 0101-1725)
+- [ ] Try it with the real X-Gunner: calibration, kick, and how the pace feels
+
 ## P1 (Fix Now)
 - [x] Browser tab crash in hidden tests: most likely the shared test console closing the browser, not the game (checked Dec 22, 2026). Run long browser tests in their own console
 - [x] 0.13.3 phone and iPad memory fix: works on Jacob's phone, live. Still to check on a real iPad — Dec 22, 2026
