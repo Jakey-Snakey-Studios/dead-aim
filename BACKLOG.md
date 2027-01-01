@@ -2,13 +2,14 @@
 
 Target device (Jacob, Dec 20, 2026): **PC first.** Build, tune and sign off on the RTX laptop in a desktop browser (1920x1080, mouse and keyboard, controller where the game has one, 60 fps cap). The iPad mini is no longer the target or the release gate: keep touch play working where it exists, but never trade PC quality for it. Only Scrap Dome stays iPad mini first.
 
-Stage: Beta (seven levels, the ending and Horde Night)   Live: 0.34.0 (Dec 29, 2026)   Test page: see CHANGELOG.md
+Stage: Beta (seven levels, the ending and Horde Night)   Live: 0.37.0 (Jan 1, 2027)   Test page: see CHANGELOG.md
 
 Work restarted on Dec 22, 2026 (Jacob: bring over the other shooters' upgrades, then "push through getting this game over the finish line"). Still to come from the first plan: the shared cabinet layer from Steel Badge (`steel-badge/docs/cabinet-layer.md`).
 
 ## Camera, Entrances And Hordes (0.37.0, 1 Jan 2027)
 - [x] Remap the camera and the ways in at every stop, and the return after dying (Jacob, 1 Jan 2027)
 - [x] Horde bodies take hits, react and fall one at a time (Jacob, 1 Jan 2027)
+- [ ] 0.37.0: watch every stop in motion, check the magnum and grenade feel, and the speed on the RTX
 - [ ] The page can hang on "Connection Hiccup" when the network drops while it loads (`fail()` with `da-retry` in `index.html`; seen by another session, cause not found)
 
 ## Light Gun Standard (0.36.0, 1 Jan 2027)

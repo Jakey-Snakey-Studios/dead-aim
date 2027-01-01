@@ -173,7 +173,7 @@ export const heavyHud = () => P.wpn && P.wpn !== 'rifle' ? [P.wAmmo, WPN[P.wpn].
 const GUNDROP = { n: 14 }, DROPCD = { t: 6 };
 export const holdDrops = s => { DROPCD.t = Math.max(DROPCD.t, s) };
 // ---------- the player ----------
-export const P = { x: 0, z: 2, vx: 0, vz: 0, face: Math.PI, ax: 0, az: -1, hp: 100, max: 100, mag: 30, spare: Infinity, maxSpare: 6, frags: 3, side: false,
+export const P = { line: 0, x: 0, z: 2, vx: 0, vz: 0, face: Math.PI, ax: 0, az: -1, hp: 100, max: 100, mag: 30, spare: Infinity, maxSpare: 6, frags: 3, side: false,
   reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 0, dead: false, hurtT: 0, c: null, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0 };
 export function makePlayer() { P.c = rig(TPL.hero); S.add(P.c.root); holdSetup(P.c); play(P.c, 'R Idle Aiming'); P.c.spine = [/(^|rig)Spine0?2$/, /(^|rig)Spine0?1$/, /(^|rig)Spine$/].map(re => bone(P.c, re)).filter(Boolean); return P }
 // twin-stick body: the legs run the eight-way rifle clips, then the chest turns so the barrel itself points at the aim
@@ -376,7 +376,8 @@ const DEF = {
   trooper: { tpl: ['trooper'], hp: 110, sp: [2.4, 2.8], r: 0.45, reach: 15, tell: 0.8, dmg: 7, cool: 2.4, alien: true, score: 30 },
   drone: { tpl: ['drone'], hp: 60, sp: [4, 4.6], r: 0.55, reach: 12, tell: 0.7, dmg: 8, cool: 2.8, alien: true, score: 25, fly: 3 },
   // 0.29.0: the horde (src/horde.js): instanced, baked-animation bodies; fast and fragile, they win by numbers
-  horde: { tpl: ['h_worker', 'h_officer', 'h_runner'], hp: 70, sp: [3.8, 5.0], r: 0.34, reach: 1.55, tell: 0.75, dmg: 5, cool: 1.2, alien: false, score: 5, horde: true },
+  /* 0.37.0 hp was 70: every gun but the magnum killed on the first touch. Now it takes two or three rounds to the body, or one to the head; each has its own strength and pace, so a pack strings out */
+  horde: { tpl: ['h_worker', 'h_officer', 'h_runner'], hp: 100, sp: [2.9, 4.9], r: 0.34, reach: 1.55, tell: 0.75, dmg: 5, cool: 1.2, alien: false, score: 5, horde: true },
   boss: { tpl: ['boss'], hp: 4700, sp: [2.1, 2.1], r: 1.1, reach: 16, tell: 1.35, dmg: 30, cool: 3.2, alien: true, score: 500 }
 };
 const POOL = {};
@@ -404,7 +405,7 @@ export function rise(e, dur = 1.7) { const c = e.c, a = c.acts && c.acts.die; if
 export function spawn(type, x, z) {
   type = ZONLY[type] || type;
   const D = DEF[type], key = D.tpl[(Math.random() * D.tpl.length) | 0], c = D.horde ? hordeBody() : getRig(key);
-  const e = { type, D, key, c, x, z, vx: 0, vz: 0, face: Math.atan2(-x, -z), hp: D.hp * (type === 'walker' || type === 'runner' ? DIFF.hp : 1), max: D.hp, r: D.r, sp: rnd(...D.sp) * (type === 'boss' ? 1 : DIFF.sp), state: 'move', t: 0, cool: rnd(0.5, 1.5), alive: true, dead: 0, wob: rnd(0, 6), fly: D.fly || 0, flinch: 0, sx: 0, sz: 0, burst: 0, phase: 0 };
+  const e = { type, D, key, c, x, z, vx: 0, vz: 0, face: Math.atan2(-x, -z), hp: D.hp * (type === 'walker' || type === 'runner' ? DIFF.hp : D.horde ? rnd(0.78, 1.22) : 1), max: D.hp, r: D.r, sp: rnd(...D.sp) * (type === 'boss' ? 1 : DIFF.sp), state: 'move', t: 0, cool: rnd(0.5, 1.5), alive: true, dead: 0, wob: rnd(0, 6), fly: D.fly || 0, flinch: 0, sx: 0, sz: 0, burst: 0, phase: 0 };
   if (D.horde) c.hb = hordeBody(e).hb;  /* 0.12.0 the baked head track: headshots land on the head that is drawn */
   if (key === 'cop' && type === 'walker') e.sp *= 0.95;
   c.root.position.set(x, e.fly || FLOOR.y(x, z), z); c.root.rotation.set(0, e.face, 0);
@@ -435,7 +436,8 @@ function stepKicks(c, dt) { holdGore(c); const K = c.kicks; if (!K || !K.length)
   for (let j = K.length - 1; j >= 0; j--) { const k = K[j]; k.v += (-190 * k.a - 15 * k.v) * h; k.a += k.v * h; if (Math.abs(k.a) < 0.002 && Math.abs(k.v) < 0.05) { K.splice(j, 1); continue }
     if (!c.kbase.has(k.b)) c.kbase.set(k.b, k.b.quaternion.clone()); k.b.quaternion.multiply(_kf.setFromAxisAngle(k.ax, clamp(k.a, -1.1, 1.1))) } }
 /* which part a round struck: the bone nearest to the hit, seen along the shot */
-export function hitZone(e, x, y, z, dx, dz) { const H = hitBones(e.c); if (!H) return null; let best = null, bd = 1e9;
+export function hitZone(e, x, y, z, dx, dz) { if (e.c.horde) { const h = y - (e.c.root.position.y || 0), l = (z - e.z) * dx - (x - e.x) * dz; return h < 0.8 ? l > 0 ? 'legL' : 'legR' : l > 0.22 ? 'armL' : l < -0.22 ? 'armR' : h > 1.12 ? 'chest' : 'gut' }  /* 0.37.0 the crowd has no bones of its own: by where on it the round lands */
+  const H = hitBones(e.c); if (!H) return null; let best = null, bd = 1e9;
   for (const n in H) { H[n].getWorldPosition(_kv); const lat = (_kv.x - x) * -dz + (_kv.z - z) * dx, d = lat * lat + (_kv.y - y) ** 2; if (d < bd) { bd = d; best = n } } return best }
 export function hitReact(e, zone, dx, dz, power = 1) { if (e.cl && e.alive) return; const c = e.c, H = hitBones(c); if (!H || !zone || (c.kicks && c.kicks.length > 14)) return; const side = new THREE.Vector3().crossVectors(_kUp, _kv.set(dx, 0, dz)).normalize();
   if (zone === 'head') { kickBone(c, H.head, side, 18 * power); kickBone(c, H.chest, side, 5 * power) }
@@ -459,7 +461,7 @@ function bodyHit(e, dt) { const c = e.c; if (!c || !c.m) return; unfoot(c); unki
    a reaction that fits the part. Arms come off and spin it round; a lost leg drops it, and it crawls at you. Returns the share of the round's damage */
 const SIDE = z => z.endsWith('L') ? 'L' : 'R', _wp3 = new THREE.Vector3();
 export function strike(e, zn, x, y, z, dx, dz, w) { e.zn = zn; e.lw = w; const c = e.c, big = w === 'hmg' || w === 'shotgun', H = hitBones(c), b = H && zn && H[zn];
-  if (!c.gore) { burst(x, y, z, dx, dz, e.type === 'boss' ? 0.8 : 0.6); return 1 }
+  if (!c.gore) { if (!e.D.horde) { burst(x, y, z, dx, dz, e.type === 'boss' ? 0.8 : 0.6); return 1 } if (!(CLOCK.t < e.buT)) { e.buT = CLOCK.t + 0.05; burst(x - dx * 0.1, y, z - dz * 0.1, dx, dz, zn === 'head' ? 0.9 : big ? 1 : 0.8); chunks(x, y, z, dx, dz, big ? 4 : 2, 0.7) } return 1 }
   if (!b) return 1; b.getWorldPosition(_wp3); let ox = x - _wp3.x, oy = y - _wp3.y, oz = z - _wp3.z; const al = ox * dx + oz * dz; ox -= al * dx; oz -= al * dz; const l = Math.hypot(ox, oy, oz), m = zn === 'chest' || zn === 'gut' ? 0.15 : 0.05, q = l > m ? m / l : 1;
   const px = _wp3.x + ox * q - dx * 0.11, py = _wp3.y + oy * q, pz = _wp3.z + oz * q - dz * 0.11; if (!(CLOCK.t < e.buT)) { e.buT = CLOCK.t + 0.05; burst(px, py, pz, dx, dz, zn === 'head' ? 0.9 : big ? 1.1 : 0.8); chunks(px, py, pz, dx, dz, big ? 5 : 3, 0.7) }
   if (zn === 'head') return 1;
@@ -471,7 +473,11 @@ export function strike(e, zn, x, y, z, dx, dz, w) { e.zn = zn; e.lw = w; const c
 function fallCrawl(e) { e.crawl = true; e.state = 'move'; e.t = 0; e.hold = e.flinch = 0.75; e.cool = Math.max(e.cool, 1.4); e.sp = Math.min(e.sp, 1.5); play(e.c, 'crawl', { fade: 0.32, ts: 1.4 }); snd('zdie', { vol: 0.4, x: e.x, z: e.z, gap: 0.1, max: 3, rate: 1.15 }) }
 /* a living body that was hit: the clip for that part, thrown back a step, and no attack until it recovers */
 const REACT = { chest: ['stagF', 'hit2', 'stagF'], gut: ['gut', 'gut', 'hit1'], leg: ['hit1', 'stumble'] };
-export function react(e, dx, dz, w) { const c = e.c, zn = e.zn; if (e.cl) return; if (!e.alive || !c.gore || !zn || e.state === 'rise') return; if (e.crawl) { e.vx += dx * 1.5; e.vz += dz * 1.5; e.hold = Math.max(e.hold || 0, 0.22); return }
+/* 0.37.0 the crowd takes a hit as the others do: thrown back a step, spun by an arm, folded by a round in the gut. Nine pellets are one hit */
+const HREACT = { chest: ['stagF', 'hit', 'stagF', 'stagL', 'stagR'], gut: ['gut', 'gut', 'hit'], armL: ['stagL'], armR: ['stagR'], legL: ['gut', 'stagL'], legR: ['gut', 'stagR'] };
+export function reel(e, dx, dz, big) { if (!e.alive || e.state === 'rise' || e.stay || CLOCK.t < e.rxT) return; e.rxT = CLOCK.t + 0.09; const L = HREACT[e.zn] || HREACT.chest; let k = L[Math.random() * L.length | 0]; if (k === e.hk && L.length > 1) k = L[(L.indexOf(k) + 1) % L.length];
+  e.hk = k; e.hr = rnd(1.45, 1.95); e.again = true; e.hold = e.flinch = (big ? 0.62 : 0.52) * rnd(0.85, 1.2); const v = (big ? 3.4 : 2.4) * rnd(0.8, 1.25); e.vx = dx * v; e.vz = dz * v; if (e.state !== 'move') e.state = 'move'; e.cool = Math.max(e.cool, 0.8) }
+export function react(e, dx, dz, w) { if (e.D.horde && e.c.horde) return reel(e, dx, dz, w === 'hmg' || w === 'shotgun'); const c = e.c, zn = e.zn; if (e.cl) return; if (!e.alive || !c.gore || !zn || e.state === 'rise') return; if (e.crawl) { e.vx += dx * 1.5; e.vz += dz * 1.5; e.hold = Math.max(e.hold || 0, 0.22); return }
   if (w === 'mini' && e.hold > 0.2) return;
   const L = /arm|fore/.test(zn) ? ['stag' + SIDE(zn)] : REACT[/leg|thigh/.test(zn) ? 'leg' : zn] || REACT.chest; let k = L[Math.random() * L.length | 0]; if (k === e.lr && zn === 'chest') k = Math.random() < 0.5 ? 'stagL' : 'stagR'; e.lr = k; if (!c.acts[k]) return;
   play(c, k, { once: true, fade: 0.05, ts: k === 'stumble' ? 2.2 : 1.7 }); const d = w === 'shotgun' || w === 'hmg' ? 0.85 : 0.68 * DIFF.stag; e.hold = e.flinch = d; e.vx = dx * 2.6; e.vz = dz * 2.6; if (e.state !== 'move') e.state = 'move'; e.cool = Math.max(e.cool, 0.9 * DIFF.stag) }
@@ -486,19 +492,28 @@ export function damage(e, dmg, dx, dz, kb = 1, blast = false) {
   if (e.state === 'wind' && e.D.mark) { e.state = 'move'; e.cool = Math.max(e.cool, 0.9) }  /* 0.15.0 a hit breaks the attack */
   if (e.state === 'wind' && e.type === 'trooper' && Math.random() < 0.5) { e.state = 'move'; e.cool = 0.8 }  // a hit breaks the aim
   impact(e.type === 'drone' ? 'metal' : e.type !== 'boss' && G_HS() ? 'head' : 'flesh', e.x, e.z);
-  if (e.hp <= 0) kill(e, dx, dz, blast);
+  if (e.hp <= 0) kill(e, dx, dz, blast); else if (blast && e.c.horde) { e.zn = null; reel(e, dx, dz, true) }
 }
 function kill(e, dx, dz, blast) {
-  e.alive = false; e.dead = 0; P.kills++; hitStop(blast ? 0.06 : e.D.horde ? 0.015 : 0.06);  /* 0.8.0 Dead Man's Hand kill stop */ HOOK.onKill(e, blast);  // 0.29.0: a horde kill barely stops the clock (a minigun into 200 would be slow motion)
+  e.alive = false; e.dead = 0; P.kills++; hitStop(blast ? e.D.horde ? 0.012 : 0.06 : e.D.horde ? e.lw === 'rifle' ? 0.035 : 0.015 : 0.06);  /* 0.8.0 Dead Man's Hand kill stop */ HOOK.onKill(e, blast);  // 0.29.0: a horde kill barely stops the clock (a minigun into 200 would be slow motion)
   const c = e.c; e.kx = dx * (blast ? 7 : 4); e.kz = dz * (blast ? 7 : 4); if (e.fwd) { e.kx *= 0.3; e.kz = Math.abs(e.kz) * 0.3 }
   /* 0.27.0 a body comes in two only for a heavy gun up close, a bit less than half the time (any second body shot used to do it) */
   { const heavy = e.lw === 'hmg' || e.lw === 'shotgun', body = e.zn === 'chest' || e.zn === 'gut'; e.blow = blast ? Math.random() < 0.28 : heavy && body && Math.random() < (Math.hypot(e.x - P.x, e.z - P.z) < 5 ? 0.45 : 0.12) } e.ky = blast ? rnd(4, 7) : 0; e.spin = blast ? rnd(-8, 8) : 0;
   { const v = { walker: 'zdie', horde: 'zdie', runner: 'rshriek', trooper: 'adie1', boss: 'roar' }[e.type]; if (v) snd(v, { vol: e.type === 'boss' ? 1 : 0.55, x: e.x, z: e.z, gap: 0.08, max: 3, rate: e.type === 'runner' ? 0.8 : 1 }) }
   /* 0.16.0 a horde zombie whose head is about to burst swaps to a full body for it, while some are spare */
   if (c.horde && !blast && (e.zn === 'head' || e.blow) && HFULL[e.key] && (POOL[HFULL[e.key]] || []).length > 4) promote(e);
+  if (c.horde && e.c === c) hordeFall(e, blast);
   if (e.c.gore) return void gutKill(e, dx, dz, blast);
   if (blast && e.type !== 'boss') chunks(e.x, 1, e.z, dx, dz, TOUCH ? 5 : 12, 1.4), burst(e.x, 1.1, e.z, dx, dz, 1.3);
   dropLoot(e, dx, dz) }
+/* 0.37.0 no two next to each other fall alike: a fall that fits where it was hit and is not one of the last two, at its own speed, turned by the round, some of them reeling for a moment first.
+   They also melt at different times, so a heap never vanishes in one go */
+const HFALL = { head: ['dieHead', 'dieB', 'dieF', 'dieR'], chest: ['dieB', 'dieR', 'dieF', 'die', 'dieL', 'dieHead'], gut: ['dieF', 'die', 'dieB'], armL: ['dieL', 'dieB', 'die'], armR: ['dieR', 'dieB', 'die'], legL: ['die', 'dieF', 'dieL'], legR: ['die', 'dieF', 'dieR'] }, LASTF = [];
+/* a phone carries fewer clips (horde.js): choose only from what is there */
+if (TOUCH) { const no = /^(stagF|gut|dieF|dieL)$/; for (const T of [HFALL, HREACT]) for (const k in T) { T[k] = T[k].filter(c => !no.test(c)); for (const c of T === HFALL ? ['die', 'dieB', 'dieR'] : ['hit', 'stagL', 'stagR']) if (T[k].length < 3 && !T[k].includes(c)) T[k].push(c) } }
+function hordeFall(e, blast) { const zn = blast ? 'chest' : e.zn || 'chest', L = HFALL[zn] || HFALL.chest, M = L.filter(k => !LASTF.includes(k)), P0 = M.length ? M : L, k = P0[Math.min(P0.length - 1, Math.random() * Math.random() * P0.length * 1.3 | 0)]; LASTF.push(k); if (LASTF.length > 2) LASTF.shift();
+  e.dk = k; e.dr = k === 'die' ? rnd(1.05, 1.5) : rnd(1.5, 2.25); e.d0 = rnd(0, 0.07); e.sw = rnd(-2.8, 2.8); e.again = true; e.kx *= rnd(0.5, 1.5); e.kz *= rnd(0.5, 1.5); e.dead = -rnd(0, 0.9);
+  if (!blast && zn !== 'head' && Math.random() < 0.45) { e.fd = rnd(0.1, 0.36); const R = HREACT[zn] || HREACT.chest; e.hk = R[Math.random() * R.length | 0]; e.hr = rnd(1.6, 2.1) } else e.fd = 0 }
 const DIE = { head: ['dieHead', 'dieB', 'dieF', 'dieHead'], chest: ['dieB', 'dieHead', 'dieF2'], gut: ['dieF', 'dieF2'], armL: ['dieL'], armR: ['dieR'], leg: ['dieF'] };
 /* 0.22.0 (Jacob: "when the torso blows out, the rest of the body has to go limp, not have a lingering animation"): the death clips open with a stagger. Limp skips it: straight to where the knees go */
 const SLUMP = { dieHead: 0.42, dieB: 0.46, dieF: 0.5, dieF2: 0.5, dieL: 0.3, dieR: 0.42 };
@@ -552,6 +567,13 @@ export function hurtPlayer(dmg, dx = 0, dz = 0) {
 
 // ---------- the AI ----------
 const SEP = 0.95;
+/* 0.35.0 where the fight's picture points (set by the camera). Anyone on foot who comes near outside it walks round to the front, so nobody stands where you can't shoot them */
+export const FRONT = { on: false, way: false, yaw: 0, half: 0.6 };
+/* measured from the lens, not from your feet: the camera pushes in during a fight, and whoever stood level with it was out of the picture. It follows the field that leads to the ground in front
+   of the lens, and so does seek() for as long as it is outside: with two goals (the front, then you) it walked to and fro beside you for up to 15 s */
+function outside(e, k) { const dx = e.x - cam.position.x, dz = e.z - cam.position.z; return Math.abs(angDiff(FRONT.yaw, Math.atan2(dx, dz))) > FRONT.half * k }
+function toFront(e) { if (!FRONT.way || Math.hypot(e.x - cam.position.x, e.z - cam.position.z) > 10 || !outside(e, e.fr ? 0.6 : 0.78)) { e.fr = false; return null }
+  const f = flowDir(e.x, e.z, true); if (!f.x && !f.z) { e.fr = false; return null }  /* f.d is no test: hard by a wall it stands on a shut cell, and the way off it still counts */ e.fr = true; return [f.x, f.z, Math.max(e.sp, 4.2)] }
 const FRU = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 2.2);
 /* 0.9.2 (Jacob, Dec 20, 2026: "those zombies look too low detail"): the instanced horde models are Major Invasion's, reduced for a
    top-down camera, and tear into spiky faces up close in first person. A horde zombie that comes within PROMO_R of the camera
@@ -613,8 +635,9 @@ export function stepEnemies(dt, sdt) {
     if (e.hop && stepHop(e, sdt)) continue;
     let mvx = 0, mvz = 0, sp = e.sp; const RB = STAIRS.has(LV.cur) ? onStair(e) : null;
     const brain = BRAIN[e.type]; const r = brain(e, sdt, dist, ux, uz); if (r) { mvx = r[0]; mvz = r[1]; sp = r[2] ?? sp }
+    if (FRONT.on && !RB && !e.crawl && !e.fly && !e.out && e.state === 'move' && e.type !== 'boss') { const f = toFront(e); if (f) { mvx = f[0]; mvz = f[1]; sp = f[2] } } else e.fr = false;
     /* 0.20.0 the further out it is, the faster it comes: a pack closes in from the dark, then slows to a shamble near you */
-    if (e.state === 'move' && !e.crawl && dist > 6) sp *= Math.min(e.D.horde ? 1.5 : e.type === 'runner' ? 1.3 : 2.2, 1 + (dist - 6) * 0.2);  /* 0.27.0 from 6 m out, was 9: they are on you sooner */ if (e.hidK && e.state === 'move' && !e.crawl) sp = Math.max(sp, 4.2);  /* still behind the corner: it hurries, so the way in never stands empty */
+    if (e.state === 'move' && !e.crawl && dist > 6) sp *= Math.min(e.D.horde ? 1.5 : e.type === 'runner' ? 1.3 : 2.2, 1 + (dist - 6) * 0.2);  /* 0.27.0 from 6 m out, was 9: they are on you sooner */ if (e.hidK && e.state === 'move' && !e.crawl) sp = Math.max(sp, e.hurry || 4.2);  /* still behind the corner: it hurries, so the way in never stands empty */
     if (RB) { mvx = RB[0]; mvz = RB[1]; if (!e.crawl) { sp = Math.max(sp, 3.6); if (c.mx && !(e.hold > 0) && e.state === 'move') play(c, 'run', { fade: 0.2 }) } }  /* 0.21.0 on the stairs there is one way to go: straight down, at a run */
     if (e.flinch > 0) sp *= 0.25; if ((e.hold = (e.hold || 0) - sdt) > 0) { mvx = mvz = 0 }  /* 0.16.0 a body that is reeling goes where the round sent it */
     // steer: blend toward the wanted velocity, plus separation
@@ -625,7 +648,7 @@ export function stepEnemies(dt, sdt) {
     e.x += (e.vx + sx * 6) * sdt; e.z += (e.vz + sz * 6) * sdt; if (!e.fly) collide(e, e.D.horde ? e.r : e.r + 0.08, e.type === 'boss' ? 1.2 : 0);
     /* 0.12.1 (Jacob, Review 1: "clipped and no good"): the crowd and the lunges pushed zombies into the camera, where the near plane
        slices their heads open. Nothing on foot comes closer than 1.2 m; every reach is 1.55 m or more, so swipes still land */
-    if (!e.fly) { const near = e.type === 'boss' ? 3.4 : 1.2, qx = e.x - P.x, qz = e.z - P.z, qd = Math.hypot(qx, qz); /* 0.20.1 the Marauder too: its charge used to run right through you */ if (qd < near && qd > 1e-3) { e.x = P.x + qx / qd * near; e.z = P.z + qz / qd * near; const vr = (e.vx * qx + e.vz * qz) / qd; if (vr < 0) { e.vx -= vr * qx / qd; e.vz -= vr * qz / qd } } }
+    if (!e.fly) { const near = e.type === 'boss' ? 3.4 : e.D.horde ? Math.max(1.5, P.line - 0.6) : 1.2, qx = e.x - P.x, qz = e.z - P.z, qd = Math.hypot(qx, qz); /* 0.20.1 the Marauder too: its charge used to run right through you */ if (qd < near && qd > 1e-3) { e.x = P.x + qx / qd * near; e.z = P.z + qz / qd * near; const vr = (e.vx * qx + e.vz * qz) / qd; if (vr < 0) { e.vx -= vr * qx / qd; e.vz -= vr * qz / qd } } }
     if (!e.D.horde && !e.crawl && !e.fly && !RB && e.state === 'move' && !(e.hold > 0) && e.type !== 'boss') tryOver(e);
     if (e.D.horde && !RB && e.state === 'move' && !(e.hold > 0)) tryHop(e);
     const fx = e.state === 'move' && Math.hypot(e.vx, e.vz) > 0.5 && dist > 6 ? Math.atan2(e.vx, e.vz) : Math.atan2(ux, uz);
@@ -664,13 +687,15 @@ function tryHop(e) { for (const b of W.boxes) { if (!b.climb || !b.on || b.ramp 
 const sm01 = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k) };
 function stepHop(e, dt) { const q = e.hop; q.t += dt / q.d; const u = Math.min(1, q.t), nx = q.x0 + (q.x1 - q.x0) * u, nz = q.z0 + (q.z1 - q.z0) * u; e.vx = (nx - e.x) / Math.max(dt, 1e-3); e.vz = (nz - e.z) / Math.max(dt, 1e-3); e.x = nx; e.z = nz; e.lost = e.stuck = 0; e.jolt = -1.7 * Math.sin(Math.PI * u);
   e.face += clamp(angDiff(e.face, Math.atan2(q.x1 - q.x0, q.z1 - q.z0)), -9 * dt, 9 * dt); e.c.root.position.set(e.x, FLOOR.y(e.x, e.z) + (q.h + 0.03) * sm01(u / 0.4) * (1 - sm01((u - 0.55) / 0.45)), e.z); e.c.root.rotation.y = e.face; if (u >= 1) { e.hop = null; e.jolt = 0 } return true }
-function tryOver(e) { for (const b of W.boxes) { if (!b.climb || !b.on || b.ramp || b.shut || b.h < 0.4) continue; const dx = e.x - b.cx, dz = e.z - b.cz, R = b.hx + b.hz + 0.7; if (Math.abs(dx) > R || Math.abs(dz) > R) continue;
+/* 0.35.0 one that has just crossed a thing does not cross it again for 2.5 s: the ground it wanted was level with the seat row, so it vaulted the same row back and forth, 15 s beside the picture */
+function tryOver(e) { if (FRONT.on && e.oc >= 2) return false;  /* 0.35.0 outside the picture for 2 s: no new climb, or the clock that brings it back (it waits for a climb to end) never gets its turn */
+  for (const b of W.boxes) { if (!b.climb || !b.on || b.ramp || b.shut || b.h < 0.4 || FRONT.on && b === e.ovB && CLOCK.t < e.ovT) continue; const dx = e.x - b.cx, dz = e.z - b.cz, R = b.hx + b.hz + 0.7; if (Math.abs(dx) > R || Math.abs(dz) > R) continue;
     const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c, vx = e.vx * b.c - e.vz * b.s, vz = e.vx * b.s + e.vz * b.c, ox = Math.abs(lx) - b.hx, oz = Math.abs(lz) - b.hz, ax = ox > oz; if ((ax ? ox : oz) > 0.45 || (ax ? oz : ox) > 0.12) continue;
     const sd = Math.sign(ax ? lx : lz) || 1, v = ax ? vx : vz; if (v * sd > -0.25) continue; const H = ax ? b.hx : b.hz, half = (ax ? b.hz : b.hx) - 0.4; let side = clamp(ax ? lz : lx, -Math.max(0, half), Math.max(0, half));
     /* one body to a place: the next one along shuffles sideways to a free stretch, or waits its turn */
     const L = EN.filter(o => o !== e && o.alive && o.cl && o.cl.box === b).map(o => o.cl.side); const free = q => Math.abs(q) <= Math.max(0, half) && L.every(o => Math.abs(o - q) > 0.85); if (!free(side)) { let f = null; for (let k = 1; k < 9 && f === null; k++) for (const g of [k * 0.3, -k * 0.3]) if (free(side + g)) { f = side + g; break } if (f === null || Math.abs(f - side) > 1) { e.hold = 0.25; e.vx = e.vz = 0; return true } side = f }
     const ux = ax ? -sd * b.c : -sd * b.s, uz = ax ? sd * b.s : -sd * b.c, px = ax ? 0 : side, pz = ax ? side : 0, s = -Math.abs(ax ? lx : lz), q = e.type === 'runner' ? 0.8 : 1;
-    onPath(e, PATH[b.thru ? 'thru' : 'vault'](b.h, H, s, q), b.cx + px * b.c + pz * b.s, b.cz - px * b.s + pz * b.c, ux, uz, b); e.cl.side = side; e.cl.dx = e.x - (e.cl.ax + ux * s); e.cl.dz = e.z - (e.cl.az + uz * s); snd('flesh', { vol: 0.3, x: e.x, z: e.z, gap: 0.15, rate: 0.6 }); return true } return false }
+    onPath(e, PATH[b.thru ? 'thru' : 'vault'](b.h, H, s, q), b.cx + px * b.c + pz * b.s, b.cz - px * b.s + pz * b.c, ux, uz, b); e.ovB = b; e.ovT = CLOCK.t + 2.5 + e.cl.end; e.cl.side = side; e.cl.dx = e.x - (e.cl.ax + ux * s); e.cl.dz = e.z - (e.cl.az + uz * s); snd('flesh', { vol: 0.3, x: e.x, z: e.z, gap: 0.15, rate: 0.6 }); return true } return false }
 const herm = (K, i, n, t) => { const a = K[i], b = K[i + 1], h = b.t - a.t, k = clamp((t - a.t) / h, 0, 1), m = j => { if (j === 0 || j === K.length - 1 || K[j].fall || K[j + 1] && K[j + 1].fall && n !== 's') return j === 0 ? 0 : (K[j][n] - K[j - 1][n]) / (K[j].t - K[j - 1].t) * (K[j].fall ? 0 : 1); const p = K[j - 1], q = K[j + 1]; return (q[n] - p[n]) / (q.t - p.t) }, k2 = k * k, k3 = k2 * k; return (2 * k3 - 3 * k2 + 1) * a[n] + (k3 - 2 * k2 + k) * h * m(i) + (3 * k2 - 2 * k3) * b[n] + (k3 - k2) * h * m(i + 1) };
 function stepOver(e, dt) { const q = e.cl, c = e.c, K = q.k; q.t += dt; e.lost = e.stuck = 0; e.hold = e.flinch = 0; let i = 0; while (i < K.length - 2 && q.t >= K[i + 1].t) i++;
   while (q.i < i) { const k = K[++q.i]; if (k.fall) { dust(e.x, e.z); snd('flesh', { vol: 0.25, x: e.x, z: e.z, rate: 0.7, gap: 0.1 }) } if (!k.c || !c.mx) continue; if (k.keep && c.cur === c.acts[k.c]) c.cur.setEffectiveTimeScale(k.ts); else play(c, k.c, { once: k.c === 'land' || k.c === 'climb', fade: k.f || 0, ts: k.ts }) }
@@ -692,12 +717,14 @@ function onStair(e) { if (e.type === 'boss') return null; let L = null; for (con
   if (!L.ramp[0] && !L.ramp[1]) { const f = L; L = null; for (const b of W.boxes) if (b.ramp && (b.ramp[0] || b.ramp[1]) && Math.hypot(b.cx - f.cx, b.cz - f.cz) < (f.far || 6)) L = b; if (!L) return null }
   _rb[0] = -L.ramp[0]; _rb[1] = -L.ramp[1]; if (L.ramp[0]) e.z = clamp(e.z, L.cz - L.hz + 0.55, L.cz + L.hz - 0.55); else e.x = clamp(e.x, L.cx - L.hx + 0.55, L.cx + L.hx - 0.55); return _rb }
 // walk the flow field, or go straight when the path is clear and close
-function seek(e, dist, ux, uz) { if (dist < 7 && clearWalk(e.x, e.z, P.x, P.z)) return [ux, uz]; const f = flowDir(e.x, e.z); if (f.x || f.z) return [f.x, f.z]; return [ux, uz] }
+function seek(e, dist, ux, uz) { if (FRONT.on && FRONT.way && e.type !== 'boss' && dist < 10 && !(seenNow(e) && clearWalk(e.x, e.z, P.x, P.z))) { const f = flowDir(e.x, e.z, true); if (f.d > 1.5 && (f.x || f.z)) return [f.x, f.z] }  /* 0.35.0 not in the picture, or something between: to the front, never to your side */
+  if (dist < 7 && clearWalk(e.x, e.z, P.x, P.z)) return [ux, uz]; const f = flowDir(e.x, e.z); if (f.x || f.z) return [f.x, f.z]; return [ux, uz] }
 export const CWIND = 1.2;  /* how long the Marauder winds up a charge */
 const BRAIN = {
   walker(e, dt, dist, ux, uz) { return stand(e, dt, dist, ux, uz, false) },
   runner(e, dt, dist, ux, uz) { return stand(e, dt, dist, ux, uz, true) },
-  horde(e, dt, dist, ux, uz) { return melee(e, dt, dist, ux, uz, true) },
+  /* 0.37.0 each keeps a line of its own on the way in: they came in single file, one hiding the next */
+  horde(e, dt, dist, ux, uz) { const r = melee(e, dt, dist, ux, uz, true); if (!r || e.state !== 'move' || dist < 4.5 || e.stuck) return r; e.lane ??= rnd(-0.55, 0.55); const k = e.lane * Math.min(1, (dist - 4.5) / 4), x = r[0] - r[1] * k, z = r[1] + r[0] * k, l = Math.hypot(x, z) / (Math.hypot(r[0], r[1]) || 1) || 1; return [x / l, z / l, r[2]] },
   stalker(e, dt, dist, ux, uz) {
     if (e.state === 'move') { const [mx, mz] = seek(e, dist, ux, uz), w = Math.sin(e.t * 3 + e.wob) * 0.6; if (e.c.mx) play(e.c, 'run', { ts: 1.6 });
       if (dist < e.D.reach && dist > 3 && e.cool <= 0 && los(e.x, e.z, P.x, P.z)) { e.state = 'wind'; e.t = 0; e.tx = P.x + P.vx * 0.4; e.tz = P.z + P.vz * 0.4; snd('radio', { vol: 0.3, x: e.x, z: e.z }) }
@@ -768,10 +795,10 @@ function screamer(e, dt, dist, ux, uz) { const c = e.c; if (e.state === 'lunge')
 function stand(e, dt, dist, ux, uz, fast) {
   if (e.scr && !e.crawl) return screamer(e, dt, dist, ux, uz);
   if (e.crawl) return crawler(e, dt, dist, ux, uz);
-  const c = e.c, M = e.mk || (e.mk = e.D.mark + (Math.random() * 2 - 1) * 0.35);
+  const c = e.c, M = Math.max(e.mk || (e.mk = e.D.mark + (Math.random() * 2 - 1) * 0.35), (P.line || 0) + 0.3);
   if (e.state === 'move') { const vis = seenNow(e); if (vis) e.vis = (e.vis || 0) + dt; const see = vis && los(e.x, e.z, P.x, P.z);
     if (see && dist < M + 0.45 && e.cool <= 0 && e.vis > DIFF.grace && winding() < DIFF.wind) { e.state = 'wind'; e.t = 0; e.sw = false; snd(fast ? 'rshriek' : 'zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 1.1, gap: 0.25, max: 2 }) }
-    const back = see && dist < M - 0.9, hold = see && dist < M;
+    if (!vis && dist < P.line) return [-ux, -uz, 2.2]; const back = see && dist < Math.max(M - 0.9, P.line - 0.1), hold = see && dist < M;
     if (c.mx && e.flinch <= 0) play(c, !hold && (fast || dist > 9 && e.key === 'cop') ? 'run' : 'walk', { ts: fast && !hold ? 1.2 : 1 });
     if (back) return [-ux, -uz, 1.7]; if (see && dist < M + 3) { const a = slotOf(e), gx = P.x + Math.sin(a) * (M - 0.1), gz = P.z + Math.cos(a) * (M - 0.1), tx = gx - e.x, tz = gz - e.z, l = Math.hypot(tx, tz); if (l < 0.12) return [0, 0, 0];
       /* 0.20.0 it goes straight to its place only when the ground between is clear; otherwise round by the open street */
@@ -781,19 +808,21 @@ function stand(e, dt, dist, ux, uz, fast) {
   if ((e.state === 'wind' || e.state === 'lunge') && lostIt(e)) return [0, 0, 0];
   if (e.state === 'wind') { const T = tellOf(e); if (!e.sw && e.t > T - 0.35) { e.sw = true; if (c.acts.attack) play(c, 'attack', { once: true, ts: 1.4, fade: 0.08 }) }
     if (e.t >= T) { e.state = 'lunge'; e.t = 0; e.ls = Math.max(2, (dist - 1.7) / 0.3) } return [ux * 0.1, uz * 0.1] }
-  if (e.state === 'lunge') { if (dist < 2.2) { hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }); e.state = 'move'; e.t = 0; e.cool = e.D.cool + rnd(0, 0.8) } else if (e.t > 0.7) { e.state = 'move'; e.cool = e.D.cool } return [ux, uz, e.ls * 1.25] }
+  if (e.state === 'lunge') { if (dist < Math.max(2.2, P.line - 0.2)) { hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }); e.state = 'move'; e.t = 0; e.cool = e.D.cool + rnd(0, 0.8) } else if (e.t > 0.7) { e.state = 'move'; e.cool = e.D.cool } return [ux, uz, e.ls * 1.25] }
 }
 function melee(e, dt, dist, ux, uz, fast) {
   if (e.crawl) return crawler(e, dt, dist, ux, uz);  /* 0.24.0 one of the horde with a leg gone got up again and walked on it */
   const c = e.c;
   if (e.state === 'move') { if (c.mx && e.flinch <= 0) play(c, fast || dist > 9 && e.key === 'cop' ? 'run' : 'walk', { ts: fast ? 1.2 : 1 });
     /* 0.14.0 nobody swipes from outside the screen, or before you have had time to see them */ const vis = seenNow(e); if (vis) e.vis = (e.vis || 0) + dt;
-    if (dist < e.D.reach && e.cool <= 0 && vis && e.vis > DIFF.grace && winding() < DIFF.wind) { e.state = 'wind'; e.t = 0;  /* Dead Aim 0.2.0: arcade fairness, at most two swipes wind up at once, each telegraphed 0.7 to 0.9 s */ if (c.acts.attack) play(c, 'attack', { once: true, ts: 1.6, fade: 0.08 }); if (Math.random() < 0.5) snd(e.type === 'runner' ? 'rshriek' : 'zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 1.1, gap: 0.25, max: 2 }) }
+    /* 0.37.0 the crowd has a line too, two to three metres out: it used to press up to 1.2 m, and the picture was all chests and the tops of heads. One steps out of it to swing, then back */ const M = e.D.horde ? Math.max(e.mk || (e.mk = rnd(2, 2.9)), (P.line || 0) + e.mk - 2) : 0, R0 = M ? M + 0.4 : e.D.reach;
+    if (dist < R0 && e.cool <= 0 && vis && e.vis > DIFF.grace && winding() < DIFF.wind) { e.state = 'wind'; e.t = 0;  /* Dead Aim 0.2.0: arcade fairness, at most two swipes wind up at once, each telegraphed 0.7 to 0.9 s */ if (c.acts.attack) play(c, 'attack', { once: true, ts: 1.6, fade: 0.08 }); if (Math.random() < 0.5) snd(e.type === 'runner' ? 'rshriek' : 'zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 1.1, gap: 0.25, max: 2 }) }
     if ((e.back = (e.back || 0) - dt) > 0) return [-ux, -uz, 2.6];  /* one pressed against you gives ground (it used to jump 7 m away) */
+    if (M && !vis && dist < P.line) return [-ux, -uz, 2.2]; if (M && vis && dist < M) { if (dist < M - 0.45) return [-ux, -uz, 1.8]; const s = Math.sin(e.wob + e.t * 0.8) > 0 ? 1 : -1; return [-uz * s, ux * s, 0.5] }
     return seek(e, dist, ux, uz) }
   if (e.state === 'wind' && lostIt(e)) return [0, 0, 0];
   if (e.state === 'wind') {
-    if (e.t >= tellOf(e)) { e.state = 'move'; e.cool = e.D.cool; if (dist < e.D.reach + 0.3) { hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }) } e.vx += ux * (fast ? 7 : 3); e.vz += uz * (fast ? 7 : 3) } return [ux * 0.2, uz * 0.2] }
+    if (e.t >= tellOf(e)) { e.state = 'move'; e.cool = e.D.cool; if (e.D.horde) e.back = 0.7; if (dist < (e.D.horde ? Math.max(2.3, P.line + 0.4) : e.D.reach + 0.3)) { hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }) } if (!e.D.horde) { e.vx += ux * (fast ? 7 : 3); e.vz += uz * (fast ? 7 : 3) } } if (e.D.horde) return dist > Math.max(1.65, P.line - 0.3) ? [ux, uz, 2.6] : [0, 0, 0]; return [ux * 0.2, uz * 0.2] }
 }
 
 // ---------- pickups ----------

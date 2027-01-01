@@ -7,7 +7,8 @@
 import { TOUCH, cam } from './core.js';
 import { EN, P } from './actors.js';
 
-const MIN = TOUCH ? 40 : 80, MAX = TOUCH ? 120 : 260, START = TOUCH ? 60 : 140;
+/* 0.37.0 fewer at once, each one tougher: 140 stood so thick that a round took four and nobody could be told apart. Waves are 36 to 100 (were 60 to 240) and last about as long */
+const MIN = TOUCH ? 20 : 28, MAX = TOUCH ? 40 : 64, START = TOUCH ? 28 : 44;
 export const HN = { cap: START, wave: 0, waves: 0, ft: [], last: 0, acc: 0 };
 export const hnCap = () => HN.cap;
 export function hnReset() { HN.cap = START; HN.wave = 0; HN.ft.length = 0; HN.last = 0; HN.acc = 0 }

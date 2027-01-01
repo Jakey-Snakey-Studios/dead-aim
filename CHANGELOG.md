@@ -1,6 +1,6 @@
 # Nobody Leaves Hollis Street Changelog
 
-## 0.37.0 One At A Time (test page, 1 Jan 2027)
+## 0.37.0 One At A Time (live 1 Jan 2027, Jacob: "go live on all once done", then "push all live for testing")
 Jacob: "The camera work and respawns in hollis street are broken and need a rework. go through the whole game and remap it all. I also don't like the feel of the horde mode, it feels like all of the zombies fall down at once and die instantly, not satisfying." Holds the unpublished 0.35.0 "Eyes Front" camera and entrance work (`docs/0.35.0-handover.md`).
 - **The camera holds one picture per fight** in all seven levels (`cam` and `back` on every beat in `levels.js`). It leans a little toward whoever you shoot and no longer turns after bodies beside you.
 - **Zombies come to the front.** One out of the picture walks round to where you are looking, never to your side. After 3 seconds out of sight near you it is brought back in by a way in. One parked right on the edge of the picture counted as gone to you and in sight to that rule; it now walks in.
@@ -12,6 +12,7 @@ Jacob: "The camera work and respawns in hollis street are broken and need a rewo
 - **They keep a line you can shoot into,** two to four metres out, and step out of it to swing. They used to press against the lens, and in Horde Night a runner could stand below the picture and hold the wave for 30 seconds.
 - **Less waiting:** when nobody is in the picture, those still out of sight run (up to 13 seconds of empty picture before).
 - **Menus:** the bottom row of the title screen no longer falls off a wide, low window (1280x600), and in Light Gun Mode only the button the shot would press lights up.
+- **Not checked before going live:** the last magnum and grenade numbers, the final replay of all levels on exactly this build, most stops have been measured but not watched as film, the speed on the RTX, the sound, the real light gun, and the low-window title menu. The live version before this one is 7dc3f03 (0.36.1).
 - **Tests:** `menu.mjs` (title buttons at 12 window sizes), `tour.mjs` (camera and entrance faults in every fight), `feel.mjs` (how a crowd dies), `strip.mjs` (a fight as a strip of pictures), `hand.mjs` (a steadier test player).
 
 ## 0.36.1 Gun Kick (live 1 Jan 2027, Jacob: Claude Desk card 0101-0a2b)
