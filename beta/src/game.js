@@ -10,7 +10,7 @@ import { stepStill } from './batch.js';
 import { shootFence, blastFence, resetFences, stepFences, rattleAt, burstAt } from './fence.js';
 import { stepAlive, resetAlive, looseAt, shootLoose, blastLoose } from './alive.js';
 import { warmGore, initGore, stepGore, clearGore } from './gore.js';
-import { FRONT, STAIRS, bossRig, comeIn, strike, react, loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, setCast, unwarm, rewarm, warmPicks, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS, PKG, fit, DIFF, tellOf, hitBones, hitZone, hitReact, joltBody, stairFeet, CWIND } from './actors.js';
+import { reel, FRONT, STAIRS, bossRig, comeIn, strike, react, loadCast, makePlayer, resetPlayer, P, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, setCast, unwarm, rewarm, warmPicks, stepPickups, clearPickups, PICK, PK, dropGun, holdDrops, rise, setHeadQuery, rifleGroup, prefitGroup, GUNS, PKG, fit, DIFF, tellOf, hitBones, hitZone, hitReact, joltBody, stairFeet, CWIND } from './actors.js';
 import { unifyWorld, HITLIGHT, BACK, play as playClip, PEOPLE } from './cast.js';
 import { loadHorde, drawHorde, bakeNear, HSTAT } from './horde.js';
 import { loadProbe, finishLook, bulletHole, LOOK } from './look.js';
@@ -19,6 +19,7 @@ import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
 export const VERSION = '0.37.0';
 export const CHANGES = [
+  ['0.37.0 One At A Time', 'The horde takes your hits: they reel, spin, fold and keep coming, and each one goes down in its own way', 'Every gun works for its kills: two or three rounds to the body, or one to the head', 'A grenade throws the near ones, knocks back the next and rocks the rest, and no longer empties the street', 'Waves come on as a stream you can pick targets in', 'When you fall, the view goes down with you. Continue, and the dead around you are shoved back so you can get up and fight'],
   ['0.36.0 Light Gun Standard', 'One Light Gun Mode for all our shooters: a crosshair from the title on, no mouse pointer, no gun in hand, full screen and a thin border. Turn it on in Settings', 'Calibration: shoot five marks once, and every shooter on the site uses it', 'Near misses are kinder, and every hit shows the same impact star as our other shooters', 'The magnum keeps up with ten pulls a second, in step with an X-Gunner in single or rapid fire. An X-Gunner can kick with every shot'],
   ['0.35.0 Eyes Front', 'The camera holds its shot in every fight, and the dead come at you from the front', 'The flood and hospital bosses call their help up in front of you', 'The lift opens on zombies already standing there, and nobody gets in through shut doors', 'The auto shotgun and the .50 cal sit low, like the pistol', 'The shadows of doors and walls no longer show as lines across your gun'],
   ['0.34.0 The Break-In', 'Mercy General: a horde hammers on the reception windows, the glass cracks, and they come through it pane by pane', 'Zombies walk in from behind doors, corners and curtains; nobody fades in where you can see them', 'Each boss of the new stages is there before you, or walks in', 'The new stages are dressed: a waiting room left in a hurry, pipework, abandoned cars, an aid post on the roof'],
@@ -121,9 +122,9 @@ const GUN = {
   /* 0.15.0 (Jacob: "This game needs to play like the others"): Steel Badge and Dead Man's Hand's gun, one shot per trigger pull. The slot keeps its old key, 'rifle' */
   rifle: { name: '.44 Magnum', mag: 8, cd: JSSGun.gap(1), dmg: 50, bd: 44, spread: 0, reload: 0.6, kick: 1.45, shake: 0, semi: true },
   /* 0.25.0 (Jacob: "a more high caliber auto-shotgun"): the Saiga-12. Fewer, heavier shells; each pellet goes through one body into the next */
-  shotgun: { name: 'Auto Shotgun', ammo: 20, cd: 0.3, dmg: 40, bd: 10, pellets: 9, pierce: 1, spread: 0.055, kick: 2.3, shake: 0.09 },
+  shotgun: { name: 'Auto Shotgun', ammo: 20, cd: 0.3, dmg: 40, hd: 26, bd: 10, pellets: 9, pierce: 1, spread: 0.055, kick: 2.3, shake: 0.09 },
   /* 0.23.0 the minigun is gone (Jacob: "it's too powerful"). bd: what one round or pellet does to the boss, so a heavy gun helps against him without ending it */
-  hmg: { name: '.50 Cal', ammo: 100, cd: JSSGun.RAPID, dmg: 110, bd: 24, pierce: 3, spread: 0.006, kick: 1.0, shake: 0.03 }
+  hmg: { name: '.50 Cal', ammo: 100, cd: JSSGun.RAPID, dmg: 110, hd: 58, bd: 24, pierce: 3, spread: 0.006, kick: 1.0, shake: 0.03 }
 };
 const GS = { buf: 0, w: 'rifle', mag: 8, ammo: 0, cd: 0, rel: 0 };
 function setGun(w) { GS.w = w; P.wpn = w; GS.cd = 0.2; GS.rel = 0; if (w === 'rifle') GS.mag = GUN.rifle.mag; else GS.ammo = GUN[w].ammo; for (const [k, v] of Object.entries(VMG)) v.g.visible = k === w; VM2.w = VM2.on && w === 'rifle'; vmSwap = 0.35; fitArms(); hudAmmo() }
@@ -367,7 +368,7 @@ function stepView(dt, rdt) {
       if (d < nd) { nd = d; near = y } }
     /* 0.35.0 (Jacob: "the camera goes nuts at the boss... spawns happen at the front of the player, or if at the sides, in a controlled event that will keep the focus steady"): in the story the view
        stays on its shot. Nobody on foot can turn it; the dead come round to the front instead (FRONT, actors.js). Only a boss moves it, and only by as much as he strays from the middle of the picture */
-    if (!LVL.mode) { let t = 0; for (const e of EN) if (e.alive && !e.lie && e.type === 'boss') { const q = wrapA(yawTo(e.x, e.z) - base), m = half * 0.5; t = clamp(Math.sign(q) * Math.max(0, Math.abs(q) - m), -1, 1) }
+    if (!LVL.mode || b.horde) { let t = 0; for (const e of EN) if (e.alive && !e.lie && e.type === 'boss') { const q = wrapA(yawTo(e.x, e.z) - base), m = half * 0.5; t = clamp(Math.sign(q) * Math.max(0, Math.abs(q) - m), -1, 1) }
       VIEW.none = VIEW.side = VIEW.calm = 0; VIEW.off += (t - VIEW.off) * (1 - Math.exp(-rdt * 1.8)); if (Math.abs(VIEW.off) < 1e-4) VIEW.off = 0; FRONT.on = true; FRONT.yaw = base + VIEW.off; FRONT.half = half } else {
     /* nobody on screen but somebody close: turn to face the nearest one */
     VIEW.none = n || near === null || b.horde ? 0 : (VIEW.none || 0) + rdt; if (VIEW.none > 0.3) { VIEW.off = wrapA(near - base); VIEW.none = 0 }
@@ -375,7 +376,7 @@ function stepView(dt, rdt) {
     VIEW.side = side !== null && (boss || face > 3) && !b.horde ? (VIEW.side || 0) + rdt : 0; if (VIEW.side > (boss ? 0.35 : 0.8)) { VIEW.off = wrapA(side - base); VIEW.side = 0 }
     VIEW.calm = !n && near === null && VIEW.off ? (VIEW.calm || 0) + rdt : 0; if (VIEW.calm > 0.6) { VIEW.off = 0; VIEW.calm = 0 } }
     /* 0.14.0 the view leans a little toward whoever is still standing, too slowly to pull an aim off */
-    VIEW.lean += ((n ? clamp(sum / n, -0.5, 0.5) * (LVL.mode ? 0.22 : 0.07) : 0) - VIEW.lean) * (1 - Math.exp(-rdt * 1.1)); want = base + VIEW.off + VIEW.lean; pitch += clamp(up, 0, 0.3); if (VIEW.off && LVL.mode) soft = 0.24 }
+    VIEW.lean += ((n ? clamp(sum / n, -0.5, 0.5) * 0.07 : 0) - VIEW.lean) * (1 - Math.exp(-rdt * 1.1)); want = base + VIEW.off + VIEW.lean; pitch += clamp(up, 0, 0.3); if (VIEW.off && LVL.mode) soft = 0.24 }
   else { VIEW.beat = null; VIEW.off = 0; VIEW.lean *= Math.exp(-rdt * 3);
     /* walking: look at the line 4 m ahead, so the head goes into a corner before the feet; over the last 5 m turn to where the fight will be */
     routeAt(G.s + 4, _r); want = Math.hypot(_r.x - VIEW.x, _r.z - VIEW.z) > 0.6 ? yawTo(_r.x, _r.z) : Math.atan2(VIEW.tx, VIEW.tz);
@@ -398,14 +399,16 @@ function stepView(dt, rdt) {
   VIEW.kick *= Math.exp(-rdt * 14);
   const hx = Math.sin(CLOCK.t * 0.73) * 0.022, hy = Math.sin(CLOCK.t * 1.13 + 1) * 0.012;  /* held by a person, not bolted down */
   /* 0.31.0 the arrival: each level opens from higher up and comes down to your eyes as you start to walk */
+  /* 0.37.0 you go down and get up again: the view used to drop a metre and roll in one frame, and jump back in one frame */
+  VIEW.dk = clamp((VIEW.dk || 0) + (P.dead ? rdt / 0.55 : -rdt / 0.8), 0, 1); const DK = P.dead ? 1 - (1 - VIEW.dk) ** 2 : VIEW.dk * VIEW.dk * (3 - 2 * VIEW.dk);
   let up0 = 0; if (VIEW.arr > 0) { VIEW.arr = Math.max(0, VIEW.arr - rdt / 3.4); const k = VIEW.arr, s = k * k * (3 - 2 * k); up0 = s * (LVL.arrive || 0); if (!VIEW.arr) letterbox(false) }
-  cam.position.set(VIEW.x + bx + sx + hx + Math.sin(VIEW.yw) * VIEW.dl, VIEW.h + up0 + by + sy + hy + (P.dead ? -0.9 : 0), VIEW.z + Math.cos(VIEW.yw) * VIEW.dl);
-  cam.lookAt(VIEW.lx, VIEW.ly + VIEW.kick * 0.5 + (P.dead ? -1.2 : 0), VIEW.lz);
+  cam.position.set(VIEW.x + bx + sx + hx + Math.sin(VIEW.yw) * VIEW.dl, VIEW.h + up0 + by + sy + hy + - 0.9 * DK, VIEW.z + Math.cos(VIEW.yw) * VIEW.dl);
+  cam.lookAt(VIEW.lx, VIEW.ly + VIEW.kick * 0.5 - 1.2 * DK, VIEW.lz);
   if (VIEW.fly) { const F = VIEW.fly; cam.position.set(F.x + hx, F.y + hy, F.z); cam.lookAt(F.x + Math.sin(VIEW.yw) * 12, F.y + Math.tan(VIEW.pt) * 12, F.z + Math.cos(VIEW.yw) * 12) }
   { const yaw = VIEW.yw; let dy = yaw - (VIEW.yaw ?? yaw); dy = Math.atan2(Math.sin(dy), Math.cos(dy)) / Math.max(rdt, 1e-3); VIEW.yaw = yaw; VIEW.bank = (VIEW.bank || 0) + (clamp(dy * 0.05, -0.035, 0.035) - (VIEW.bank || 0)) * (1 - Math.exp(-rdt * 5)) }  /* 0.14.0 banks into a turn */
   /* 0.15.0 the view follows the crosshair a little, up to 2.9 degrees each way (Steel Badge) */
   { const nx = G.state === 'play' ? clamp(AIM.x / innerWidth * 2 - 1, -1, 1) : 0, ny = G.state === 'play' ? clamp(AIM.y / innerHeight * 2 - 1, -1, 1) : 0, q = 1 - Math.exp(-rdt * 5); VIEW.swx = (VIEW.swx || 0) + (nx - (VIEW.swx || 0)) * q; VIEW.swy = (VIEW.swy || 0) + (ny - (VIEW.swy || 0)) * q; cam.rotateY(-VIEW.swx * 0.05); cam.rotateX(-VIEW.swy * 0.022) }
-  cam.rotateZ(s * 0.03 * Math.sin(t * 2.3) + (P.dead ? 0.25 : 0) + VIEW.bank);
+  cam.rotateZ(s * 0.03 * Math.sin(t * 2.3) + 0.25 * DK + VIEW.bank);
   // shot cam: slow motion and a punch-in
   if (CAM.shot > 0) { CAM.shot -= rdt; if (CAM.shot <= 0) document.documentElement.classList.remove('shot') }
   const f = VIEW.fov * VIEW.ck * (CAM.shot > 0 ? 0.86 : 1); if (Math.abs(cam.fov - f) > 0.05) { cam.fov += (f - cam.fov) * (1 - Math.exp(-rdt * 10)); cam.updateProjectionMatrix() }
@@ -508,7 +511,7 @@ function scan(o, d, g, tracerOn) {
   for (const p of PICK) { const tp = (p.x - o.x) * d.x + (0.55 - o.y) * d.y + (p.z - o.z) * d.z; if (tp < 0.5 || tp > stopT + 0.5 || p.t > p.life || (p.kind === 'gun' && GS.w !== 'rifle')) continue;  /* 0.2.1: a heavy gun in hand is never swapped by a stray round */
     const q = Math.hypot(o.x + d.x * tp - p.x, o.y + d.y * tp - 0.55, o.z + d.z * tp - p.z); if (q < (p.kind === 'gun' ? 1.05 : 0.8)) { JSSGun.impact(AIM.x, AIM.y); collect(p); return true } }
   { const pts = LVL.shot && LVL.shot(o, d, stopT); if (pts) { JSSGun.impact(AIM.x, AIM.y); addScore(pts); return true } }
-  let left = (g.pierce || 0) + 1, hitAny = false, endT = stopT;
+  let left = (g.pierce || 0) + 1, hitAny = false, endT = stopT, crowd = 0;
   for (const h of hits) { if (h.t > stopT || left <= 0) break; left--; hitAny = true; endT = h.t;
     const e = h.e, dx = d.x / (hl || 1), dz = d.z / (hl || 1), boss = e.type === 'boss';
     const hx = o.x + d.x * h.t, hy = o.y + d.y * h.t, hz2 = o.z + d.z * h.t, wk = boss && onWeak(e, o, d);
@@ -518,7 +521,8 @@ function scan(o, d, g, tracerOn) {
     if (wk) weakHit(e);
     if (e.riot && LVL.armour && LVL.armour(e, h.head ? 'head' : hitZone(e, hx, h.y, hz2, dx, dz), hx, h.y, hz2, dx, dz)) continue;  /* 0.31.0 the riot officer: helmet and vest */
     const zz = h.head && !boss ? 'head' : hitZone(e, hx, h.y, hz2, dx, dz), sk = boss && !wk ? 1 : strike(e, zz === 'head' && !h.head ? 'chest' : zz, hx, h.y, hz2, dx, dz, GS.w);  /* 0.16.0 */
-    G.lastHS = h.head && !boss; damage(e, (boss && g.bd || g.dmg) * sk * (boss ? (wk ? 1.9 : 0.75) : h.head ? 3 : 1), dx, dz, GS.w === 'shotgun' ? 1.6 : 1); G.lastHS = false; if (!boss) react(e, dx, dz, GS.w);
+    /* 0.37.0 hd: what a round does to one of the crowd. It used to go through four of them and kill every one; now the second takes half and it stops there */ const hk = e.D.horde ? ++crowd > 1 ? 0.5 : 1 : 1; if (crowd > 1) left = 0;
+    G.lastHS = h.head && !boss; damage(e, (boss && g.bd || e.D.horde && g.hd || g.dmg) * hk * sk * (boss ? (wk ? 1.9 : 0.75) : h.head ? 3 : 1), dx, dz, GS.w === 'shotgun' ? 1.6 : 1); G.lastHS = false; if (!boss) react(e, dx, dz, GS.w);
     if (e.alive && e.state === 'wind' && !boss) { e.state = 'move'; e.cool = 0.9 * DIFF.stag; e.flinch = Math.max(e.flinch, 0.25) }  // a hit staggers the swipe (Virtua Cop / House of the Dead rule)
     if (h.head && !boss) sparks(o.x + d.x * h.t, h.y, o.z + d.z * h.t, 3, [0.5, 0.05, 0.03], 4) }
   /* 0.14.0 a round that found nobody standing jolts a body that is still falling (never blocks a shot at a live one) */
@@ -595,7 +599,9 @@ function clearScreen(x, z) {
   explosion(x, z, 1.15); blast(x, z, 5, 260); shake(0.6); hitStop(0.08); flashScreen(); G.spT = 1.2;  /* a beat of quiet after the bomb */
   const hit = EN.filter(e => e.alive && Math.hypot(e.x - VIEW.x, e.z - VIEW.z) < 40 && inView(e.x, e.z, 1.04)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
   let booms = 0;
-  hit.forEach((e, i) => later(Math.min(0.5, Math.hypot(e.x - x, e.z - z) * 0.022) + i * 0.004, () => { if (!e.alive) return;
+  /* 0.37.0 in the crowd it is a blast, not a switch: the near ones are thrown one after another as it reaches them, the next ring is hurt and knocked back, the rest are rocked on their feet. Everyone on the screen used to drop in half a second */
+  for (const e of hit) if (e.D.horde) { const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz) || 1; later(d * 0.045 + rnd(0, 0.16), () => { if (!e.alive) return; if (d < 6) damage(e, 9999, dx / d, dz / d, 2.2, true); else if (d < 12) damage(e, rnd(30, 62), dx / d, dz / d, 1.8, true); else reel(e, dx / d, dz / d, false) }) }
+  hit.forEach((e, i) => e.D.horde || later(Math.min(0.5, Math.hypot(e.x - x, e.z - z) * 0.022) + i * 0.004, () => { if (!e.alive) return;
     const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz) || 1;
     if (e.type === 'boss') { damage(e, e.max * 0.05, dx / d, dz / d, 1, true); return }
     if (booms < 4 && d > 4 && Math.random() < 0.35) { booms++; explosion(e.x, e.z, 0.55, { loud: false }) }
@@ -606,7 +612,7 @@ function flashScreen() { screenFlash('255,210,150', 0.4, 250) }
 // one blast for everything: zombies, you (barely), cars and barrels (chain reactions)
 function blast(x, z, r, dmg, skip = null, carChain = false, enemyFire = false) {
   let killed = 0;
-  if (!enemyFire) for (const e of EN) { if (!e.alive) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < r + e.r) { const k = 1 - d / (r + e.r); damage(e, dmg * (0.35 + 0.65 * k) * (e.type === 'boss' ? 0.7 : 1), (e.x - x) / (d || 1), (e.z - z) / (d || 1), 3, true); if (!e.alive) killed++ } }
+  if (!enemyFire) for (const e of EN) { if (!e.alive) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < r + e.r) { const k = 1 - d / (r + e.r); if (e.D.horde) { const q = dmg * (0.25 + 0.75 * k), ux = (e.x - x) / (d || 1), uz = (e.z - z) / (d || 1); killed += q >= e.hp; later(d * 0.045 + rnd(0, 0.14), () => damage(e, q, ux, uz, 3, true)); continue } damage(e, dmg * (0.35 + 0.65 * k) * (e.type === 'boss' ? 0.7 : 1), (e.x - x) / (d || 1), (e.z - z) / (d || 1), 3, true); if (!e.alive) killed++ } }
   const pd = Math.hypot(P.x - x, P.z - z); if (enemyFire && pd < r * 0.55) hurtPlayer((enemyFire ? dmg : dmg * 0.08) * (1 - pd / r), (P.x - x) / (pd || 1), (P.z - z) / (pd || 1));
   blastProps(x, z, r, dmg, { blast }, skip); blastLoose(x, z, r); blastFence(x, z, r);
   if (killed >= 3 && CLOCK.t > (G.scT || 0)) { shotCam(x, z, 0.5); G.scT = CLOCK.t + 4 }
@@ -837,7 +843,7 @@ function stepDirector(dt) {
     if (G.beatT <= 0 && G.q.length && !VIEW.rev && !(LVL.shut && LVL.shut())) { G.beatA += dt; /* 0.20.0 it builds: two or three to begin with, one more about every two seconds, up to eight on a PC and six on a phone. Only two ever swing at once */
       const cap = b.horde ? (b.cap ? b.cap() : 150) : Math.min((TOUCH ? 6 : 8) + DIFF.more, 2.6 + DIFF.more + G.beatA * (0.5 + 0.15 * DIFF.more));
       if (AWAKE() < cap && (G.spT -= dt) <= 0) { const t = G.q.shift(), p = entrance(b, G.spFail > 1.5, t); if (p) { enter(t, p); G.spFail = 0; if (p[2] === 'from' && inView(p[0], p[1]) && !hidden(p[0], p[1])) G.pops = (G.pops || 0) + 1 } else { G.q.unshift(t); G.spFail += 0.25; if (G.spFail > 5) { G.q.shift(); G.spFail = 2 } }
-        G.spT = t === 'horde' ? 0.05 : !p ? 0.12 : AWAKE() < 2 ? 0.25 : ++G.runN % 4 === 0 ? rnd(1.1, 1.9) : rnd(0.35, 0.75) } }
+        G.spT = t === 'horde' ? AWAKE() < 9 ? 0.07 : rnd(0.1, 0.36) /* 0.37.0 they come on in a stream, not all in one wall */ : !p ? 0.12 : AWAKE() < 2 ? 0.25 : ++G.runN % 4 === 0 ? rnd(1.1, 1.9) : rnd(0.35, 0.75) } }
     /* 0.4.2 (Jacob: "it's frozen at the first round, no enemies or progression"): a stop clears only when no zombie is left near, so one stuck
        behind a car, a wall or the camera kept it waiting forever. One out of sight for 7 s walks back in from a fresh entry point; after two tries it is dropped */
     if ((G.wdT = (G.wdT || 0) - dt) <= 0) { G.wdT = 0.5;
@@ -919,7 +925,13 @@ const paint = () => new Promise(r => { let d = false; const f = () => { if (!d) 
 let fdK = 0; const fadeBar = k => { fdK = k ? Math.max(fdK, k) : 0; $('fadeB').style.transform = `scaleX(${fdK})` };
 function contScreen() { G.state = 'cont'; G.contT = 9.99; AIM.down = false; $('cont').classList.add('on'); document.body.classList.remove('play'); if (G.bot) later(1.5, doContinue) }
 function doContinue() { if (G.state !== 'cont') return; G.conts++; G.score = G.lv0.score + Math.floor((G.score - G.lv0.score) * 0.5); /* 0.32.2 a continue halves what this level earned: halving the whole run gave the level a score below zero */ $('cont').classList.remove('on'); document.body.classList.add('play'); G.state = 'play';
-  P.dead = false; P.hp = P.max; P.inv = 2.5; G.hpDirty = G.scoreDirty = true; for (const e of EN) if (e.alive && Math.hypot(e.x - P.x, e.z - P.z) < 5 && e.type !== 'boss') damage(e, 999, e.x - P.x, e.z - P.z, 4, true);
+  P.dead = false; P.hp = P.max; P.inv = 3.5; P.vx = P.vz = 0; CAM.trauma = 0; VIEW.kick = 0; G.hpDirty = G.scoreDirty = true; if (GS.w === 'rifle') { GS.mag = GUN.rifle.mag; GS.rel = 0; hudAmmo() }
+  /* 0.37.0 you come back to a fight you can read. Whoever stood over you is thrown off one after another, everyone else near is shoved back and has to walk in again, and nobody swings for two and a half seconds.
+     (All within 5 m used to drop dead in the same frame, and the ones behind them swung at once.) The view settles on the fight's own shot */
+  let n = 0; for (const e of EN.filter(e => e.alive && !e.lie && !e.fly && e.state !== 'rise').sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))) { const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d; e.cool = Math.max(e.cool, 2.5 + 0.25 * n);
+    if (e.type === 'boss') { if (e.state !== 'roar') { e.state = 'move'; e.t = 0 } e.hold = Math.max(e.hold || 0, 1.6); continue } if (e.state === 'wind' || e.state === 'lunge') { e.state = 'move'; e.t = 0 }
+    if (d < 9) { n++; later(0.05 + d * 0.05 + rnd(0, 0.08), () => { if (!e.alive || e.cl || e.hop) return; if (d < 3 && n < 9) return damage(e, 9999, ux, uz, 3, true); const v = (10 - d) * 1.5; if (e.c.horde) reel(e, ux, uz, true); else { e.zn = 'chest'; react(e, ux, uz, 'shotgun') } e.vx = ux * v; e.vz = uz * v; e.hold = e.flinch = rnd(0.7, 1.2) }) } }
+  if (G.phase === 'stop') { VIEW.off = 0; VIEW.none = VIEW.side = 0 }
   explosion(P.x + VIEW.tx * 3, P.z + VIEW.tz * 3, 0.4, { debris: false }); banner('Back In', 'Score Halved') }
 function endScreen(won) {
   G.state = 'end'; document.body.classList.remove('play'); $('hud').classList.remove('on'); $('cont').classList.remove('on'); AIM.down = false; ambience(false); music(null);
@@ -1106,4 +1118,4 @@ $('ver').textContent = 'v' + VERSION; applySet(); volApply();
 setHeadQuery(() => G.lastHS);
 window.__da = { VMD, PIC, FLOOD, HOSP, SHOW, DAWN, /* tests: one body posed at a moment of a clip */ show: (rig, x, z, clip, k) => { bossRig(rig === 'scr' ? 'runner' : rig); const e = spawn('boss', x, z), c = e.c, a = c.acts[clip] || c.acts.walk; bossRig('boss'); c.mx.stopAllAction(); a.reset().play(); a.time = a.getClip().duration * k; c.mx.update(0); c.root.rotation.y = 0; return Object.keys(c.acts).join() }, stopAt, dropGun, unseen: (...a) => unseen(...a), blocked, waysOf, entrance: b => entrance(b), HSTAT, G, P, EN, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, ARMS, fitArms, get ROUTE() { return ROUTE }, LEVELS, LV, PICK, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, bodyHit, headBone, tick: (dt, d = true) => tick(dt, d), draw, fire, DIFF, SET, weakPos, hitBones, popFlash, spawn, setGun, giveHeavy, throwNade, startReload,
   /* tests: to the last few steps before stop n (0 is the first) */ jump(n) { const s = ROUTE[STOPS[n]].s; for (let i = EN.length - 1; i >= 0; i--) if (!EN[i].stay) { EN[i].alive = false; EN[i].dead = 6; EN[i].c.root.visible = false } G.q = []; G.boss = null; G.stopNode = null; G.stop = n - 1; startWalk(); G.s = Math.max(n ? ROUTE[STOPS[n - 1]].s : 0, s - 7); routeAt(G.s, _r); VIEW.x = _r.x; VIEW.z = _r.z; VIEW.tx = _r.tx; VIEW.tz = _r.tz; VIEW.yw = Math.atan2(_r.tx, _r.tz); LVL.beat?.({}, G); planNext(n - 1); stepBodies(0, true) },
-  manual(on) { G.manual = on }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight } };
+  ouch: () => hurtPlayer(5, 0, 1), back: () => doContinue(), manual(on) { G.manual = on }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight } };

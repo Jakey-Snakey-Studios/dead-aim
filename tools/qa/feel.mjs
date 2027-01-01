@@ -1,11 +1,12 @@
 /* How the horde dies. A bot with a person's aim (steady fire at whoever is nearest in view) plays horde fights and every hit and death is written down. Nothing is painted.
    SOFT=1 node tools/qa/feel.mjs <level id:stop:beat:gun:seconds> ..   e.g. hordenight:0:1:hmg:25   gun: rifle, shotgun, hmg   PAGE=index.html measures the public game
    kills a second, rounds that killed 2 or more at once, hits each body took, seconds from first hit to death, most deaths inside 0.1 s, bodies falling in step (same fall, within 2 frames of each other) */
-import { chromium } from './card.mjs'; import { nodraw } from './nodraw.mjs'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+import { chromium } from './card.mjs'; import { nodraw } from './nodraw.mjs'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 const ROOT = path.resolve(import.meta.dirname, '../..'), SOFT = !!process.env.SOFT, PAGE = process.env.PAGE || 'beta/index.html', JOBS = process.argv.slice(2);
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
 const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); r.end(d) }) }).listen(0);
 const br = await chromium.launch({ channel: 'msedge', headless: true, args: SOFT ? ['--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu'] : ['--mute-audio', '--use-angle=d3d11', '--ignore-gpu-blocklist'] }), log = [], TB = Date.now();
+setInterval(async () => { if (os.freemem() < +(process.env.MINFREE || 1.3) * 1e9) { console.log('STOPPED: memory low'); await br.close().catch(() => {}); process.exit(5) } }, 2000).unref();
 try { const pg = await br.newPage({ viewport: { width: 1280, height: 720 } }); pg.on('pageerror', e => log.push('ERROR ' + e.message)); await nodraw(pg);
   await pg.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); let next = 0; window.requestAnimationFrame = f => raf(function g(t) { if (t < next) return raf(g); next = t + 100; f(t) }) });
   await pg.goto(`http://localhost:${srv.address().port}/${PAGE}?look=0&pr=0.25`, { waitUntil: 'commit' }); await pg.waitForFunction(() => window.__ready, null, { timeout: 200000, polling: 250 });

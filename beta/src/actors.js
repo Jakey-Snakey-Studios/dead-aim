@@ -376,7 +376,8 @@ const DEF = {
   trooper: { tpl: ['trooper'], hp: 110, sp: [2.4, 2.8], r: 0.45, reach: 15, tell: 0.8, dmg: 7, cool: 2.4, alien: true, score: 30 },
   drone: { tpl: ['drone'], hp: 60, sp: [4, 4.6], r: 0.55, reach: 12, tell: 0.7, dmg: 8, cool: 2.8, alien: true, score: 25, fly: 3 },
   // 0.29.0: the horde (src/horde.js): instanced, baked-animation bodies; fast and fragile, they win by numbers
-  horde: { tpl: ['h_worker', 'h_officer', 'h_runner'], hp: 70, sp: [3.8, 5.0], r: 0.34, reach: 1.55, tell: 0.75, dmg: 5, cool: 1.2, alien: false, score: 5, horde: true },
+  /* 0.37.0 hp was 70: every gun but the magnum killed on the first touch. Now it takes two or three rounds to the body, or one to the head; each has its own strength and pace, so a pack strings out */
+  horde: { tpl: ['h_worker', 'h_officer', 'h_runner'], hp: 100, sp: [2.9, 4.9], r: 0.34, reach: 1.55, tell: 0.75, dmg: 5, cool: 1.2, alien: false, score: 5, horde: true },
   boss: { tpl: ['boss'], hp: 4700, sp: [2.1, 2.1], r: 1.1, reach: 16, tell: 1.35, dmg: 30, cool: 3.2, alien: true, score: 500 }
 };
 const POOL = {};
@@ -404,7 +405,7 @@ export function rise(e, dur = 1.7) { const c = e.c, a = c.acts && c.acts.die; if
 export function spawn(type, x, z) {
   type = ZONLY[type] || type;
   const D = DEF[type], key = D.tpl[(Math.random() * D.tpl.length) | 0], c = D.horde ? hordeBody() : getRig(key);
-  const e = { type, D, key, c, x, z, vx: 0, vz: 0, face: Math.atan2(-x, -z), hp: D.hp * (type === 'walker' || type === 'runner' ? DIFF.hp : 1), max: D.hp, r: D.r, sp: rnd(...D.sp) * (type === 'boss' ? 1 : DIFF.sp), state: 'move', t: 0, cool: rnd(0.5, 1.5), alive: true, dead: 0, wob: rnd(0, 6), fly: D.fly || 0, flinch: 0, sx: 0, sz: 0, burst: 0, phase: 0 };
+  const e = { type, D, key, c, x, z, vx: 0, vz: 0, face: Math.atan2(-x, -z), hp: D.hp * (type === 'walker' || type === 'runner' ? DIFF.hp : D.horde ? rnd(0.78, 1.22) : 1), max: D.hp, r: D.r, sp: rnd(...D.sp) * (type === 'boss' ? 1 : DIFF.sp), state: 'move', t: 0, cool: rnd(0.5, 1.5), alive: true, dead: 0, wob: rnd(0, 6), fly: D.fly || 0, flinch: 0, sx: 0, sz: 0, burst: 0, phase: 0 };
   if (D.horde) c.hb = hordeBody(e).hb;  /* 0.12.0 the baked head track: headshots land on the head that is drawn */
   if (key === 'cop' && type === 'walker') e.sp *= 0.95;
   c.root.position.set(x, e.fly || FLOOR.y(x, z), z); c.root.rotation.set(0, e.face, 0);
@@ -435,7 +436,8 @@ function stepKicks(c, dt) { holdGore(c); const K = c.kicks; if (!K || !K.length)
   for (let j = K.length - 1; j >= 0; j--) { const k = K[j]; k.v += (-190 * k.a - 15 * k.v) * h; k.a += k.v * h; if (Math.abs(k.a) < 0.002 && Math.abs(k.v) < 0.05) { K.splice(j, 1); continue }
     if (!c.kbase.has(k.b)) c.kbase.set(k.b, k.b.quaternion.clone()); k.b.quaternion.multiply(_kf.setFromAxisAngle(k.ax, clamp(k.a, -1.1, 1.1))) } }
 /* which part a round struck: the bone nearest to the hit, seen along the shot */
-export function hitZone(e, x, y, z, dx, dz) { const H = hitBones(e.c); if (!H) return null; let best = null, bd = 1e9;
+export function hitZone(e, x, y, z, dx, dz) { if (e.c.horde) { const h = y - (e.c.root.position.y || 0), l = (z - e.z) * dx - (x - e.x) * dz; return h < 0.8 ? l > 0 ? 'legL' : 'legR' : l > 0.22 ? 'armL' : l < -0.22 ? 'armR' : h > 1.12 ? 'chest' : 'gut' }  /* 0.37.0 the crowd has no bones of its own: by where on it the round lands */
+  const H = hitBones(e.c); if (!H) return null; let best = null, bd = 1e9;
   for (const n in H) { H[n].getWorldPosition(_kv); const lat = (_kv.x - x) * -dz + (_kv.z - z) * dx, d = lat * lat + (_kv.y - y) ** 2; if (d < bd) { bd = d; best = n } } return best }
 export function hitReact(e, zone, dx, dz, power = 1) { if (e.cl && e.alive) return; const c = e.c, H = hitBones(c); if (!H || !zone || (c.kicks && c.kicks.length > 14)) return; const side = new THREE.Vector3().crossVectors(_kUp, _kv.set(dx, 0, dz)).normalize();
   if (zone === 'head') { kickBone(c, H.head, side, 18 * power); kickBone(c, H.chest, side, 5 * power) }
@@ -459,7 +461,7 @@ function bodyHit(e, dt) { const c = e.c; if (!c || !c.m) return; unfoot(c); unki
    a reaction that fits the part. Arms come off and spin it round; a lost leg drops it, and it crawls at you. Returns the share of the round's damage */
 const SIDE = z => z.endsWith('L') ? 'L' : 'R', _wp3 = new THREE.Vector3();
 export function strike(e, zn, x, y, z, dx, dz, w) { e.zn = zn; e.lw = w; const c = e.c, big = w === 'hmg' || w === 'shotgun', H = hitBones(c), b = H && zn && H[zn];
-  if (!c.gore) { burst(x, y, z, dx, dz, e.type === 'boss' ? 0.8 : 0.6); return 1 }
+  if (!c.gore) { if (!e.D.horde) { burst(x, y, z, dx, dz, e.type === 'boss' ? 0.8 : 0.6); return 1 } if (!(CLOCK.t < e.buT)) { e.buT = CLOCK.t + 0.05; burst(x - dx * 0.1, y, z - dz * 0.1, dx, dz, zn === 'head' ? 0.9 : big ? 1 : 0.8); chunks(x, y, z, dx, dz, big ? 4 : 2, 0.7) } return 1 }
   if (!b) return 1; b.getWorldPosition(_wp3); let ox = x - _wp3.x, oy = y - _wp3.y, oz = z - _wp3.z; const al = ox * dx + oz * dz; ox -= al * dx; oz -= al * dz; const l = Math.hypot(ox, oy, oz), m = zn === 'chest' || zn === 'gut' ? 0.15 : 0.05, q = l > m ? m / l : 1;
   const px = _wp3.x + ox * q - dx * 0.11, py = _wp3.y + oy * q, pz = _wp3.z + oz * q - dz * 0.11; if (!(CLOCK.t < e.buT)) { e.buT = CLOCK.t + 0.05; burst(px, py, pz, dx, dz, zn === 'head' ? 0.9 : big ? 1.1 : 0.8); chunks(px, py, pz, dx, dz, big ? 5 : 3, 0.7) }
   if (zn === 'head') return 1;
@@ -471,7 +473,11 @@ export function strike(e, zn, x, y, z, dx, dz, w) { e.zn = zn; e.lw = w; const c
 function fallCrawl(e) { e.crawl = true; e.state = 'move'; e.t = 0; e.hold = e.flinch = 0.75; e.cool = Math.max(e.cool, 1.4); e.sp = Math.min(e.sp, 1.5); play(e.c, 'crawl', { fade: 0.32, ts: 1.4 }); snd('zdie', { vol: 0.4, x: e.x, z: e.z, gap: 0.1, max: 3, rate: 1.15 }) }
 /* a living body that was hit: the clip for that part, thrown back a step, and no attack until it recovers */
 const REACT = { chest: ['stagF', 'hit2', 'stagF'], gut: ['gut', 'gut', 'hit1'], leg: ['hit1', 'stumble'] };
-export function react(e, dx, dz, w) { const c = e.c, zn = e.zn; if (e.cl) return; if (!e.alive || !c.gore || !zn || e.state === 'rise') return; if (e.crawl) { e.vx += dx * 1.5; e.vz += dz * 1.5; e.hold = Math.max(e.hold || 0, 0.22); return }
+/* 0.37.0 the crowd takes a hit as the others do: thrown back a step, spun by an arm, folded by a round in the gut. Nine pellets are one hit */
+const HREACT = { chest: ['stagF', 'hit', 'stagF', 'stagL', 'stagR'], gut: ['gut', 'gut', 'hit'], armL: ['stagL'], armR: ['stagR'], legL: ['gut', 'stagL'], legR: ['gut', 'stagR'] };
+export function reel(e, dx, dz, big) { if (!e.alive || e.state === 'rise' || e.stay || CLOCK.t < e.rxT) return; e.rxT = CLOCK.t + 0.09; const L = HREACT[e.zn] || HREACT.chest; let k = L[Math.random() * L.length | 0]; if (k === e.hk && L.length > 1) k = L[(L.indexOf(k) + 1) % L.length];
+  e.hk = k; e.hr = rnd(1.45, 1.95); e.again = true; e.hold = e.flinch = (big ? 0.62 : 0.52) * rnd(0.85, 1.2); const v = (big ? 3.4 : 2.4) * rnd(0.8, 1.25); e.vx = dx * v; e.vz = dz * v; if (e.state !== 'move') e.state = 'move'; e.cool = Math.max(e.cool, 0.8) }
+export function react(e, dx, dz, w) { if (e.D.horde && e.c.horde) return reel(e, dx, dz, w === 'hmg' || w === 'shotgun'); const c = e.c, zn = e.zn; if (e.cl) return; if (!e.alive || !c.gore || !zn || e.state === 'rise') return; if (e.crawl) { e.vx += dx * 1.5; e.vz += dz * 1.5; e.hold = Math.max(e.hold || 0, 0.22); return }
   if (w === 'mini' && e.hold > 0.2) return;
   const L = /arm|fore/.test(zn) ? ['stag' + SIDE(zn)] : REACT[/leg|thigh/.test(zn) ? 'leg' : zn] || REACT.chest; let k = L[Math.random() * L.length | 0]; if (k === e.lr && zn === 'chest') k = Math.random() < 0.5 ? 'stagL' : 'stagR'; e.lr = k; if (!c.acts[k]) return;
   play(c, k, { once: true, fade: 0.05, ts: k === 'stumble' ? 2.2 : 1.7 }); const d = w === 'shotgun' || w === 'hmg' ? 0.85 : 0.68 * DIFF.stag; e.hold = e.flinch = d; e.vx = dx * 2.6; e.vz = dz * 2.6; if (e.state !== 'move') e.state = 'move'; e.cool = Math.max(e.cool, 0.9 * DIFF.stag) }
@@ -486,19 +492,26 @@ export function damage(e, dmg, dx, dz, kb = 1, blast = false) {
   if (e.state === 'wind' && e.D.mark) { e.state = 'move'; e.cool = Math.max(e.cool, 0.9) }  /* 0.15.0 a hit breaks the attack */
   if (e.state === 'wind' && e.type === 'trooper' && Math.random() < 0.5) { e.state = 'move'; e.cool = 0.8 }  // a hit breaks the aim
   impact(e.type === 'drone' ? 'metal' : e.type !== 'boss' && G_HS() ? 'head' : 'flesh', e.x, e.z);
-  if (e.hp <= 0) kill(e, dx, dz, blast);
+  if (e.hp <= 0) kill(e, dx, dz, blast); else if (blast && e.c.horde) { e.zn = null; reel(e, dx, dz, true) }
 }
 function kill(e, dx, dz, blast) {
-  e.alive = false; e.dead = 0; P.kills++; hitStop(blast ? 0.06 : e.D.horde ? 0.015 : 0.06);  /* 0.8.0 Dead Man's Hand kill stop */ HOOK.onKill(e, blast);  // 0.29.0: a horde kill barely stops the clock (a minigun into 200 would be slow motion)
+  e.alive = false; e.dead = 0; P.kills++; hitStop(blast ? 0.06 : e.D.horde ? e.lw === 'rifle' ? 0.035 : 0.015 : 0.06);  /* 0.8.0 Dead Man's Hand kill stop */ HOOK.onKill(e, blast);  // 0.29.0: a horde kill barely stops the clock (a minigun into 200 would be slow motion)
   const c = e.c; e.kx = dx * (blast ? 7 : 4); e.kz = dz * (blast ? 7 : 4); if (e.fwd) { e.kx *= 0.3; e.kz = Math.abs(e.kz) * 0.3 }
   /* 0.27.0 a body comes in two only for a heavy gun up close, a bit less than half the time (any second body shot used to do it) */
   { const heavy = e.lw === 'hmg' || e.lw === 'shotgun', body = e.zn === 'chest' || e.zn === 'gut'; e.blow = blast ? Math.random() < 0.28 : heavy && body && Math.random() < (Math.hypot(e.x - P.x, e.z - P.z) < 5 ? 0.45 : 0.12) } e.ky = blast ? rnd(4, 7) : 0; e.spin = blast ? rnd(-8, 8) : 0;
   { const v = { walker: 'zdie', horde: 'zdie', runner: 'rshriek', trooper: 'adie1', boss: 'roar' }[e.type]; if (v) snd(v, { vol: e.type === 'boss' ? 1 : 0.55, x: e.x, z: e.z, gap: 0.08, max: 3, rate: e.type === 'runner' ? 0.8 : 1 }) }
   /* 0.16.0 a horde zombie whose head is about to burst swaps to a full body for it, while some are spare */
   if (c.horde && !blast && (e.zn === 'head' || e.blow) && HFULL[e.key] && (POOL[HFULL[e.key]] || []).length > 4) promote(e);
+  if (c.horde && e.c === c) hordeFall(e, blast);
   if (e.c.gore) return void gutKill(e, dx, dz, blast);
   if (blast && e.type !== 'boss') chunks(e.x, 1, e.z, dx, dz, TOUCH ? 5 : 12, 1.4), burst(e.x, 1.1, e.z, dx, dz, 1.3);
   dropLoot(e, dx, dz) }
+/* 0.37.0 no two next to each other fall alike: a fall that fits where it was hit and is not one of the last two, at its own speed, turned by the round, some of them reeling for a moment first.
+   They also melt at different times, so a heap never vanishes in one go */
+const HFALL = { head: ['dieHead', 'dieB', 'dieF', 'dieR'], chest: ['dieB', 'dieR', 'dieF', 'die', 'dieL', 'dieHead'], gut: ['dieF', 'die', 'dieB'], armL: ['dieL', 'dieB', 'die'], armR: ['dieR', 'dieB', 'die'], legL: ['die', 'dieF', 'dieL'], legR: ['die', 'dieF', 'dieR'] }, LASTF = [];
+function hordeFall(e, blast) { const zn = blast ? 'chest' : e.zn || 'chest', L = HFALL[zn] || HFALL.chest, M = L.filter(k => !LASTF.includes(k)), P0 = M.length ? M : L, k = P0[Math.min(P0.length - 1, Math.random() * Math.random() * P0.length * 1.3 | 0)]; LASTF.push(k); if (LASTF.length > 2) LASTF.shift();
+  e.dk = k; e.dr = k === 'die' ? rnd(1.05, 1.5) : rnd(1.5, 2.25); e.d0 = rnd(0, 0.07); e.sw = rnd(-2.8, 2.8); e.again = true; e.kx *= rnd(0.5, 1.5); e.kz *= rnd(0.5, 1.5); e.dead = -rnd(0, 0.9);
+  if (!blast && zn !== 'head' && Math.random() < 0.45) { e.fd = rnd(0.1, 0.36); const R = HREACT[zn] || HREACT.chest; e.hk = R[Math.random() * R.length | 0]; e.hr = rnd(1.6, 2.1) } else e.fd = 0 }
 const DIE = { head: ['dieHead', 'dieB', 'dieF', 'dieHead'], chest: ['dieB', 'dieHead', 'dieF2'], gut: ['dieF', 'dieF2'], armL: ['dieL'], armR: ['dieR'], leg: ['dieF'] };
 /* 0.22.0 (Jacob: "when the torso blows out, the rest of the body has to go limp, not have a lingering animation"): the death clips open with a stagger. Limp skips it: straight to where the knees go */
 const SLUMP = { dieHead: 0.42, dieB: 0.46, dieF: 0.5, dieF2: 0.5, dieL: 0.3, dieR: 0.42 };
