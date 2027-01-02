@@ -1,5 +1,13 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.38.0 Eye To Eye (live 1 Jan 2027)
+Jacob, 1 Jan 2027: "the camera at times is much taller than the zombie, should be consistent height".
+- **One standing eye height, 1.6 m above the floor, at every stop and on every walk,** in line with a grown zombie's eyes (1.44 to 1.55 m). Each fight used to set its own: 1.10 m (the Marauder) to 2.26 m (Horde Night).
+- Every shot is re-aimed so the fight sits where it did in the picture.
+- **Left as they are, on purpose:** the arrival shot at the start of a level, the helicopter lift-off at the end, and going down when you die.
+- A picture that fails to load holds up the loading card once, not every time.
+- **Checked** in all seven levels and Horde Night: lens 1.59 to 1.61 m at every stop and walk (`tools/qa/tour.mjs`, EYE rows); time with nobody in sight 45 s before, 49 s after, of 19 minutes. After a death the view comes back to the height it had before (`tools/qa/getup.mjs`). **Not checked:** on the real screen.
+
 ## 0.37.3 Smooth Start (live 1 Jan 2027, small fix)
 Jacob, 1 Jan 2027: "loading at start is extremely chopped and a glowing rectangle persists from the menu when you start the game".
 - The controller's menu ring (the glowing box) stayed on top of the loading card. It goes as soon as a level is asked for.

@@ -2,7 +2,7 @@
 
 Target device (Jacob, Dec 20, 2026): **PC first.** Build, tune and sign off on the RTX laptop in a desktop browser (1920x1080, mouse and keyboard, controller where the game has one, 60 fps cap). The iPad mini is no longer the target or the release gate: keep touch play working where it exists, but never trade PC quality for it. Only Scrap Dome stays iPad mini first.
 
-Stage: Beta (seven levels, the ending and Horde Night)   Live: 0.37.0 (Jan 1, 2027)   Test page: see CHANGELOG.md
+Stage: Beta (seven levels, the ending and Horde Night)   Live: 0.38.0 (Jan 1, 2027)   Test page: see CHANGELOG.md
 
 Work restarted on Dec 22, 2026 (Jacob: bring over the other shooters' upgrades, then "push through getting this game over the finish line"). Still to come from the first plan: the shared cabinet layer from Steel Badge (`steel-badge/docs/cabinet-layer.md`).
 

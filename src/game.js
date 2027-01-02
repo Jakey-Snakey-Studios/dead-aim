@@ -17,8 +17,9 @@ import { loadProbe, finishLook, bulletHole, LOOK } from './look.js';
 import { voxRay } from './shape.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
-export const VERSION = '0.37.3';
+export const VERSION = '0.38.0';
 export const CHANGES = [
+  ['0.38.0 Eye To Eye', 'You stand at one height everywhere, level with the dead. The view used to rise and sink from fight to fight', 'A picture that fails to load holds up the loading card only once'],
   ['0.37.3 Smooth Start', 'The glowing box from the menu no longer stays on the screen when a level starts', 'Levels are built behind the loading card, so the title and the first seconds of play no longer stutter', 'A level waits for all its pictures before the curtain goes up'],
   ['0.37.2 Every Edge', 'With a calibrated light gun, the crosshair reaches every edge of the screen'],
   ['0.37.1 Bottom Row', 'The light gun can press the bottom menu buttons, even when it reads a little low', 'With several of our games open, the gun kicks for the one you are playing', 'Horde Night no longer sticks on a crawler you cannot see'],
@@ -233,7 +234,7 @@ window.JSS_PAD = {
 
 let NEAR = 12;
 // ---------- the view: a first-person camera on the rail, the gun in hand, a torch on the gun ----------
-const EYE = 1.62, VIEW = { x: 0, z: 0, tx: 0, tz: -1, lx: 0, ly: 1.4, lz: -10, yw: Math.PI, yv: 0, pt: 0, off: 0, lean: 0, sp: 0, bob: 0, kick: 0, fov: 60, h: 1.62, dl: 0, sx: 0, sz: 0, sv: 0, cp: 0, ck: 1, bt: 0 };
+const EYE = 1.6, /* 0.38.0 (Jacob: "the camera at times is much taller than the zombie, should be consistent height") the one standing eye height, level with a grown zombie's eyes. No fight sets its own any more */ VIEW = { x: 0, z: 0, tx: 0, tz: -1, lx: 0, ly: 1.4, lz: -10, yw: Math.PI, yv: 0, pt: 0, off: 0, lean: 0, sp: 0, bob: 0, kick: 0, fov: 60, h: 1.62, dl: 0, sx: 0, sz: 0, sv: 0, cp: 0, ck: 1, bt: 0 };
 function fitFPS() { cam.near = 0.25; cam.far = LV.cur === 'dawn' ? 170 : DESK ? 78 : 66; /* the garage roof looks out over the city */ const a = innerWidth / innerHeight; const w = (1.78 / Math.max(1.2, a)) ** 0.45;
   /* 0.14.0 arcade size: 56 to 47 degrees, as Dead Man's Hand. The held gun keeps its old 56 degree view (VMR.fov), so it doesn't grow */
   cam.fov = clamp(44 * w, 40, 60); VMR.fov = clamp(56 * w, 50, 72); VIEW.fov = cam.fov; cam.updateProjectionMatrix();
@@ -387,10 +388,10 @@ function stepView(dt, rdt) {
     const nx = ROUTE[STOPS[G.stop + 1]]; if (nx && G.phase === 'move') { const left = nx.s - G.s, cor = yawAt(G.s); if (left < 4) want = cor; const w = clamp((5 - left) / 4, 0, 1), lk = nx.stop.beats[0].look; want += wrapA(Math.atan2(lk[0] - nx.p[0], lk[1] - nx.p[1]) - want) * w * w * (3 - 2 * w) }
     if (G.walkE && G.walkE.alive && !G.walkE.lie) { const q = wrapA(yawTo(G.walkE.x, G.walkE.z) - want); if (Math.abs(q) < 1) want += q * 0.6 } soft = 0.26 }
   /* 0.23.0 (Jacob: "there is something off about how we are making our stages"): every fight used to be seen from the same eye: same height, level, same lens, standing still.
-     Now each beat is a shot. cam: h eye height, p tilt, f lens (under 1 is tighter), d metres of slow push in. back: where the light behind the dead comes from, and its colour */
+     Now each beat is a shot. cam: the eye stays at one height (EYE), p tilt, f lens (under 1 is tighter), d metres of slow push in. back: where the light behind the dead comes from, and its colour */
   if (VIEW.rev) { const Q = VIEW.rev, e = Q.e; Q.t += rdt; if (!e.alive || Q.t >= Q.d || Q.hp - e.hp > 60 || G.state !== 'play') endReveal(); else { const k = clamp((Q.t - 0.35) / (Q.d - 0.9), 0, 1), s = k * k * (3 - 2 * k), h = e.c.t && e.c.t.h || 3, d = Math.max(3, Math.hypot(e.x - VIEW.x, e.z - VIEW.z)); want = yawTo(e.x, e.z); soft = 0.24; pitch = Math.atan((0.35 + (h * 0.86 - 0.35) * s - VIEW.h) / d) - VIEW.cp } }
   if (VIEW.fly) { want = VIEW.fly.yaw; pitch = VIEW.fly.p; soft = 0.5 }  /* 0.31.0 the lift-off */
-  { const c = b && b.cam, q = 1 - Math.exp(-rdt * 1.7); VIEW.bt = b && VIEW.bt0 === b ? VIEW.bt + rdt : 0; VIEW.bt0 = b; VIEW.h += ((c && c.h || EYE) - VIEW.h) * q; VIEW.cp += ((c && c.p || 0) - VIEW.cp) * q; VIEW.ck += ((VIEW.rev ? 0.62 : b ? (c && c.f || 1) * 0.94 : 1) - VIEW.ck) * (VIEW.rev || VIEW.ck > 0.88 ? q : 1 - Math.exp(-rdt * 5));  /* back to the fight's own lens before anyone can swing */
+  { const c = b && b.cam, q = 1 - Math.exp(-rdt * 1.7); VIEW.bt = b && VIEW.bt0 === b ? VIEW.bt + rdt : 0; VIEW.bt0 = b; VIEW.h += (EYE + FLOOR.y(VIEW.x, VIEW.z) - VIEW.h) * q; VIEW.cp += ((c && c.p || 0) - VIEW.cp) * q; VIEW.ck += ((VIEW.rev ? 0.62 : b ? (c && c.f || 1) * 0.94 : 1) - VIEW.ck) * (VIEW.rev || VIEW.ck > 0.88 ? q : 1 - Math.exp(-rdt * 5));  /* back to the fight's own lens before anyone can swing */
     const k = Math.min(1, VIEW.bt / 9); VIEW.dl += ((c && c.d || 0) * k * k * (3 - 2 * k) - VIEW.dl) * q; const B = b && b.back || LVL.back; BACK.col.value.lerp(B ? _bc.setRGB(...B[1]) : _bc.setRGB(0, 0, 0), q); if (B) BACK.dir.value.lerp(_bd.set(...B[0]).normalize(), q) }
   { /* critically damped turn with a top speed */ const w0 = 2 / soft, x = w0 * rdt, ex = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), mx = 3.5 * soft, c = clamp(wrapA(VIEW.yw - want), -mx, mx), goal = VIEW.yw - c, tmp = (VIEW.yv + w0 * c) * rdt;
     VIEW.yv = (VIEW.yv - w0 * tmp) * ex; VIEW.yw = wrapA(goal + (c + tmp) * ex) }
@@ -907,8 +908,9 @@ export function start(li = 0) { if (G.state === 'load' || G.state === 'ride') re
    screen, each a freeze of its own, and any that were late spilled into the first seconds of play. They still download early */
 HOLD.wait = () => new Promise(r => { const q = () => !window.__ready || G.state === 'load' && !LV.all[LEVELS[G.lv].world || LEVELS[G.lv].id] ? r() : setTimeout(q, 120); q() });
 /* 0.37.3 every picture of a level has arrived before the curtain goes up (six seconds at most): a late one went to the card in the middle of play */
-const picsIn = async (root, onP) => { const T = performance.now(), L = new Set(), A = []; root.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.isRenderTargetTexture && !t.isDataTexture && !L.has(t)) { L.add(t); A.push(t) } } });
+const picsIn = async (root, onP) => { const T = performance.now(), L = new Set(), A = []; root.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.isRenderTargetTexture && !t.isDataTexture && !t.userData.gone && !L.has(t)) { L.add(t); A.push(t) } } });
   const late = () => { for (const t of L) { const i = t.image; if (!i || i.complete === false) { if (!t.isCompressedTexture && !t.isCubeTexture) return true } else L.delete(t) } return false }; while (late() && performance.now() - T < 6000) await new Promise(r => setTimeout(r, 50));
+  if (performance.now() - T >= 6000) for (const t of L) if (!t.image) t.userData.gone = true;  /* 0.38.0 one that never came is waited for once, not at every loading card */
   /* then they go to the card a few at a time, so the loading bar keeps moving (they went in one two-second lump). PC only: a phone sends up just what it draws */
   if (DESK) { let t0 = performance.now(); for (let i = 0; i < A.length; i++) { const im = A[i].image; if (im && im.complete !== false && !A[i].isCubeTexture) R.initTexture(A[i]); if (performance.now() - t0 > 10) { onP && onP(i / A.length); await paint(); t0 = performance.now() } } } };
 const lvLoad = li => { const L = LEVELS[li]; if (!L.build) return Promise.resolve(); if (!L.ready) L.r0 = LOAD.done; return L.ready || (L.ready = L.build().catch(e => { L.ready = null; throw e })) };  /* 0.32.1 a failed build is forgotten, so the next try is a real one */
