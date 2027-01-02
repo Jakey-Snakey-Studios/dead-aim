@@ -17,7 +17,7 @@ import { loadProbe, finishLook, bulletHole, LOOK } from './look.js';
 import { voxRay } from './shape.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
-export const VERSION = '0.37.1';
+export const VERSION = '0.37.2';
 export const CHANGES = [
   ['0.37.1 Bottom Row', 'The light gun can press the bottom menu buttons, even when it reads a little low', 'With several of our games open, the gun kicks for the one you are playing', 'Horde Night no longer sticks on a crawler you cannot see'],
   ['0.37.0 One At A Time', 'The horde takes your hits: they reel, spin, fold and keep coming, and each one goes down in its own way', 'Every gun works for its kills: two or three rounds to the body, or one to the head', 'A grenade throws the near ones, knocks back the next and rocks the rest, and no longer empties the street', 'Waves come on as a stream you can pick targets in', 'When you fall, the view goes down with you. Continue, and the dead around you are shoved back so you can get up and fight'],

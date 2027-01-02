@@ -1,5 +1,10 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.37.2 Every Edge (live 1 Jan 2027, small fix)
+Jacob, 1 Jan 2027: yes to the Gun Range 0.12.4 edge fix in every light gun game.
+- **The crosshair reaches every edge of the screen** with a calibrated gun, for the gun and the mouse. The saved calibration used to keep both off the strip at the edge (`lib/jss-lightgun.js`, from the Showcase repo's `studio/`).
+- Nothing else changed. **Checked** with a simulated gun on every menu button. **Not checked:** on the real light gun.
+
 ## 0.37.1 Bottom Row (live 1 Jan 2027, small fix)
 Jacob: "the bottom buttons on all the games are unselectable by the gun".
 - **The light gun reaches the bottom menu buttons.** A gun that reads a little low stops at the edge of the screen, and that counted as an off-screen shot, so nothing was pressed. Off screen now counts only while playing, and in a menu a shot just below the last row presses the nearest button above it. Shared file `lib/jss-lightgun.js`. Tried with a simulated gun only.
