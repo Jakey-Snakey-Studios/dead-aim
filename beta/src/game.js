@@ -17,8 +17,9 @@ import { loadProbe, finishLook, bulletHole, LOOK } from './look.js';
 import { voxRay } from './shape.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
-export const VERSION = '0.38.0';
+export const VERSION = '0.38.1';
 export const CHANGES = [
+  ['0.38.1 Mirror, Mirror', 'The Orpheum: a mirror hung in the middle of a lobby doorway, in front of the zombies coming through it. It is on the wall beside the door now'],
   ['0.38.0 Eye To Eye', 'You stand at one height everywhere, level with the dead. The view used to rise and sink from fight to fight', 'A picture that fails to load holds up the loading card only once'],
   ['0.37.3 Smooth Start', 'The glowing box from the menu no longer stays on the screen when a level starts', 'Levels are built behind the loading card, so the title and the first seconds of play no longer stutter', 'A level waits for all its pictures before the curtain goes up'],
   ['0.37.2 Every Edge', 'With a calibrated light gun, the crosshair reaches every edge of the screen'],

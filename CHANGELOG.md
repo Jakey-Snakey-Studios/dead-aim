@@ -1,5 +1,9 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.38.1 Mirror, Mirror (live 1 Jan 2027, small fix)
+- The Orpheum's lobby: one of the two mirrors (since 0.34.0) hung in the west doorway, over the zombies coming through. It is on the wall beside it now.
+- **Checked:** pictures of every stop in all seven levels (234 pictures, 925 zombies, none appeared or vanished in plain view).
+
 ## 0.38.0 Eye To Eye (live 1 Jan 2027)
 Jacob, 1 Jan 2027: "the camera at times is much taller than the zombie, should be consistent height".
 - **One standing eye height, 1.6 m above the floor, at every stop and on every walk,** in line with a grown zombie's eyes (1.44 to 1.55 m). Each fight used to set its own: 1.10 m (the Marauder) to 2.26 m (Horde Night).
