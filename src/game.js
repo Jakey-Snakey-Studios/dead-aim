@@ -17,8 +17,9 @@ import { loadProbe, finishLook, bulletHole, LOOK } from './look.js';
 import { voxRay } from './shape.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
-export const VERSION = '0.37.0';
+export const VERSION = '0.37.1';
 export const CHANGES = [
+  ['0.37.1 Bottom Row', 'The light gun can press the bottom menu buttons, even when it reads a little low', 'With several of our games open, the gun kicks for the one you are playing', 'Horde Night no longer sticks on a crawler you cannot see'],
   ['0.37.0 One At A Time', 'The horde takes your hits: they reel, spin, fold and keep coming, and each one goes down in its own way', 'Every gun works for its kills: two or three rounds to the body, or one to the head', 'A grenade throws the near ones, knocks back the next and rocks the rest, and no longer empties the street', 'Waves come on as a stream you can pick targets in', 'When you fall, the view goes down with you. Continue, and the dead around you are shoved back so you can get up and fight'],
   ['0.36.1 Gun Kick', 'Gun Kick has its own row in Settings: connect an X-Gunner, turn the kick on or off, and try each weapon', 'The magnum is one heavy kick for each pull, the shotgun a double one, the .50 cal one for each round'],
   ['0.36.0 Light Gun Standard', 'One Light Gun Mode for all our shooters: a crosshair from the title on, no mouse pointer, no gun in hand, full screen and a thin border. Turn it on in Settings', 'Calibration: shoot five marks once, and every shooter on the site uses it', 'Near misses are kinder, and every hit shows the same impact star as our other shooters', 'The magnum keeps up with ten pulls a second, in step with an X-Gunner in single or rapid fire. An X-Gunner can kick with every shot'],
@@ -723,7 +724,7 @@ const enter = (type, p) => arrive(spawn(type, p[0], p[1]), p);
 /* 0.32.1 how a body comes in at a way in, new or brought back: over the edge, up out of a seat, through the door, or out of the dark. Never just there */
 function arrive(e, p) { const type = e.type; e.way = p[2]; if (p[2] === 'drown') { drown(e); return e } if (p[2] === 'seat') { if (e.D.horde) { e.state = 'rise'; e.rise = e.riseD = 0.9; e.sit = 1; e.face = Math.atan2(P.x - e.x, P.z - e.z) } else rise(e, 1); return e } if (p[2] === 'ledge' || p[2] === 'roof') { comeIn(e, p[2], p[0], p[1], p[3]); return e } if (p[2] === 'door') { e.out = { x: p[0], z: Math.max(p[1], 1.6), v: type === 'walker' ? 2.3 : 3.4, t: 0 }; if (e.c.gore) { e.shT = 0.6; e.c.gore.u.uSh.value = 0 } stepOut(0.001); return e } if (p[2] === 'stair') { e.x = p[0]; e.z = p[1]; e.ry = p[3] || 4.4; if (p[4] !== undefined) { e.z = p[4]; e.face = 0; walkIn(e, p[0], p[1], type === 'runner' ? 3.2 : 2.1, null, p[3]) } /* 0.34.0 out of the black doorway behind the landing */ return e } if ((p[2] === 'dark' || p[2] === 'from' && !unseen(p[0], p[1])) && e.c.gore) { e.shT = 0; e.c.gore.u.uSh.value = 0 } return e }
 function stepShow(dt) { if ((SW.ht = (SW.ht || 0) - dt) <= 0) { SW.ht = 0.2; for (const e of EN) if (e.alive && !e.lie && e.type !== 'boss' && !e.D.horde) { const u = unseen(e.x, e.z); e.hidK = u === 'hid' || u === 'off' && Math.hypot(e.x - VIEW.x, e.z - VIEW.z) > 5 }
-  /* 0.37.0 nobody to shoot: a good shot stood looking at an empty picture for up to 13 s while the next ones strolled round a corner. Whoever is still out of sight runs for it */ SW.dark = EN.some(e => e.alive && !e.lie && inView(e.x, e.z, 0.92) && !hidden(e.x, e.z)) ? 0 : (SW.dark || 0) + 0.2; for (const e of EN) e.hurry = SW.dark > 0.5 ? 6.8 : 4.2 } for (const e of EN) if (e.shT !== undefined) { e.shT += dt / 1.3; const k = Math.min(1, e.shT); if (e.c.gore) e.c.gore.u.uSh.value = k; if (k >= 1) e.shT = undefined } }
+  /* 0.37.0 nobody to shoot: a good shot stood looking at an empty picture for up to 13 s while the next ones strolled round a corner. Whoever is still out of sight runs for it */ SW.dark = EN.some(e => e.alive && !e.lie && inView(e.x, e.z, 0.92) && !hidden(e.x, e.z)) ? 0 : (SW.dark || 0) + 0.2; for (const e of EN) { /* 0.37.1 and one that has been off the picture for two seconds runs too, whoever else is in it: it strolled round for 7 s */ e.offT = e.hidK ? (e.offT || 0) + 0.2 : 0; e.hurry = SW.dark > 0.5 || e.offT > 2 ? 6.8 : 4.2 } } for (const e of EN) if (e.shT !== undefined) { e.shT += dt / 1.3; const k = Math.min(1, e.shT); if (e.c.gore) e.c.gore.u.uSh.value = k; if (k >= 1) e.shT = undefined } }
 /* the first few of a wave you have to turn round for: already out there, walking, when your eyes arrive */
 function waiting(b, n, ox = VIEW.x, oz = VIEW.z) { const base = Math.atan2(b.look[0] - ox, b.look[1] - oz), half = halfW(); let c = 0;
   for (let i = 0; i < 70 && c < n; i++) { const a = base + rnd(-0.85, 0.85) * half, d = rnd(LVL.build ? 8.5 : 10, LVL.build ? 13 : 18), x = ox + Math.sin(a) * d, z = oz + Math.cos(a) * d; if (blocked(x, z) || walkDist(x, z) > 60 || unseen(x, z) !== 'off' || tall(ox, oz, x, z) || EN.some(e => e.alive && Math.hypot(e.x - x, e.z - z) < 1.6)) continue; spawn('walker', x, z); c++ } return c }
@@ -852,6 +853,7 @@ function stepDirector(dt) {
        behind a car, a wall or the camera kept it waiting forever. One out of sight for 7 s walks back in from a fresh entry point; after two tries it is dropped */
     if ((G.wdT = (G.wdT || 0) - dt) <= 0) { G.wdT = 0.5;
       for (const e of EN) { if (!e.alive || e.state === 'rise') continue;
+        if (e.crawl && (e.bleed = (e.bleed || 0) + 0.5) >= 14) { damage(e, 999, 0, 0); continue } /* 0.37.1 a leg gone: it bleeds out, so none can hold a wave open. One held Horde Night's last wave for good */
         /* 0.6.2: seen means well inside the screen (one hugging the edge counted as seen and held a wave), and moving: one stuck on
            a barrier corner for 4 s while still away from you counts as lost too */
         const far = Math.hypot(e.x - VIEW.x, e.z - VIEW.z) > (inView(e.x, e.z, 0.96) && !hidden(e.x, e.z) ? Math.max(3, P.line + 3) : 3), /* 0.37.0 waiting its turn in the line in front of you is not being stuck */ moved = Math.hypot(e.x - (e.wx ?? 1e9), e.z - (e.wz ?? 1e9)) > 0.4;
@@ -888,7 +890,8 @@ function stepDirector(dt) {
   VIEW.x = _r.x + VIEW.sx; VIEW.z = _r.z + VIEW.sz; VIEW.tx += (_r.tx - VIEW.tx) * Math.min(1, dt * 4); VIEW.tz += (_r.tz - VIEW.tz) * Math.min(1, dt * 4);
   P.x = VIEW.x; P.z = VIEW.z; P.vx = P.vz = 0;
   /* 0.37.0 how near to you a body can stand and still have its chest in the picture. The lens hangs ahead of you, and in Horde Night high up: a runner at your feet was below the picture and held the last wave for 30 s */
-  { const a = Math.atan(0.72 * Math.tan(cam.fov * Math.PI / 360)) - (VIEW.pt + VIEW.cp), L = clamp((VIEW.h > 1.25 ? (VIEW.h - 1.25) / Math.tan(Math.max(0.12, a)) : 0) + VIEW.dl, 0, 4.2); P.line = (P.line || 0) + (L - (P.line || 0)) * Math.min(1, dt * 2) }
+  { const a = Math.atan(0.72 * Math.tan(cam.fov * Math.PI / 360)) - (VIEW.pt + VIEW.cp), L = clamp((VIEW.h > 1.25 ? (VIEW.h - 1.25) / Math.tan(Math.max(0.12, a)) : 0) + VIEW.dl, 0, 4.2); P.line = (P.line || 0) + (L - (P.line || 0)) * Math.min(1, dt * 2);
+    /* 0.37.1 the same for one that crawls */ const g = Math.atan(0.78 * Math.tan(cam.fov * Math.PI / 360)) - (VIEW.pt + VIEW.cp), W = clamp((VIEW.h - 0.35) / Math.tan(Math.max(0.12, g)) + VIEW.dl, 5.1, 8.5); P.low += (W - P.low) * Math.min(1, dt * 2) }
 }
 
 // ---------- states ----------

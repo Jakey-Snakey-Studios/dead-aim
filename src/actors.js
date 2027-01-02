@@ -173,7 +173,7 @@ export const heavyHud = () => P.wpn && P.wpn !== 'rifle' ? [P.wAmmo, WPN[P.wpn].
 const GUNDROP = { n: 14 }, DROPCD = { t: 6 };
 export const holdDrops = s => { DROPCD.t = Math.max(DROPCD.t, s) };
 // ---------- the player ----------
-export const P = { line: 0, x: 0, z: 2, vx: 0, vz: 0, face: Math.PI, ax: 0, az: -1, hp: 100, max: 100, mag: 30, spare: Infinity, maxSpare: 6, frags: 3, side: false,
+export const P = { line: 0, low: 5.1, x: 0, z: 2, vx: 0, vz: 0, face: Math.PI, ax: 0, az: -1, hp: 100, max: 100, mag: 30, spare: Infinity, maxSpare: 6, frags: 3, side: false,
   reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 0, dead: false, hurtT: 0, c: null, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0 };
 export function makePlayer() { P.c = rig(TPL.hero); S.add(P.c.root); holdSetup(P.c); play(P.c, 'R Idle Aiming'); P.c.spine = [/(^|rig)Spine0?2$/, /(^|rig)Spine0?1$/, /(^|rig)Spine$/].map(re => bone(P.c, re)).filter(Boolean); return P }
 // twin-stick body: the legs run the eight-way rifle clips, then the chest turns so the barrel itself points at the aim
@@ -785,7 +785,7 @@ function slotOf(e) { if (e.slot === undefined || !(CLOCK.t < e.slT)) { e.slT = C
   const m = cam.matrixWorld.elements; return Math.atan2(-m[8], -m[10]) + e.slot }
 /* no legs left to stand on: it drags itself in and claws at you from the edge of view */
 function crawler(e, dt, dist, ux, uz) { const c = e.c; if (e.state === 'lunge' || e.state === 'wind' && e.t > 9) e.state = 'move';
-  if (e.state === 'move') { const vis = seenNow(e); if (vis) e.vis = (e.vis || 0) + dt; play(c, 'crawl', { ts: dist > 5.8 || dist < 5 ? 1.5 : 0.5 }); if (dist < 6 && e.cool <= 0 && vis && winding() < DIFF.wind) { e.state = 'wind'; e.t = 0; snd('zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 0.9, gap: 0.25, max: 2 }) } return dist > 5.6 ? [ux, uz] : dist < 5.1 ? [-ux, -uz, 1.6] : [0, 0, 0]  /* nearer than this it is under the bottom edge of the view */ }
+  if (e.state === 'move') { const vis = seenNow(e); if (vis) e.vis = (e.vis || 0) + dt; const near = P.low; /* 0.37.1 was 5.1 m everywhere: in Horde Night the lens hangs high, and it lay under the picture, clawing at you, where no shot could find it */ play(c, 'crawl', { ts: dist > near + 0.7 || dist < near - 0.1 ? 1.5 : 0.5 }); if (dist < near + 0.9 && e.cool <= 0 && vis && winding() < DIFF.wind) { e.state = 'wind'; e.t = 0; snd('zmoan', { vol: 0.5, x: e.x, z: e.z, rate: 0.9, gap: 0.25, max: 2 }) } return dist > near + 0.5 ? [ux, uz] : dist < near ? [-ux, -uz, 1.6] : [0, 0, 0]  /* nearer than this it is under the bottom edge of the view */ }
   if (lostIt(e)) return [0, 0, 0]; const T = tellOf(e) * 1.1; if (e.t >= T) { e.state = 'move'; e.cool = e.D.cool + 0.6; hurtPlayer(e.D.dmg, ux, uz); snd('flesh', { vol: 0.6 }) } return [0, 0, 0] }
 /* 0.29.0 the screamer: a patient who keeps back. Two seconds in view, then the ring closes and it screams for more. Any hit stops the breath it was taking */
 function screamer(e, dt, dist, ux, uz) { const c = e.c; if (e.state === 'lunge') e.state = 'move';

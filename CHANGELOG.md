@@ -1,5 +1,12 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.37.1 Bottom Row (live 1 Jan 2027, small fix)
+Jacob: "the bottom buttons on all the games are unselectable by the gun".
+- **The light gun reaches the bottom menu buttons.** A gun that reads a little low stops at the edge of the screen, and that counted as an off-screen shot, so nothing was pressed. Off screen now counts only while playing, and in a menu a shot just below the last row presses the nearest button above it. Shared file `lib/jss-lightgun.js`. Tried with a simulated gun only.
+- **The gun's kick follows the game in front** when several of our games are open; the first one opened used to keep it. Shared file `lib/gunlink.js` 1.2.
+- A zombie that has been out of sight for two seconds runs the rest of its way, even while others are in the picture (one took 7 seconds to come round in The Service Passage).
+- **Horde Night could stick on a wave.** A zombie that lost a leg stopped where the high camera could not see it, under the picture, and no shot could reach it. It now stops where you can see it, and bleeds out after 14 seconds.
+
 ## 0.37.0 One At A Time (live 1 Jan 2027, Jacob: "go live on all once done", then "push all live for testing")
 Jacob: "The camera work and respawns in hollis street are broken and need a rework. go through the whole game and remap it all. I also don't like the feel of the horde mode, it feels like all of the zombies fall down at once and die instantly, not satisfying." Holds the unpublished 0.35.0 "Eyes Front" camera and entrance work (`docs/0.35.0-handover.md`).
 - **The camera holds one picture per fight** in all seven levels (`cam` and `back` on every beat in `levels.js`). It leans a little toward whoever you shoot and no longer turns after bodies beside you.
