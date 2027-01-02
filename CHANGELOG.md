@@ -1,5 +1,13 @@
 # Nobody Leaves Hollis Street Changelog
 
+## 0.37.3 Smooth Start (live 1 Jan 2027, small fix)
+Jacob, 1 Jan 2027: "loading at start is extremely chopped and a glowing rectangle persists from the menu when you start the game".
+- The controller's menu ring (the glowing box) stayed on top of the loading card. It goes as soon as a level is asked for.
+- Level 1 is built during the first load. Levels 2 and 3 still download early, but are unpacked and built behind their own loading card, not on the title screen or in play.
+- The loading card is fully up before the heavy work starts, and a level waits for its pictures (six seconds at most).
+- Pictures go to the graphics card a few at a time, so the loading bar keeps moving.
+- **Checked** on the RTX at 1080p, Level 1, first visit: the title's worst frame 2,533 ms before, 67 ms after (frames over 50 ms: 11 before, 1 after); the loading card's worst 1,917 ms before, 467 ms after; press to play 8.7 s before, 6.6 s after; no frame over 50 ms in play. Level 2 starts cleanly too. The ring: on for the whole loading card before, gone after (`tools/qa/rect.mjs`, `tools/qa/startup.mjs`). **Not checked:** the real controller and light gun, Levels 3 to 7.
+
 ## 0.37.2 Every Edge (live 1 Jan 2027, small fix)
 Jacob, 1 Jan 2027: yes to the Gun Range 0.12.4 edge fix in every light gun game.
 - **The crosshair reaches every edge of the screen** with a calibrated gun, for the gun and the mouse. The saved calibration used to keep both off the strip at the edge (`lib/jss-lightgun.js`, from the Showcase repo's `studio/`).

@@ -17,8 +17,10 @@ import { loadProbe, finishLook, bulletHole, LOOK } from './look.js';
 import { voxRay } from './shape.js';
 import { VM2, buildVM2, stepVM2, vm2Fire, vm2Muzzle } from './pistol.js';
 
-export const VERSION = '0.37.2';
+export const VERSION = '0.37.3';
 export const CHANGES = [
+  ['0.37.3 Smooth Start', 'The glowing box from the menu no longer stays on the screen when a level starts', 'Levels are built behind the loading card, so the title and the first seconds of play no longer stutter', 'A level waits for all its pictures before the curtain goes up'],
+  ['0.37.2 Every Edge', 'With a calibrated light gun, the crosshair reaches every edge of the screen'],
   ['0.37.1 Bottom Row', 'The light gun can press the bottom menu buttons, even when it reads a little low', 'With several of our games open, the gun kicks for the one you are playing', 'Horde Night no longer sticks on a crawler you cannot see'],
   ['0.37.0 One At A Time', 'The horde takes your hits: they reel, spin, fold and keep coming, and each one goes down in its own way', 'Every gun works for its kills: two or three rounds to the body, or one to the head', 'A grenade throws the near ones, knocks back the next and rocks the rest, and no longer empties the street', 'Waves come on as a stream you can pick targets in', 'When you fall, the view goes down with you. Continue, and the dead around you are shoved back so you can get up and fight'],
   ['0.36.1 Gun Kick', 'Gun Kick has its own row in Settings: connect an X-Gunner, turn the kick on or off, and try each weapon', 'The magnum is one heavy kick for each pull, the shotgun a double one, the .50 cal one for each round'],
@@ -219,7 +221,7 @@ function stepPad(rdt) {
 }
 window.JSS_PAD = {
   sheet: () => sheet(),
-  playing: () => G.state === 'play' && !G.paused,
+  playing: () => G.state === 'play' && !G.paused || G.state === 'load',   /* 0.37.3 the loading card too: the menu is still there under it, so its glowing ring stayed on top of the card */
   start: () => {},   // stepPad() handles Start
   anyA: () => { if (G.state === 'cont') doContinue() },
   back: () => {
@@ -901,16 +903,25 @@ const post = cap => { if (SHOWCASE) try { parent.postMessage({ jssCap: cap }, '*
 export function start(li = 0) { if (G.state === 'load' || G.state === 'ride') return Promise.resolve(); /* 0.32.1 the title's buttons are still there under the black card: a click while a level loads does nothing */ return startLevel(li, true) }
 /* 0.6.0: load (the first time) and enter a level. fresh: a new run (score and stats reset); otherwise the run carries on from the last level */
 /* 0.15.2 the next level is read in and built only while nobody is fighting: building Rosie's in the first seconds of play froze the street for a third of a second at a time */
-HOLD.wait = () => new Promise(r => { const q = () => G.state === 'play' && !G.paused ? setTimeout(q, 200) : r(); q() });
+/* 0.37.3 a level is unpacked and built only behind a loading card: during the first load, or once it is the level asked for. Levels 2 and 3 used to be built on the title
+   screen, each a freeze of its own, and any that were late spilled into the first seconds of play. They still download early */
+HOLD.wait = () => new Promise(r => { const q = () => !window.__ready || G.state === 'load' && !LV.all[LEVELS[G.lv].world || LEVELS[G.lv].id] ? r() : setTimeout(q, 120); q() });
+/* 0.37.3 every picture of a level has arrived before the curtain goes up (six seconds at most): a late one went to the card in the middle of play */
+const picsIn = async (root, onP) => { const T = performance.now(), L = new Set(), A = []; root.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.isRenderTargetTexture && !t.isDataTexture && !L.has(t)) { L.add(t); A.push(t) } } });
+  const late = () => { for (const t of L) { const i = t.image; if (!i || i.complete === false) { if (!t.isCompressedTexture && !t.isCubeTexture) return true } else L.delete(t) } return false }; while (late() && performance.now() - T < 6000) await new Promise(r => setTimeout(r, 50));
+  /* then they go to the card a few at a time, so the loading bar keeps moving (they went in one two-second lump). PC only: a phone sends up just what it draws */
+  if (DESK) { let t0 = performance.now(); for (let i = 0; i < A.length; i++) { const im = A[i].image; if (im && im.complete !== false && !A[i].isCubeTexture) R.initTexture(A[i]); if (performance.now() - t0 > 10) { onP && onP(i / A.length); await paint(); t0 = performance.now() } } } };
 const lvLoad = li => { const L = LEVELS[li]; if (!L.build) return Promise.resolve(); if (!L.ready) L.r0 = LOAD.done; return L.ready || (L.ready = L.build().catch(e => { L.ready = null; throw e })) };  /* 0.32.1 a failed build is forgotten, so the next try is a real one */
 /* 0.32.1 the connection dropped while a level was read in: it tries again by itself, then asks; a click, a key or a pad button tries once more, Esc goes back to the title */
 const lvSafe = async (li, live) => { for (let n = 1; ; n++) { try { return await lvLoad(li) } catch (e) { console.warn('level did not load', e); if (!live()) return; if (n % 3) { $('fadeT').textContent = 'Reconnecting'; await new Promise(r => setTimeout(r, 1500 * (n % 3))) } else { $('fadeT').textContent = 'Connection Lost · Shoot To Try Again';
   const esc = await new Promise(r => { let tm = 0, held = true; const end = v => { clearInterval(tm); removeEventListener('pointerdown', go); removeEventListener('keydown', key); r(v) }, go = () => end(false), key = e => end(e.key === 'Escape'); addEventListener('pointerdown', go); addEventListener('keydown', key); tm = setInterval(() => { const d = [...(navigator.getGamepads?.() || [])].some(p => p && p.buttons.some(b => b.pressed)); if (d && !held) end(false); held = d }, 80) });
   if (!live()) return; if (esc) { LV.n++; LOAD.onProg = null; toTitle(); return } $('fadeT').textContent = 'Reconnecting' } if (!live()) return } } };
 async function startLevel(li, fresh) {
-  const L = LEVELS[li]; if (!L) return; const me = ++LV.n; G.lv = li;
+  const L = LEVELS[li]; if (!L) return; const me = ++LV.n; G.lv = li; window.JSSPAD?.refresh(); document.activeElement?.blur?.();  /* 0.37.3 at once, before the work that holds the page up */
   if (L.build && !LV.all[L.id]) { G.state = 'load'; fadeBar(0); fadeTo(1, L.full || L.name, true); const r0 = L.r0 ?? LOAD.done; LOAD.onProg = () => fadeBar(0.7 * (LOAD.done - r0) / Math.max(1, LOAD.req - r0)); LOAD.onProg(); await lvSafe(li, () => me === LV.n); if (me !== LV.n) return; LOAD.onProg = null; $('fadeT').textContent = L.full || L.name; fadeBar(0.7) }
-  const wid = L.world || L.id, moved = LV.cur !== wid; useLevel(wid); setCast(wid, R); fitFPS();  /* 0.9.0: a mode can play on another level's world */ setRoute(L); L.reset?.();
+  const wid = L.world || L.id, moved = LV.cur !== wid;
+  if (!LV.warm.has(wid) && !$('fade').classList.contains('bar')) { G.state = 'load'; fadeBar(0); fadeTo(1, L.full || L.name, true); await new Promise(r => setTimeout(r, 720)); if (me !== LV.n) return }  /* 0.37.3 the card is fully up before the heavy work starts, so its fade never sticks */
+  useLevel(wid); setCast(wid, R); fitFPS();  /* 0.9.0: a mode can play on another level's world */ setRoute(L); L.reset?.();
   STAYS.length = 0; PLANNED.clear(); G.fades = 0; G.stays = STAYS; G.free = free; G.putStay = putStay; G.walkIn = walkIn; G.enterAt = (t, x, z, b) => enter(t, offstage(b, [x, z, 'from']) || [x, z, 'from']);
   clearEnemies(); clearPickups(); clearFX(); clearGore(); resetAlive(); resetFences(); W.dirty = true; DOORT.clear(); clearLater(); if (resetBarrels) resetBarrels(); for (const n of NADES) S.remove(n.m); NADES.length = 0;
   resetPlayer(ROUTE[0].p[0], ROUTE[0].p[1]); P.c.root.visible = false; P.max = P.hp = SET.easy ? 7 : 5;  /* 0.15.0 lives, as in the others */ P.frags = fresh ? 3 : Math.max(3, P.frags);
@@ -922,7 +933,7 @@ async function startLevel(li, fresh) {
   VIEW.dk = 0; VIEW.h = EYE; VIEW.dl = VIEW.cp = VIEW.bt = VIEW.sx = VIEW.sz = VIEW.sv = 0; VIEW.ck = 1;
   if (moved) { cam.position.set(VIEW.x, EYE, VIEW.z); cam.lookAt(VIEW.lx, VIEW.ly, VIEW.lz); cam.updateMatrixWorld(); R.shadowMap.needsUpdate = true;
     /* 0.15.1 another level has other lights, so its shaders are new the first time: build them behind the black card instead of freezing for 4 s */
-    if (!LV.warm.has(wid)) { LV.warm.add(wid); if (!$('fade').classList.contains('bar')) fadeBar(0); G.state = 'load'; fadeTo(1, L.full || L.name, true); fadeBar(0.7); await new Promise(r => setTimeout(r, 60)); rewarm(); await buildShaders(cam, null, k => fadeBar(0.7 + 0.27 * k)); if (me !== LV.n) { unwarm(); return } fadeBar(1); await paint(); VM2.env = LOOK.env || null; warmDraw(); unwarm(); setCast(wid, R); /* 0.33.0 the warm-up puts everyone's pictures on the card: hand back those who are not in this level */ if (DESK) for (let i = 0; i < 5; i++) { R.shadowMap.needsUpdate = true; draw(); await paint(); if (me !== LV.n) return } /* 0.32.0 the first full-size pictures take the card 40-80 ms each: they are made under the loading card */ G.state = 'play'; G.t0 += CLOCK.t - G.moveT0; G.lv0.t = G.moveT0 = CLOCK.t } }
+    if (!LV.warm.has(wid)) { LV.warm.add(wid); if (!$('fade').classList.contains('bar')) fadeBar(0); G.state = 'load'; fadeTo(1, L.full || L.name, true); fadeBar(0.7); await new Promise(r => setTimeout(r, 60)); rewarm(); await buildShaders(cam, null, k => fadeBar(0.7 + 0.15 * k)); await picsIn(S, k => fadeBar(0.85 + 0.12 * k)); if (me !== LV.n) { unwarm(); return } fadeBar(1); await paint(); VM2.env = LOOK.env || null; warmDraw(); unwarm(); setCast(wid, R); /* 0.33.0 the warm-up puts everyone's pictures on the card: hand back those who are not in this level */ if (DESK) for (let i = 0; i < 5; i++) { R.shadowMap.needsUpdate = true; draw(); await paint(); if (me !== LV.n) return } /* 0.32.0 the first full-size pictures take the card 40-80 ms each: they are made under the loading card */ G.state = 'play'; G.t0 += CLOCK.t - G.moveT0; G.lv0.t = G.moveT0 = CLOCK.t } }
   $('stL').textContent = L.place; $('st').textContent = L.time; setGun('rifle'); for (const id of ['title', 'end', 'cont', 'pause', 'tally']) $(id).classList.remove('on'); $('boss').classList.remove('on');
   $('hud').classList.add('on'); document.body.classList.add('play'); ambience(true); music('fight'); banner(L.mode ? L.name : 'Level ' + (li + 1), L.mode ? L.tag : L.full || L.name); post(L.place + ', ' + L.time); VIEW.rev = VIEW.fly = null; VIEW.arr = L.arrive ? 1 : 0; letterbox(!!L.arrive); hush(); if (L.radio) later(3.2, () => { if (G.lv === li && G.state === 'play') radio(L.radio) });
   document.documentElement.classList.remove('sc-wait'); hud(true); fadeTo(0);
@@ -1113,11 +1124,12 @@ $('ver').textContent = 'v' + VERSION; applySet(); volApply();
   warmPicks(); explosion(0, -60, 0.1, { loud: false });
   for (const v of Object.values(VMG)) v.g.visible = true; vmFlash.visible = true;
   cam.position.set(2.8, EYE, 30); cam.lookAt(0, 1.4, 0); cam.updateMatrixWorld();
-  VM2.env = LOOK.env || null; /* 0.32.0 as in play: with another reflection picture the pistol was built twice, the second time on the first frame (a third of a second) */ warmGuns(); warmWrecks(); warmGore(); await loadStep(0.85, 'Loading The Guns'); await Promise.all([buildShaders(cam, null, k => loadBar(0.85 + 0.12 * k, 'Loading The Guns')), warmHud()]); await loadStep(0.98, 'Ready');  /* 0.15.1 every shader builds side by side while the page stays alive */
+  VM2.env = LOOK.env || null; /* 0.32.0 as in play: with another reflection picture the pistol was built twice, the second time on the first frame (a third of a second) */ warmGuns(); warmWrecks(); warmGore(); await loadStep(0.85, 'Loading The Guns'); await Promise.all([buildShaders(cam, null, k => loadBar(0.85 + 0.12 * k, 'Loading The Guns')), warmHud()]); await picsIn(S); await loadStep(0.97, 'Opening The Street');  /* 0.15.1 every shader builds side by side while the page stays alive */
   R.shadowMap.needsUpdate = true; draw(); VM2.w = false; draw(); VM2.w = VM2.on;  /* both kinds of held gun are drawn once here, so neither compiles mid-play */ warmDraw();
   unwarm(); clearFX(); clearGore(); clearPickups(); for (const [k, v] of Object.entries(VMG)) v.g.visible = k === 'rifle'; vmFlash.visible = false;
+  await lvLoad(0).catch(e => console.warn('level 1', e)); await picsIn(S); await loadStep(1, 'Ready');  /* 0.37.3 Level 1 is built behind the loading bar, no longer on the title screen */
   $('ld').style.display = 'none'; $('bPlay').style.display = 'inline-block'; $('lvRow').style.visibility = 'visible'; $('title').classList.add('in');
-  preloadMusic(); lvLoad(0).catch(e => console.warn('level 1', e)); if (!TOUCH) setTimeout(() => lvLoad(0).then(() => lvLoad(1)).then(() => lvLoad(2)).catch(e => console.warn('level preload', e)), 1500);  /* 0.20.0 a phone reads each level in on the score card before it, so it never holds three levels while you play the first */  /* Rosie's, then the station, load in the background while the title shows */ G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
+  preloadMusic(); if (!TOUCH) setTimeout(() => lvLoad(0).then(() => lvLoad(1)).then(() => lvLoad(2)).catch(e => console.warn('level preload', e)), 1500);  /* 0.20.0 a phone reads each level in on the score card before it, so it never holds three levels while you play the first */  /* Rosie's, then the station, load in the background while the title shows */ G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
   if (SHOWCASE) start();
 })().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup · Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
 
